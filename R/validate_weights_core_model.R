@@ -101,7 +101,7 @@ validate_cohort_weight_inputs <- function(
   }
 
   if (identical(species_short, "CHK")) args$live_weight_at_weaning <- live_weight_at_birth
-  validate_parameter_relations(args, "calc_cohort_weights", known_species, cohort_short)
+  validate_parameter_relations(args, "calc_cohort_weights", known_species %||% "CTL", cohort_short)
 }
 
 #' Validate inputs for calc_avg_weights
