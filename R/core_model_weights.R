@@ -312,6 +312,7 @@ calc_avg_weights <- function(
     live_weight_cohort_at_slaughter,
     offtake_rate
   )
+  validate_function_required_parameters("calc_avg_weights", environment())
 
   if (cohort_short %in% c("FN", "MN")) {
     live_weight_cohort_final <- live_weight_cohort_potential_final
@@ -370,6 +371,7 @@ calc_daily_weight_gain <- function(
     live_weight_cohort_initial,
     cohort_duration_days
   )
+  validate_function_required_parameters("calc_daily_weight_gain", environment())
 
   # Average daily gain over the period
   return(

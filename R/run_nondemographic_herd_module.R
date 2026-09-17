@@ -9,6 +9,9 @@
 #' assessment year, so productive phases can span year boundaries. Stock is
 #' returned unscaled; [run_all_herd_module()] applies any supplied herd-size target.
 #'
+#' @param validate_inputs Logical. Whether to validate inputs. Defaults to \code{TRUE}.
+#'   Setting this to \code{FALSE} skips input validation and issues a warning.
+#'
 #' @details
 #' The function operates over a \strong{365-day simulation horizon} to maintain
 #' consistency with the demographic herd module. For each herd and
@@ -166,8 +169,12 @@ run_nondemographic_herd_module <- function(
     cohort_level_data,
     herd_level_data,
     simulation_duration = 365,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
+
   # --- Step 1: Validate Inputs -----------------------------------------------
   validate_run_nondemographic_herd_module_inputs(
     cohort_level_data,

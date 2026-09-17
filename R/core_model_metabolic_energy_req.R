@@ -195,6 +195,7 @@ calc_metabolic_energy_req_maintenance <- function(
     average_annual_temperature, lower_critical_temperature, nondemo_productive_phase_id,
     is_egg_producing
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_maintenance", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   # Normalize offtake_rate if it's available (not NA_real_)
   if (!is.na(offtake_rate)) {
@@ -401,6 +402,7 @@ calc_metabolic_energy_req_activity <- function(
     low_activity_fraction,
     high_activity_fraction
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_activity", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   if (species_short %in% c("CTL", "BFL")) {
     # Weighted by pasture management
@@ -617,6 +619,7 @@ calc_metabolic_energy_req_growth <- function(
     live_weight_cohort_initial, live_weight_mature_stage, daily_weight_gain, offtake_rate,
     cohort_duration_days, nondemo_productive_phase_id, is_egg_producing
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_growth", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   # Normalize offtake_rate if it's available (not NA_real_)
   if (!is.na(offtake_rate)) {
@@ -894,6 +897,7 @@ calc_metabolic_energy_req_lactation <- function(
     non_productive_duration, pregnancy_duration, offspring_per_reproductive_event, death_rate_juvenile, live_weight_at_birth,
     live_weight_at_weaning, lactation_duration, reproductive_rate
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_lactation", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   if (species_short %in% c("CTL", "BFL")) {
     if (cohort_short == "FA") {
@@ -1195,6 +1199,7 @@ calc_metabolic_energy_req_work <- function(
     draught_fraction_female,
     draught_fraction_male
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_work", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   if (species_short %in% c("CTL", "BFL")) {
     if (cohort_short == "MA") {
@@ -1347,6 +1352,7 @@ calc_metabolic_energy_req_fibre <- function(
 ) {
   # Validate inputs
   validate_fibre_inputs(species_short, cohort_short, fibre_yield_year)
+  validate_function_required_parameters("calc_metabolic_energy_req_fibre", environment(), species_filter = species_short, cohort_filter = cohort_short)
   # Only sheep, goats, camelids produce fibre
 
   if (species_short %in% c("GTS", "SHP")) {
@@ -1600,6 +1606,7 @@ calc_metabolic_energy_req_pregnancy <- function(
     offspring_per_reproductive_event, pregnancy_duration, non_productive_duration, lactation_duration,
     cohort_duration_days, offtake_rate
   )
+  validate_function_required_parameters("calc_metabolic_energy_req_pregnancy", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   if (species_short %in% c("CTL", "BFL")) {
     if (cohort_short == "FA") {

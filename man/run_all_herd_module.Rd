@@ -10,7 +10,8 @@ run_all_herd_module(
   simulation_duration = 365,
   show_indicator = TRUE,
   run_demographic = TRUE,
-  run_nondemographic = TRUE
+  run_nondemographic = TRUE,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -186,6 +187,9 @@ Defaults to \code{TRUE}.}
 
 \item{run_nondemographic}{Logical. If \code{TRUE}, run
 \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}}.}
+
+\item{validate_inputs}{Logical. Whether to validate inputs. Defaults to \code{TRUE}.
+Setting this to \code{FALSE} skips input validation and issues a warning.}
 }
 \value{
 A named list with two elements:

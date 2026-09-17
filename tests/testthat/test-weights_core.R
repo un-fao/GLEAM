@@ -189,7 +189,7 @@ test_that("demographic weights allow missing non-demographic herd columns, inclu
   expect_false("nondemo_productive_phase_id" %in% names(cohort))
 })
 
-test_that("weights require species_short in the herd table and allow its absence in cohorts", {
+test_that("weights use species_short from either input table", {
   example_path <- system.file("extdata/run_modules_examples", package = "gleam")
   cohort <- data.table::fread(file.path(example_path, "weights_input_chrt_data.csv"))[
     herd_id %in% c(2L, 13L)
@@ -202,12 +202,8 @@ test_that("weights require species_short in the herd table and allow its absence
 
   missing_species <- data.table::copy(herd)
   missing_species[, species_short := NULL]
-  error <- expect_error(
-    run_weights_module(cohort, missing_species, show_indicator = FALSE),
-    "Missing required columns"
-  )
-  expect_match(conditionMessage(error), "herd_level_data", fixed = TRUE)
-  expect_match(conditionMessage(error), "species_short", fixed = TRUE)
+  alternative <- run_weights_module(cohort, missing_species, show_indicator = FALSE)
+  expect_equal(alternative$cohort_level_results, expected$cohort_level_results)
 
   cohort[, species_short := NULL]
   actual <- run_weights_module(cohort, herd, show_indicator = FALSE)
@@ -308,4 +304,10 @@ test_that("calc_cohort_weights rejects missing live_weight_male_adult for MA", {
     ),
     "Missing required weight inputs"
   )
+})
+
+test_that("invalid scalar weights get validation errors", {
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = c(500, 600)), "single numeric")
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = numeric()), "single numeric")
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = "500"), "single numeric")
 })

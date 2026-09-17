@@ -773,7 +773,7 @@ run_gleam <- function(
     show_indicator = TRUE,
     validate_inputs = TRUE
 ) {
-  restore_validation <- setup_validation(validate_inputs)
+  restore_validation <- setup_validation(validate_inputs, new_cache = TRUE)
   on.exit(restore_validation(), add = TRUE)
 
   nondemographic_cohorts <- setdiff(gleam_cohorts, gleam_cohorts_demographic)

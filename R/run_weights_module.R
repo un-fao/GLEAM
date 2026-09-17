@@ -60,6 +60,9 @@
 #'     \item \code{phase1_nondemo_mal_duration_days} Numeric. Productive phase 1 duration for \code{MN} (days), when \code{MN} is present.
 #'     \item \code{phase2_nondemo_mal_duration_days} Numeric. Productive phase 2 duration for \code{MN} (days), use \code{0} when there is no phase 2.
 #'   }
+#'   Adult cohorts require the adult weight of their sex. Juveniles also require
+#'   birth and weaning weights. Subadults also require weaning and slaughter
+#'   weights of their sex. Unused weight columns may be omitted or contain NA.
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
 #'   Defaults to \code{TRUE}.
 #'
@@ -84,6 +87,7 @@
 #'       }}
 #'     \item{herd_level_results}{A copy of the input \code{herd_level_data}.}
 #'   }
+#'
 #'
 #' @details
 #' Species is read from \code{herd_level_data$species_short}, matched to cohort
@@ -163,6 +167,11 @@ run_weights_module <- function(
   # --- Step 2: Create working copies -----------------------------------------
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
+  cohort_species <- if ("species_short" %in% names(cohort_level_data)) {
+    cohort_level_data$species_short
+  } else {
+    get_optional_parameters(herd_level_data, "species_short", cohort_level_data)$species_short
+  }
 
   # Validation requires the columns used by the cohorts present. Fill unused
   # weight columns so the shared scalar calculation can receive numeric NA.
@@ -182,14 +191,13 @@ run_weights_module <- function(
     "phase1_nondemo_mal_duration_days",
     "phase2_nondemo_mal_duration_days"
   )
-  missing_herd_cols <- setdiff(optional_herd_cols, names(herd_level_data))
-  if (length(missing_herd_cols) > 0) {
-    herd_level_data[, (missing_herd_cols) := NA_real_]
-  }
+  herd_parameters <- get_optional_parameters(herd_level_data, optional_herd_cols, cohort_level_data)
 
-  if (!"nondemo_productive_phase_id" %in% names(cohort_level_data)) {
+  if (!"nondemo_productive_phase_id" %in% names(cohort_level_data) &&
+      "species_short" %in% names(herd_level_data)) {
     cohort_level_data[, nondemo_productive_phase_id := NA_real_]
   }
+  cohort_phases <- get_optional_parameters(cohort_level_data, "nondemo_productive_phase_id")
 
   # --- Step 3: Calculate Cohort Weights --------------------------------------
   cohort_level_data[
@@ -200,23 +208,23 @@ run_weights_module <- function(
       "live_weight_cohort_potential_final",
       "live_weight_cohort_at_slaughter"
     ) := calc_cohort_weights(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = cohort_species[.I],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      live_weight_female_adult = herd_level_data[.SD, on = "herd_id", x.live_weight_female_adult],
-      live_weight_male_adult = herd_level_data[.SD, on = "herd_id", x.live_weight_male_adult],
-      live_weight_at_birth = herd_level_data[.SD, on = "herd_id", x.live_weight_at_birth],
-      live_weight_female_at_slaughter = herd_level_data[.SD, on = "herd_id", x.live_weight_female_at_slaughter],
-      live_weight_male_at_slaughter = herd_level_data[.SD, on = "herd_id", x.live_weight_male_at_slaughter],
-      live_weight_at_weaning = herd_level_data[.SD, on = "herd_id", x.live_weight_at_weaning],
-      live_weight_female_nondemographic_start = herd_level_data[.SD, on = "herd_id", x.live_weight_female_nondemographic_start],
-      live_weight_male_nondemographic_start = herd_level_data[.SD, on = "herd_id", x.live_weight_male_nondemographic_start],
-      live_weight_female_nondemographic_end = herd_level_data[.SD, on = "herd_id", x.live_weight_female_nondemographic_end],
-      live_weight_male_nondemographic_end = herd_level_data[.SD, on = "herd_id", x.live_weight_male_nondemographic_end],
-      phase1_nondemo_fem_duration_days = herd_level_data[.SD, on = "herd_id", x.phase1_nondemo_fem_duration_days],
-      phase2_nondemo_fem_duration_days = herd_level_data[.SD, on = "herd_id", x.phase2_nondemo_fem_duration_days],
-      phase1_nondemo_mal_duration_days = herd_level_data[.SD, on = "herd_id", x.phase1_nondemo_mal_duration_days],
-      phase2_nondemo_mal_duration_days = herd_level_data[.SD, on = "herd_id", x.phase2_nondemo_mal_duration_days]
+      nondemo_productive_phase_id = cohort_phases$nondemo_productive_phase_id[.I],
+      live_weight_female_adult = herd_parameters$live_weight_female_adult[.I],
+      live_weight_male_adult = herd_parameters$live_weight_male_adult[.I],
+      live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
+      live_weight_female_at_slaughter = herd_parameters$live_weight_female_at_slaughter[.I],
+      live_weight_male_at_slaughter = herd_parameters$live_weight_male_at_slaughter[.I],
+      live_weight_at_weaning = herd_parameters$live_weight_at_weaning[.I],
+      live_weight_female_nondemographic_start = herd_parameters$live_weight_female_nondemographic_start[.I],
+      live_weight_male_nondemographic_start = herd_parameters$live_weight_male_nondemographic_start[.I],
+      live_weight_female_nondemographic_end = herd_parameters$live_weight_female_nondemographic_end[.I],
+      live_weight_male_nondemographic_end = herd_parameters$live_weight_male_nondemographic_end[.I],
+      phase1_nondemo_fem_duration_days = herd_parameters$phase1_nondemo_fem_duration_days[.I],
+      phase2_nondemo_fem_duration_days = herd_parameters$phase2_nondemo_fem_duration_days[.I],
+      phase1_nondemo_mal_duration_days = herd_parameters$phase1_nondemo_mal_duration_days[.I],
+      phase2_nondemo_mal_duration_days = herd_parameters$phase2_nondemo_mal_duration_days[.I]
     ),
     by = .I
   ]

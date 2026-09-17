@@ -35,9 +35,10 @@ validate_run_emissions_manure_module_inputs <- function(
     "n2o_ef3", "n2o_ef4", "n2o_ef5", "nitrogen_fracgas", "nitrogen_fracleach"
   )
 
-  check_required_columns(cohort_level_data, required_input_cols, "cohort_level_data")
-  check_required_columns(manure_management_system_fraction, required_fraction_cols, "manure_management_system_fraction")
-  check_required_columns(manure_management_system_factors, required_factors_cols, "manure_management_system_factors")
+  check_module_input_columns(cohort_level_data, required_input_cols, "cohort_level_data", "manure", cohort_level_data)
+  check_module_input_columns(manure_management_system_fraction, required_fraction_cols, "manure_management_system_fraction", "manure", cohort_level_data)
+  check_module_input_columns(manure_management_system_factors, required_factors_cols, "manure_management_system_factors", "manure", cohort_level_data,
+    defaulted_parameters = "ratio_m3CH4_to_kgCH4")
 
   # --- Missing key values -----------------------------------------------------
   if (any(is.na(cohort_level_data$herd_id)) ||

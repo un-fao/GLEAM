@@ -47,8 +47,14 @@ validate_run_allocation_module_inputs <- function(
     )
   }
 
-  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
-  check_required_columns(herd_level_data, required_herd_cols, "herd_level_data")
+  check_module_input_columns(
+    cohort_level_data, required_cohort_cols, "cohort_level_data",
+    "allocation", cohort_level_data, herd_level_data
+  )
+  check_module_input_columns(
+    herd_level_data, required_herd_cols, "herd_level_data",
+    "allocation", cohort_level_data, herd_level_data
+  )
 
   if (any(herd_level_data$species_short == "CHK")) {
     check_required_columns(
@@ -67,4 +73,6 @@ validate_run_allocation_module_inputs <- function(
 
   # --- Herd: one row per herd_id ----------------------------------------------
   check_herd_id_unique(herd_level_data, "herd_level_data")
+  check_cohort_uniqueness(cohort_level_data, "cohort_level_data")
+
 }

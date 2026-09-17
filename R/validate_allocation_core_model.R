@@ -95,12 +95,12 @@ validate_allocation_meat_inputs <- function(
   )
   validate_scalar_numeric(meat_production_live_weight_cohort)
 
-  validate_param_range(meat_production_live_weight_cohort)
+  validate_param_range(meat_production_live_weight_cohort, species_filter = species_short, cohort_filter = cohort_short)
 
   # Slaughter and birth weight only needed for non-PGS species
   if (species_short != "PGS") {
-    validate_param_range(live_weight_cohort_at_slaughter)
-    validate_param_range(live_weight_at_birth)
+    validate_param_range(live_weight_cohort_at_slaughter, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(live_weight_at_birth, species_filter = species_short, cohort_filter = cohort_short)
   }
 
   # ratio_me_to_ne only needed for CML
@@ -162,9 +162,9 @@ validate_allocation_fibre_inputs <- function(
   # Non-fibre species: all numeric args are unused — no further validation
   if (!species_short %in% c("SHP", "GTS", "CML")) return()
 
-  validate_param_range(metabolic_energy_req_fibre_production)
-  validate_param_range(cohort_stock_size)
-  validate_param_range(simulation_duration)
+  validate_param_range(metabolic_energy_req_fibre_production, species_filter = species_short)
+  validate_param_range(cohort_stock_size, species_filter = species_short)
+  validate_param_range(simulation_duration, species_filter = species_short)
 
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
@@ -218,9 +218,9 @@ validate_allocation_work_inputs <- function(
   if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
 
-  validate_param_range(metabolic_energy_req_work)
-  validate_param_range(cohort_stock_size)
-  validate_param_range(simulation_duration)
+  validate_param_range(metabolic_energy_req_work, species_filter = species_short)
+  validate_param_range(cohort_stock_size, species_filter = species_short)
+  validate_param_range(simulation_duration, species_filter = species_short)
 
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {

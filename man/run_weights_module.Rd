@@ -38,7 +38,8 @@ non-demographic cohorts (\code{FN}, \code{MN}). Takes value \code{1} for phase 1
 and optionally \code{2} for phase 2. Demographic cohorts use \code{NA}.}
 }}
 
-\item{herd_level_data}{A \code{data.table} with one row per herd. Must include:
+\item{herd_level_data}{A \code{data.table} with one row per herd. Include
+\code{herd_id} and the weights required by the requested cohorts:
 \itemize{
 \item \code{herd_id} Character. Unique identifier for the herd.
 \item \code{species_short} Character. Code identifying the livestock species.
