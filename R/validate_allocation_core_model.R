@@ -27,6 +27,7 @@ validate_allocation_milk_inputs <- function(
     milk_fat_fraction_standard,
     milk_lactose_fraction_standard
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_param_range(milk_production_fpcm_cohort)
 
   if (identical(milk_production_fpcm_cohort, 0)) {
@@ -83,6 +84,7 @@ validate_allocation_meat_inputs <- function(
     nondemo_productive_phase_id = NA_real_,
     is_egg_producing = FALSE
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
   validate_cohort_code(cohort_short)
   validate_is_egg_producing_flag(
@@ -154,6 +156,7 @@ validate_allocation_fibre_inputs <- function(
     ratio_me_to_ne = NA_real_,
     simulation_duration = NA_real_
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
 
   # Non-fibre species: all numeric args are unused — no further validation
@@ -212,6 +215,7 @@ validate_allocation_work_inputs <- function(
     simulation_duration,
     ratio_me_to_ne = NA_real_
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
 
   validate_param_range(metabolic_energy_req_work)

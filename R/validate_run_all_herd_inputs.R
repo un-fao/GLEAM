@@ -12,6 +12,7 @@ validate_run_all_herd_module_inputs <- function(
     run_demographic,
     run_nondemographic
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   if (!is.logical(run_demographic) || length(run_demographic) != 1L || is.na(run_demographic)) {
     cli::cli_abort("{.arg run_demographic} must be a single logical value (TRUE or FALSE).")
   }

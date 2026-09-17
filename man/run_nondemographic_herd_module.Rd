@@ -8,7 +8,8 @@ run_nondemographic_herd_module(
   cohort_level_data,
   herd_level_data,
   simulation_duration = 365,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -50,6 +51,9 @@ for the male nondemographic cohort (\code{MN}) (days).}
 
 \item{show_indicator}{Logical. Whether to display progress indicators during simulation.
 Defaults to \code{TRUE}.}
+
+\item{validate_inputs}{Logical. Whether to validate inputs. Defaults to \code{TRUE}.
+Setting this to \code{FALSE} skips input validation and issues a warning.}
 }
 \value{
 A named list with two elements:

@@ -12,6 +12,7 @@ validate_run_nondemographic_herd_module_inputs <- function(
     cohort_level_data,
     herd_level_data
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   phase_duration_cols <- c(
     "phase1_nondemo_fem_duration_days",
     "phase2_nondemo_fem_duration_days",

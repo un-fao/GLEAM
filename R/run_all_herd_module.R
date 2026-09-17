@@ -179,6 +179,9 @@
 #' @param run_nondemographic Logical. If `TRUE`, run
 #'   [run_nondemographic_herd_module()].
 #'
+#' @param validate_inputs Logical. Whether to validate inputs. Defaults to `TRUE`.
+#'   Setting this to `FALSE` skips input validation and issues a warning.
+#'
 #' @details
 #' The function supports three execution modes:
 #'
@@ -413,8 +416,11 @@ run_all_herd_module <- function(
     simulation_duration = 365,
     show_indicator = TRUE,
     run_demographic = TRUE,
-    run_nondemographic = TRUE
+    run_nondemographic = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   
   # --- Step 1: Standardize Input Tables ---------------------------------------
   # Convert supplied inputs to data.table objects
@@ -455,7 +461,8 @@ run_all_herd_module <- function(
       cohort_level_data = cohort_level_data_demographic,
       herd_level_data = herd_level_data,
       simulation_duration = simulation_duration,
-      show_indicator = show_indicator
+      show_indicator = show_indicator,
+      validate_inputs = validate_inputs
     )
     
     # Extract available non-demographic cycle-duration inputs
@@ -514,7 +521,8 @@ run_all_herd_module <- function(
         cohort_level_data = cohort_level_data_nondemographic,
         herd_level_data = herd_level_data_nondemo,
         simulation_duration = simulation_duration,
-        show_indicator = show_indicator
+        show_indicator = show_indicator,
+        validate_inputs = validate_inputs
       )
       
     }
