@@ -272,11 +272,10 @@ test_that("both pipeline modes default missing mitigation to one and preserve su
     cohorts[, ch4_mitigation_factor := rep(c(0, 0.5, 1), length.out = .N)]
     result <- run_gleam_default(small, has_herd_structure = mode, cohort_level_data = cohorts)
     actual <- result$cohort_level_results
-    reference <- baseline$cohort_level_results[
-      actual, on = .(herd_id, cohort_short), ch4_enteric
-    ]
+    cohort_keys <- c("herd_id", "cohort_short", "nondemo_productive_phase_id")
+    reference <- baseline$cohort_level_results[actual, on = cohort_keys, ch4_enteric]
     expect_equal(actual$ch4_enteric, reference * actual$ch4_mitigation_factor)
-    expect_equal(actual[cohorts, on = .(herd_id, cohort_short), ch4_mitigation_factor],
+    expect_equal(actual[cohorts, on = cohort_keys, ch4_mitigation_factor],
                  cohorts$ch4_mitigation_factor)
   }
 })
@@ -1047,8 +1046,9 @@ test_that("pipeline catches missing applicable inputs before calculation", {
   bad <- data.table::copy(d_gleam$herd)
   bad[herd_id == 1, milk_yield_day := NA_real_]
   expect_error(run_gleam_with_structure(d_gleam, herd_level_data = bad), "milk_yield_day.*missing values")
-  expect_error(run_gleam_no_structure(d_gleam,
-    cohort_level_data = d_gleam$cohort_no_structure[cohort_short == "FA"]), "exactly 6 rows")
+  demographic_only <- subset_gleam_herds(d_gleam, 2)
+  expect_error(run_gleam_no_structure(demographic_only,
+    cohort_level_data = demographic_only$cohort_no_structure[cohort_short == "FA"]), "exactly 6 rows")
 })
 
 test_that("both pipeline modes use comparison operators from the shared matrix", {
@@ -1059,5 +1059,30 @@ test_that("both pipeline modes use comparison operators from the shared matrix",
   for (mode in c(FALSE, TRUE)) {
     expect_error(run_gleam_default(d_gleam, has_herd_structure = mode),
                  "live_weight_at_birth.*must be greater than.*live_weight_at_weaning")
+  }
+})
+
+
+test_that("both pipeline modes enforce milk consistency and allow coherent zero milk inputs", {
+  small <- lapply(d_gleam, function(data) {
+    if ("herd_id" %in% names(data)) data[herd_id == 1L] else data.table::copy(data)
+  })
+  for (mode in c(FALSE, TRUE)) {
+    for (variable in c("milk_yield_day", "milk_fat_fraction", "milk_protein_fraction")) {
+      invalid <- data.table::copy(small$herd)
+      data.table::set(invalid, j = variable, value = 0)
+      expect_error(run_gleam_default(small, has_herd_structure = mode, herd_level_data = invalid),
+                   paste0("(?s)", variable, ".*greater than 0.*herd 1"), perl = TRUE)
+    }
+    expect_warning(
+      run_gleam_default(small, has_herd_structure = mode, herd_level_data = invalid,
+                        validate_inputs = FALSE),
+      "Input validation has been turned off"
+    )
+    zero_milk <- data.table::copy(small$herd)
+    zero_milk[, `:=`(lactating_females_fraction = 0, milk_yield_day = 0,
+                     milk_fat_fraction = 0, milk_protein_fraction = 0)]
+    result <- run_gleam_default(small, has_herd_structure = mode, herd_level_data = zero_milk)
+    expect_equal(result$cohort_level_results[cohort_short == "FA", milk_production_mass_cohort], 0)
   }
 })

@@ -127,12 +127,12 @@ test_that("both pipeline modes apply scoped ranges before calculations", {
   for (mode in c(FALSE, TRUE)) {
     cohort_file <- if (mode) "master_chrt_lvl_structure_data.csv" else "master_chrt_lvl_no_structure_mixed_data.csv"
     cohorts <- data.table::fread(file.path(path, cohort_file))[herd_id == 1]
-    if (mode) cohorts <- cohorts[cohort_short == "FA"] else cohorts <- cohorts[cohort_short %in% gleam_cohorts_demographic]
+    if (mode) cohorts <- cohorts[cohort_short == "FA"]
     selected_cohorts <- cohorts$cohort_short
     feed <- data.table::fread(file.path(path, "feed_rations_share_chrt.csv"))[herd_id == 1 & cohort_short %in% selected_cohorts]
     expect_error(run_gleam(
       has_herd_structure = mode, cohort_level_data = cohorts,
-      herd_level_data = data.table::fread(file.path(path, "master_hrd_lvl_structure_data.csv"))[herd_id == 1],
+      herd_level_data = data.table::fread(file.path(path, "master_hrd_lvl_mixed_data.csv"))[herd_id == 1],
       feed_rations = feed,
       feed_params = data.table::fread(file.path(path, "feed_quality.csv"))[feed_id %in% feed$feed_id],
       feed_emissions = data.table::fread(file.path(path, "feed_emission_factors.csv"))[feed_id %in% feed$feed_id],

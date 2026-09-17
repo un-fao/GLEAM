@@ -109,7 +109,8 @@ validate_run_gleam_inputs <- function(
   }
 
   # --- Non-demographic cohort presence must match positive diversion props ----
-  if (all(c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv") %in% names(herd_level_data))) {
+  if (!has_herd_structure &&
+      all(c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv") %in% names(herd_level_data))) {
     cohort_lookup <- unique(
       data.table::as.data.table(cohort_level_data)[, .(herd_id, cohort_short)]
     )
@@ -273,9 +274,11 @@ validate_run_gleam_inputs <- function(
     }
   }
 
+  # The ration module validates ration values and the pipeline checks coverage
+  # against the simulated herd, including each productive phase.
   inputs <- list(
     cohort_level_data = cohort_level_data, herd_level_data = herd_level_data,
-    feed_rations = feed_rations, feed_params = feed_params,
+    feed_params = feed_params,
     feed_emissions = feed_emissions,
     manure_management_system_fraction = manure_management_system_fraction,
     manure_management_system_factors = manure_management_system_factors
@@ -291,7 +294,8 @@ validate_run_gleam_inputs <- function(
     check_module_input_columns(
       inputs[[table_name]], character(), table_name, "run_gleam", table_context,
       has_herd_structure_filter = has_herd_structure,
-      defaulted_parameters = "ratio_m3CH4_to_kgCH4"
+      defaulted_parameters = "ratio_m3CH4_to_kgCH4",
+      function_filter = if (table_name == "herd_level_data") "run_gleam" else NULL
     )
   }
 
