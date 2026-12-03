@@ -38,6 +38,18 @@ test_that("calc_transition_probabilities returns named list with correct lengths
   expect_length(res$probability_death, 10)
 })
 
+test_that("demographic cohort durations must be greater than one day", {
+  duration <- c(FJ = 2, FS = 1.5, FA = 8000, MJ = 2, MS = 2, MA = 365)
+  offtake <- setNames(rep(0.1, 6), share_cohorts)
+  death <- setNames(rep(0.05, 6), share_cohorts)
+
+  expect_error(calc_transition_probabilities(replace(duration, "FJ", 1), offtake, death),
+               "\\[FJ\\].*out of range")
+  expect_error(calc_transition_probabilities(replace(duration, "FS", 1), offtake, death),
+               "\\[FS\\].*out of range")
+  expect_no_error(calc_transition_probabilities(duration, offtake, death))
+})
+
 # ---- test calc_steady_state_structure ----
 test_that("calc_steady_state_structure converges and returns valid structure", {
   fec <- calc_fecundity_rates(0.8, 2, 0.5)

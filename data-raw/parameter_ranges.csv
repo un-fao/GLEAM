@@ -2,7 +2,7 @@ variable_name,lower_bound,lower_inclusive,upper_bound,upper_inclusive
 death_rate,0,TRUE,1,FALSE
 offtake_rate,-2,TRUE,1,FALSE
 nondemo_productive_phase_id,1,TRUE,2,TRUE
-cohort_duration_days,1,TRUE,8000,TRUE
+cohort_duration_days,1,FALSE,8000,TRUE
 phase1_nondemo_duration,1,TRUE,8000,TRUE
 phase2_nondemo_duration,0,TRUE,8000,TRUE
 rest_between_nondemo_cycles_duration,0,TRUE,5000,TRUE
