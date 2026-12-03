@@ -740,6 +740,26 @@ subset_gleam_herds <- function(data, herds) {
   })
 }
 
+test_that("herds with zero production still report emissions", {
+  data <- subset_gleam_herds(d_gleam, c(1L, 9L))
+  data$cohort_structure[, offtake_heads_assessment := 0]
+  data$herd[herd_id == 1L, milk_yield_day := 0]
+
+  result <- run_gleam_with_structure(data)
+  results <- result$aggregation_results
+  expect_true(all(results$results_production$value_total == 0))
+  expect_true(all(results$results_emissions$commodity_name == "Other"))
+  expect_equal(results$results_emissions$allocation_share, rep(1, nrow(results$results_emissions)))
+  enteric_co2eq <- result$cohort_level_results[
+    , .(value = sum(ch4_enteric * cohort_stock_size) * 365 * 27), by = herd_id
+  ]
+  expect_equal(
+    results$results_emissions[variable_name == "ch4_enteric", value_total_allocated_co2eq],
+    enteric_co2eq[order(herd_id), value]
+  )
+  expect_true(all(results$results_emissions[variable_name == "ch4_manure_other", value_total_allocated_co2eq] > 0))
+})
+
 test_that("sheep herds can carry MN cohorts", {
   data <- subset_gleam_herds(d_gleam_mixed, 3)
   add_mn <- function(table) {
