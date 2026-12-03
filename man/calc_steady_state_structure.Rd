@@ -5,9 +5,8 @@
 \title{Calculate steady-state population structure}
 \usage{
 calc_steady_state_structure(
-  initial_herd_structure,
-  max_simulation_years,
-  min_lambda_change,
+  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+  cohort_share_tolerance = 0.001,
   fecundity_female,
   fecundity_male,
   probability_death,
@@ -19,12 +18,13 @@ calc_steady_state_structure(
 \arguments{
 \item{initial_herd_structure}{Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 to bootstrap the steady-state simulation (# heads).
-These values are used as starting points for the iterative simulation and do not affect the final steady-state results (only convergence speed).
-Must be named with: \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}.}
+The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
+Defaults to the Dynmod starting population of 100 juveniles, 50
+sub-adults, and 30 adults for each sex.}
 
-\item{max_simulation_years}{Numeric. Maximum number of years to simulate (years).}
-
-\item{min_lambda_change}{Numeric. Convergence threshold for changes in cohort-specific growth rates of sex–age cohort proportions (lambda). Iterations of the herd simulation stop when the absolute change in lambda between successive iterations falls below this threshold.}
+\item{cohort_share_tolerance}{Numeric. Maximum absolute daily change in each
+of the six reported cohort shares (fraction), with newborns grouped into juveniles.
+Defaults to \code{0.001} (0.1 percentage points).}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
@@ -44,23 +44,26 @@ Must be named with: \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code
 \value{
 A named list with:
 \describe{
-\item{days_to_steady_state}{Numeric. Number of days required for the herd population structure to converge to a steady state, defined as the point at which successive iterations produce negligible changes in cohort proportions (days)}
+\item{days_to_steady_state}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
 \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where \code{FJ = FB + FJ} and \code{MJ = MB + MJ}) (fraction). Shares should sum to 1.}
-\item{growth_rate_herd}{Numeric. Annualized growth rate at which the herd reaches steady state (fraction)}
+\item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
 \item{size_unscaled}{Named numeric vector of length 6. Final steady-state population size by grouped demographic sex-age cohort before rescaling to the observed herd total (heads).}
 }
 
 This function is part of the \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}}.
 }
 \description{
-Calculates population dynamics over time until a steady state is reached.
-The steady state is defined as a constant sex–age cohort structure over time,
-with population size potentially growing or declining at a constant rate.
+Calculates daily population dynamics until changes in the sex–age cohort
+shares are within the specified tolerance.
 Tracks sex–age cohort structure and population growth based on survival,
 offtake, fecundity parameters and diversion to non-demographic blocks such as fattening operations.
 }
 \details{
+The simulation stops at the first day on which all six cohort shares change
+by at most \code{cohort_share_tolerance}. This measures stability over one day.
+The estimated composition can still depend on the starting counts.
+
 Diversion into the non-demographic block is applied on cohort transitions.
 For each transition eligible for diversion, the model first computes the total
 number of animals progressing out of the current demographic cohort. It then

@@ -48,12 +48,6 @@ test_that("calc_steady_state_structure converges and returns valid structure", {
   )
 
   result <- calc_steady_state_structure(
-    initial_herd_structure = c(
-      FJ = 100, FS = 50, FA = 30,
-      MJ = 100, MS = 50, MA = 30
-    ),
-    max_simulation_years = 5,
-    min_lambda_change = 1e-6,
     fecundity_female = fec$fecundity_female,
     fecundity_male = fec$fecundity_male,
     probability_death = setNames(trans$probability_death, cohorts),
@@ -76,6 +70,51 @@ test_that("calc_steady_state_structure converges and returns valid structure", {
   expect_equal(sum(result$herd_structure), 1, tolerance = 1e-6)
 })
 
+test_that("the simulation stops on the first day when every share meets the tolerance", {
+  start <- c(FJ = 0, FS = 0, FA = 20, MJ = 0, MS = 0, MA = 80)
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  deaths <- no_outflow
+  deaths["FA"] <- 0.02
+  female_stock <- 20 * 0.98^(0:200)
+  female_share <- female_stock / (female_stock + 80)
+
+  for (tolerance in c(0.001, 0.0001)) {
+    result <- calc_steady_state_structure(
+      initial_herd_structure = start,
+      cohort_share_tolerance = tolerance,
+      fecundity_female = 0,
+      fecundity_male = 0,
+      probability_death = deaths,
+      probability_offtake = no_outflow,
+      probability_growth = no_outflow,
+      proportion_nondemographic = prop_nondemo_zero
+    )
+    expected_day <- which(abs(diff(female_share)) <= tolerance)[1]
+    expect_equal(result$days_to_steady_state, expected_day)
+    expect_equal(result$cohort_share[["FA"]], female_share[expected_day + 1])
+    expect_equal(result$size_unscaled[["FA"]], female_stock[expected_day + 1])
+  }
+})
+
+test_that("repeating demographic shares fail without imposing a time limit", {
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  ageing <- no_outflow
+  ageing[c("FJ", "FS", "FA")] <- 1
+  expect_error(
+    calc_steady_state_structure(
+      initial_herd_structure = c(FJ = 0, FS = 0, FA = 1, MJ = 0, MS = 0, MA = 0),
+      cohort_share_tolerance = 0.001,
+      fecundity_female = 1,
+      fecundity_male = 0,
+      probability_death = no_outflow,
+      probability_offtake = no_outflow,
+      probability_growth = ageing,
+      proportion_nondemographic = prop_nondemo_zero
+    ),
+    "herd composition repeats"
+  )
+})
+
 # ---- test calc_projected_population_size ----
 test_that("calc_projected_population_size runs and returns list with expected elements", {
   fec <- calc_fecundity_rates(
@@ -94,7 +133,7 @@ test_that("calc_projected_population_size runs and returns list with expected el
       FJ = 100, FS = 50, FA = 30,
       MJ = 100, MS = 50, MA = 30
     ),
-    max_simulation_years = 5, min_lambda_change = 1e-6,
+    cohort_share_tolerance = 0.001,
     fecundity_female = fec$fecundity_female,
     fecundity_male = fec$fecundity_male,
     probability_death = setNames(trans$probability_death, cohorts),
