@@ -50,7 +50,7 @@ Supported values include:
 \item \code{live_weight_female_adult} Numeric. Live weight of adult females (kg), required when female demographic cohorts (\code{FJ}, \code{FS}, \code{FA}) are present.
 \item \code{live_weight_male_adult} Numeric. Live weight of adult males (kg), required when male demographic cohorts (\code{MJ}, \code{MS}, \code{MA}) are present.
 \item \code{live_weight_at_birth} Numeric. Live weight of the animal at birth (kg), required when juvenile demographic cohorts (\code{FJ}, \code{MJ}) are present.
-\item \code{live_weight_at_weaning} Numeric. Live weight of the animal at weaning (kg), required when juvenile demographic cohorts (\code{FJ}, \code{MJ}) are present.
+\item \code{live_weight_at_weaning} Numeric. Live weight of the animal at weaning (kg), required when juvenile demographic cohorts (\code{FJ}, \code{MJ}) are present. This input is unused for \code{CHK}.
 \item \code{live_weight_female_at_slaughter} Numeric. Slaughter weight of female sub-adult animals (kg), required when \code{FS} is present.
 \item \code{live_weight_male_at_slaughter} Numeric. Slaughter weight of male sub-adult animals (kg), required when \code{MS} is present.
 \item \code{live_weight_female_nondemographic_start} Numeric. Live weight at the beginning of the female non-demographic cycle (kg), when \code{FN} is present.

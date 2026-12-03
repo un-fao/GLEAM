@@ -432,6 +432,23 @@ check_required_columns <- function(data, required_cols, arg_name) {
   }
 }
 
+#' Return the weaning weight column when a non-chicken herd has demographic cohorts
+#'
+#' @param cohort_level_data data.table with herd_id and cohort_short.
+#' @param herd_level_data data.table with herd_id and species_short.
+#' @noRd
+required_weaning_weight_column <- function(cohort_level_data, herd_level_data) {
+  demographic_herd_ids <- cohort_level_data$herd_id[
+    cohort_level_data$cohort_short %in% gleam_cohorts_demographic
+  ]
+  non_chicken_herd_ids <- herd_level_data$herd_id[!herd_level_data$species_short %in% "CHK"]
+
+  if (any(demographic_herd_ids %in% non_chicken_herd_ids)) {
+    return("live_weight_at_weaning")
+  }
+  character()
+}
+
 #' Check cohort completeness: require all 6 demographic cohorts per herd_id
 #'
 #' Each herd must include the 6 demographic cohorts (FJ, FS, FA, MJ, MS, MA)

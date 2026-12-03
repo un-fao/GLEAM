@@ -95,7 +95,8 @@ local({
   add_input("herd_all_demo_input_hrd_data", demo_only_herd, demo_herd_cols)
 
   # Weights use simulated durations/offtake rates. In mixed runs, run_gleam()
-  # also sets diverted animals' starting weights to the herd weaning weight.
+  # also sets diverted animals' starting weights to hatch weight for chickens
+  # and weaning weight for other animals.
   add_input("weights_input_chrt_data", calculated_cohort, c(
     cohort_keys, "cohort_duration_days", "offtake_rate"
   ))
