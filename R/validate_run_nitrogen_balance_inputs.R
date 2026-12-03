@@ -22,15 +22,18 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
     "herd_id", "cohort_short",
     "ration_intake", "ration_nitrogen", "daily_weight_gain", "cohort_duration_days"
   )
-  required_herd_cols <- c("herd_id", "species_short")
+  required_herd_cols <- c(
+    "herd_id", "species_short",
+    required_weaning_weight_column(cohort_level_data, herd_level_data)
+  )
   cohort_codes_present <- unique(cohort_level_data$cohort_short)
 
-  if (any(cohort_codes_present %in% c("FA", "MA", "FS", "MS", "FJ", "MJ"))) {
+  if (any(cohort_codes_present %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
       "milk_protein_fraction", "milk_yield_day", "fibre_yield_year",
       "offspring_per_reproductive_event", "reproductive_rate",
-      "live_weight_at_weaning", "live_weight_at_birth", "pregnancy_duration"
+      "live_weight_at_birth", "pregnancy_duration"
     )
   }
 

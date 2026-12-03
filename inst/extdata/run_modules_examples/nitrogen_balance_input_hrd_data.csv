@@ -11,6 +11,6 @@ herd_id	species_short	milk_protein_fraction	milk_yield_day	fibre_yield_year	offs
 10	"PGS"	NA	NA	NA	7.	1.6	6.	1.	115	NA	NA
 11	"CML"	0.035	4.17	1.	1.	0.43	120.	28.7	390	NA	NA
 12	"CML"	0.035	9.72	1.	1.	0.83	150.	32.7	390	NA	NA
-13	"CHK"	0.	NA	0.	0.75	45.	0.04	0.04	NA	200	0.06
-14	"CHK"	NA	NA	NA	0.82	140.	0.04	0.04	NA	300	0.06
-15	"CHK"	NA	NA	NA	0.84	120.	0.045	0.045	NA	0	0.06
+13	"CHK"	0.	NA	0.	0.75	45.	NA	0.04	NA	200	0.06
+14	"CHK"	NA	NA	NA	0.82	140.	NA	0.04	NA	300	0.06
+15	"CHK"	NA	NA	NA	0.84	120.	NA	0.045	NA	0	0.06
