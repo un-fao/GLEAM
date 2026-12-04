@@ -7,9 +7,6 @@
 run_demographic_herd_module(
   cohort_level_data,
   herd_level_data,
-  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
-  max_simulation_years = 100,
-  min_lambda_change = 1e-09,
   show_indicator = TRUE,
   simulation_duration = 365
 )
@@ -47,20 +44,11 @@ born per parturition (# offspring/parturition). For chickens, hatchability of
 eggs laid for reproduction, calculated as the number of chicks hatched divided by
 the number of eggs laid for reproduction (fraction).}
 \item{\code{birth_fraction_female}}{Numeric. Female birth fraction, defined as the probability that a newborn offspring is female (fraction). Can be calculated  as the number of female offspring born divided by the total number of offspring born.}
-\item{\code{herd_size_total}}{Numeric. Total demographic population size at the start
+\item{\code{herd_size_total}}{Numeric. Total population size at the start
 of the year, including all cohorts (# heads)}
 \item{\code{prop_nondemo_mal_juv}}{Numeric. Fraction of male juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
 \item{\code{prop_nondemo_fem_juv}}{Numeric. Fraction of female juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
 }}
-
-\item{initial_herd_structure}{Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age cohorts used
-to bootstrap the steady-state simulation (# heads).These values are used as starting points for the iterative simulation and
-do not affect the final steady-state results (only convergence speed). Default is \code{c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30)}.}
-
-\item{max_simulation_years}{Numeric. Maximum number of years to simulate (years). Defaults to \code{100}.}
-
-\item{min_lambda_change}{Numeric. Convergence threshold for changes in cohort-specific growth rates of sex–age cohort proportions (lambda).
-Iterations of the herd simulation stop when the absolute change in lambda between successive iterations falls below this threshold. Defaults to \code{1e-9}.}
 
 \item{show_indicator}{Logical. Whether to display progress indicators during simulation.
 Defaults to \code{TRUE}.}
@@ -93,7 +81,7 @@ population at the start of the assessment (# heads/assessment period).}
 \item{\code{herd_level_results}}{A \code{data.table} with one row per herd containing all original
 \code{herd_level_data} columns plus the following herd-level simulation results:
 \describe{
-\item{\code{growth_rate_herd}}{Numeric. Annualized growth rate at which the herd size reaches steady state (fraction).}
+\item{\code{growth_rate_herd}}{Numeric. Annualized growth rate based on the change in total stock over the final simulated day (fraction).}
 }
 }
 }
@@ -108,10 +96,9 @@ The steady state is defined as a constant sex–age cohort structure over time,
 with population size potentially growing or declining at a constant rate.
 }
 \details{
-The function operates under a \strong{steady-state assumption}: demographic parameters
-are constant over time, so the population converges to a stable cohort composition and
-a constant annual growth rate. Once this regime is reached, the model
-computes cohort population sizes (start/end/average), cohort shares, and offtake totals.
+Demographic parameters are constant during the simulation. The model uses
+the composition at the stopping day to compute cohort population sizes
+(start/end/average), cohort shares, and offtake totals for the assessment.
 
 A key feature of this implementation is that it applies demography at a \strong{daily}
 resolution. Annual mortality and offtake inputs are converted into daily hazards and
@@ -203,20 +190,19 @@ Internally, the model:
 
 \subsection{Steady state}{
 
-Under constant parameters, the cohort structure converges to a stable composition and a
-stable population growth rate. This function seeks that steady state by
-iterating the demographic system (see \code{\link{calc_steady_state_structure}}) starting from \code{initial_herd_structure} until changes
-in cohort-specific growth rates of sex–age cohort proportions (\eqn{\lambda}) fall below \code{min_lambda_change},
-or until \code{max_simulation_years} is reached.
+This function advances the demographic system one day at a time using the
+Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
+adults for each sex. It stops when every cohort share changes by at most 0.1\%
+relative to its previous daily value.
+See \code{\link{calc_steady_state_structure}} for these defaults.
 }
 
 \subsection{Projection of population size}{
 
-The steady-state solution obtained here provides:
+The estimated herd structure provides:
 \itemize{
 \item cohort shares used to scale herd-level population sizes,
-\item a stable annual herd growth rate,
-\item internally consistent death, offtake, and survival probabilities.
+\item an annualized growth rate based on the change in total stock over the final day.
 }
 
 These outputs are subsequently used to project one year of population dynamics

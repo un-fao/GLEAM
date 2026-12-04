@@ -168,7 +168,7 @@ run_all_herd_module(
 
     `herd_size_total`
 
-    :   Numeric. Total demographic population size at the start of the
+    :   Numeric. Total population size at the start of the
         year, including all cohorts (# heads)
 
     `prop_nondemo_mal_juv`
@@ -268,7 +268,7 @@ run_all_herd_module(
 
     `herd_size_total`
 
-    :   Numeric. Total demographic population size at the start of the
+    :   Numeric. Total population size at the start of the
         year, including all cohorts (# heads)
 
     `prop_nondemo_mal_juv`
