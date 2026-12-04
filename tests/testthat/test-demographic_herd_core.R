@@ -71,14 +71,14 @@ test_that("calc_steady_state_structure converges and returns valid structure", {
   expect_named(
     result,
     c(
-      "days_to_steady_state",
+      "days_herd_simulation",
       "herd_structure",
       "cohort_share",
       "growth_rate_herd",
       "size_unscaled"
     )
   )
-  expect_true(result$days_to_steady_state <= 5 * 365)
+  expect_true(result$days_herd_simulation <= 5 * 365)
   expect_equal(sum(result$herd_structure), 1, tolerance = 1e-6)
 })
 
@@ -105,7 +105,7 @@ test_that("the simulation stops when every cohort meets the relative tolerance",
       proportion_nondemographic = prop_nondemo_zero
     )
     expected_day <- which(juvenile_change <= tolerance & adult_change <= tolerance)[1]
-    expect_equal(result$days_to_steady_state, expected_day)
+    expect_equal(result$days_herd_simulation, expected_day)
     expect_equal(result$cohort_share[["FJ"]], juvenile_share[expected_day + 1])
     expect_equal(result$size_unscaled[["FJ"]], juvenile_stock[expected_day + 1] + 1)
   }
@@ -123,7 +123,7 @@ test_that("a cohort that starts receiving animals cannot meet the tolerance on t
     proportion_nondemographic = prop_nondemo_zero
   )
 
-  expect_equal(result$days_to_steady_state, 2)
+  expect_equal(result$days_herd_simulation, 2)
 })
 
 test_that("daily transition errors identify the input and cohort", {

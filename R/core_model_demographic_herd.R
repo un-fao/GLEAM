@@ -215,10 +215,10 @@ calc_transition_probabilities <- function(
 
 #' Calculate steady-state population structure
 #'
-#'Calculates daily population dynamics until changes in the sex–age cohort
-#'shares are within the specified tolerance.
-#'Tracks sex–age cohort structure and population growth based on survival,
-#'offtake, fecundity parameters and diversion to non-demographic blocks such as fattening operations.
+#' This function simulates the demographic herd one day at a time to estimate
+#' its sex–age composition and growth rate. It tracks changes in herd size and
+#' cohort shares based on mortality, offtake, ageing, fecundity and diversion to
+#' non-demographic herds such as fattening operations.
 #'
 #' @param initial_herd_structure Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 #' to bootstrap the steady-state simulation (# heads).
@@ -240,7 +240,7 @@ calc_transition_probabilities <- function(
 #' 
 #' @return A named list with:
 #' \describe{
-#'   \item{days_to_steady_state}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
+#'   \item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
 #'   \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 #'   \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.}
 #'   \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
@@ -250,34 +250,31 @@ calc_transition_probabilities <- function(
 #' This function is part of the [run_demographic_herd_module()].
 #'
 #' @details
-#' The simulation stops when each cohort's daily absolute change divided by its
-#' previous share is at most `cohort_share_tolerance`. A share that stays at zero
-#' meets the tolerance. A share that rises from zero does not meet it on that day.
-#' The estimated composition can still depend on the starting counts.
+#' **Day zero.** The function starts with six cohort counts and calculates
+#' female and male newborns from the number of adult females and the corresponding
+#' daily fecundity. It divides each cohort's count by the total herd size to
+#' obtain eight shares, with newborns kept separate.
 #'
-#' Diversion into the non-demographic block is applied on cohort transitions.
-#' For each transition eligible for diversion, the model first computes the total
-#' number of animals progressing out of the current demographic cohort. It then
-#' splits that transition flow into:
-#' \itemize{
-#'   \item a retained demographic component, which continues into the next demographic cohort
-#'   \item a diverted non-demographic component, recorded separately through
-#'   \code{proportion_nondemographic}
+#' The function advances the simulation through `repeat`, an R loop that runs
+#' the same steps until it reaches `break`. The change in cohort shares from
+#' one day to the next determines when the loop stops.
+#'
+#' \enumerate{
+#'   \item **Compare cohort shares.** Add `FB` to `FJ` and `MB` to `MJ` to obtain
+#'     the six reported shares. From day one, calculate the absolute change in
+#'     each share divided by its value on the previous day. The default tolerance
+#'     is `0.001` (0.1%). A share that stays at zero counts as zero change. A share
+#'     that rises from zero keeps the simulation running for another day.
+#'   \item **Simulate the next day.** When the loop continues, save the current
+#'     shares. Apply mortality and offtake, then calculate the stock that stays
+#'     in each cohort and the stock that advances after diversion. Calculate the
+#'     next day's newborns from the new adult female stock.
+#'   \item **Update the herd.** The sum of the next day's stock per starting
+#'     animal gives the daily herd growth factor. Multiply the current herd size
+#'     by this factor to get the next day's herd size. Divide each cohort's stock
+#'     by the same factor to get the next day's shares.
 #' }
 #'
-#' In formula terms, if \eqn{T} is the total transition flow and \eqn{p} is the
-#' relevant entry of \code{proportion_nondemographic}, then:
-#' \deqn{
-#'   T_{non-demo} = p \times T
-#' }
-#' \deqn{
-#'   T_{demo} = (1 - p) \times T
-#' }
-#'
-#' This allows the demographic steady-state structure to remain internally
-#' consistent while tracking how many animals are redirected to the
-#' non-demographic component.
-#' 
 #' @seealso
 #' [run_demographic_herd_module()]
 #'
@@ -304,63 +301,63 @@ calc_steady_state_structure <- function(
   )
 
   cohorts <- gleam_cohorts_demographic
-  stock <- c(
+  initial_cohort_counts <- c(
     FB = initial_herd_structure[["FA"]] * fecundity_female,
     initial_herd_structure[c("FJ", "FS", "FA")],
     MB = initial_herd_structure[["FA"]] * fecundity_male,
     initial_herd_structure[c("MJ", "MS", "MA")]
   )
-  herd_size <- sum(stock)
-  herd_structure <- stock / herd_size
+  simulated_herd_size <- sum(initial_cohort_counts)
+  cohort_shares_newborns_separate <- initial_cohort_counts / simulated_herd_size
 
-  daily_survival <- 1 - (probability_death[names(stock)] + probability_offtake[names(stock)])
-  ageing_probability <- probability_growth[cohorts]
-  retained_fraction <- 1 - proportion_nondemographic[cohorts]
+  daily_survival_factor <- 1 - (probability_death[names(initial_cohort_counts)] + probability_offtake[names(initial_cohort_counts)])
+  daily_ageing_probability <- probability_growth[cohorts]
+  fraction_retained_after_diversion <- 1 - proportion_nondemographic[cohorts]
 
   days_simulated <- 0
-  previous_cohort_share <- NULL
+  previous_cohort_shares <- NULL
 
   repeat {
-    cohort_share <- herd_structure[cohorts]
-    cohort_share[c("FJ", "MJ")] <- cohort_share[c("FJ", "MJ")] + herd_structure[c("FB", "MB")]
+    current_cohort_shares <- cohort_shares_newborns_separate[cohorts]
+    current_cohort_shares[c("FJ", "MJ")] <- current_cohort_shares[c("FJ", "MJ")] + cohort_shares_newborns_separate[c("FB", "MB")]
 
     if (days_simulated > 0) {
-      daily_share_change <- abs((cohort_share - previous_cohort_share) / previous_cohort_share)
-      daily_share_change[cohort_share == 0 & previous_cohort_share == 0] <- 0
-      if (all(daily_share_change <= cohort_share_tolerance)) break
+      relative_change_cohort_share <- abs((current_cohort_shares - previous_cohort_shares) / previous_cohort_shares)
+      relative_change_cohort_share[current_cohort_shares == 0 & previous_cohort_shares == 0] <- 0
+      if (all(relative_change_cohort_share <= cohort_share_tolerance)) break
     }
-    previous_cohort_share <- cohort_share
+    previous_cohort_shares <- current_cohort_shares
 
     # Apply mortality and offtake, then age the survivors and retain the demographic flow.
-    survivors <- herd_structure * daily_survival
-    staying <- survivors[cohorts] * (1 - ageing_probability)
-    advancing <- survivors[cohorts] * ageing_probability * retained_fraction
+    survivors <- cohort_shares_newborns_separate * daily_survival_factor
+    stock_staying_in_cohort <- survivors[cohorts] * (1 - daily_ageing_probability)
+    stock_advancing_after_diversion <- survivors[cohorts] * daily_ageing_probability * fraction_retained_after_diversion
 
-    next_stock <- c(
-      FJ = survivors[["FB"]] + staying[["FJ"]],
-      FS = advancing[["FJ"]] + staying[["FS"]],
-      FA = advancing[["FS"]] + staying[["FA"]],
-      MJ = survivors[["MB"]] + staying[["MJ"]],
-      MS = advancing[["MJ"]] + staying[["MS"]],
-      MA = advancing[["MS"]] + staying[["MA"]]
+    stock_per_starting_animal_next_day <- c(
+      FJ = survivors[["FB"]] + stock_staying_in_cohort[["FJ"]],
+      FS = stock_advancing_after_diversion[["FJ"]] + stock_staying_in_cohort[["FS"]],
+      FA = stock_advancing_after_diversion[["FS"]] + stock_staying_in_cohort[["FA"]],
+      MJ = survivors[["MB"]] + stock_staying_in_cohort[["MJ"]],
+      MS = stock_advancing_after_diversion[["MJ"]] + stock_staying_in_cohort[["MS"]],
+      MA = stock_advancing_after_diversion[["MS"]] + stock_staying_in_cohort[["MA"]]
     )
-    next_stock[["FB"]] <- next_stock[["FA"]] * fecundity_female
-    next_stock[["MB"]] <- next_stock[["FA"]] * fecundity_male
-    next_stock <- next_stock[names(herd_structure)]
+    stock_per_starting_animal_next_day[["FB"]] <- stock_per_starting_animal_next_day[["FA"]] * fecundity_female
+    stock_per_starting_animal_next_day[["MB"]] <- stock_per_starting_animal_next_day[["FA"]] * fecundity_male
+    stock_per_starting_animal_next_day <- stock_per_starting_animal_next_day[names(cohort_shares_newborns_separate)]
 
     # Keep shares separate from total stock so very small or large herds remain comparable.
-    daily_growth_factor <- sum(next_stock)
-    herd_structure <- next_stock / daily_growth_factor
-    herd_size <- herd_size * daily_growth_factor
+    daily_herd_growth_factor <- sum(stock_per_starting_animal_next_day)
+    cohort_shares_newborns_separate <- stock_per_starting_animal_next_day / daily_herd_growth_factor
+    simulated_herd_size <- simulated_herd_size * daily_herd_growth_factor
     days_simulated <- days_simulated + 1
   }
 
   list(
-    days_to_steady_state = days_simulated,
-    herd_structure = herd_structure,
-    cohort_share = cohort_share,
-    growth_rate_herd = daily_growth_factor^365 - 1,
-    size_unscaled = herd_size * cohort_share
+    days_herd_simulation = days_simulated,
+    herd_structure = cohort_shares_newborns_separate,
+    cohort_share = current_cohort_shares,
+    growth_rate_herd = daily_herd_growth_factor^365 - 1,
+    size_unscaled = simulated_herd_size * current_cohort_shares
   )
 }
 
