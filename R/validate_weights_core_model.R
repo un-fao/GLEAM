@@ -18,6 +18,7 @@ validate_cohort_weight_inputs <- function(
     phase1_nondemo_mal_duration_days = NA_real_,
     phase2_nondemo_mal_duration_days = NA_real_
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   if (!is.na(species_short)) {
     validate_scalar_character(species_short)
     validate_animal_species(species_short)
@@ -121,6 +122,7 @@ validate_avg_weight_inputs <- function(
     live_weight_cohort_at_slaughter,
     offtake_rate
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_scalar_character(cohort_short)
   validate_cohort_code(cohort_short)
   validate_scalar_numeric(live_weight_cohort_initial)
@@ -145,6 +147,7 @@ validate_daily_gain_inputs <- function(
     live_weight_cohort_initial,
     cohort_duration_days
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_scalar_numeric(live_weight_cohort_potential_final)
   validate_scalar_numeric(live_weight_cohort_initial)
   validate_scalar_numeric(cohort_duration_days)
