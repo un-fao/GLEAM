@@ -87,38 +87,22 @@ validate_steady_state_inputs <- function(
   )
 
   active_cohorts <- setdiff(ten_cohort_names, c("FC", "MC"))
-  survival <- 1 - probability_death[active_cohorts] - probability_offtake[active_cohorts]
+  daily_loss <- probability_death[active_cohorts] + probability_offtake[active_cohorts]
+  invalid_losses <- daily_loss[!is.finite(daily_loss) | daily_loss > 1]
+  if (length(invalid_losses) > 0L) {
+    totals <- paste0(names(invalid_losses), " = ", format(100 * invalid_losses, digits = 7, trim = TRUE), "%")
+    cli::cli_abort(c(
+      "Daily mortality plus daily offtake must be finite and at most 100% for each cohort.",
+      "x" = "Combined daily loss by cohort (rounded): {.val {totals}}."
+    ))
+  }
+
   ageing <- probability_growth[six_cohort_names]
-  invalid_cohorts <- union(
-    names(survival)[!is.finite(survival) | survival < 0],
-    names(ageing)[!is.finite(ageing) | ageing < 0 | ageing > 1]
-  )
-  if (length(invalid_cohorts) > 0) {
-    cli::cli_abort("Daily survival or ageing would produce invalid stock for cohorts {.val {invalid_cohorts}}.")
-  }
-}
-
-#' Validate that the simulated herd has a defined composition
-#'
-#' @param herd_size Total stock before scaling it to proportions.
-#' @noRd
-validate_simulated_herd_size <- function(herd_size) {
-  if (!is.finite(herd_size)) {
-    cli::cli_abort("The simulated daily herd total is too large to represent.")
-  }
-  if (herd_size <= 0) {
-    cli::cli_abort("The demographic simulation reached zero animals, so cohort shares are undefined.")
-  }
-}
-
-#' Validate that the demographic simulation is outside a repeating cycle
-#'
-#' @param herd_structure Current daily shares of the active cohorts.
-#' @param checkpoint_structure Daily shares recorded at an earlier simulation checkpoint.
-#' @noRd
-validate_steady_state_cycle <- function(herd_structure, checkpoint_structure) {
-  if (identical(herd_structure, checkpoint_structure)) {
-    cli::cli_abort("The herd composition repeats without meeting {.arg cohort_share_tolerance}.")
+  invalid_ageing <- names(ageing)[!is.finite(ageing) | ageing < 0 | ageing > 1]
+  if (length(invalid_ageing) > 0L) {
+    cli::cli_abort(
+      "The daily probability of moving to the next cohort ({.arg probability_growth}) must be finite and between 0 and 1 for cohorts {.val {invalid_ageing}}."
+    )
   }
 }
 

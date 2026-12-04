@@ -102,8 +102,8 @@
 #'
 #' This function advances the demographic system one day at a time using the
 #' Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
-#' adults for each sex. It stops when the absolute change in every cohort share
-#' between consecutive days is at most 0.1 percentage points.
+#' adults for each sex. It stops when every cohort share changes by at most 0.1%
+#' relative to its previous daily value.
 #' See \code{\link{calc_steady_state_structure}} for these defaults.
 #'
 #' ## Projection of population size

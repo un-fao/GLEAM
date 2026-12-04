@@ -225,9 +225,9 @@ calc_transition_probabilities <- function(
 #' The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
 #' Defaults to the Dynmod starting population of 100 juveniles, 50
 #' sub-adults, and 30 adults for each sex.
-#' @param cohort_share_tolerance Numeric. Maximum absolute daily change in each
+#' @param cohort_share_tolerance Numeric. Maximum relative daily change in each
 #'   of the six reported cohort shares (fraction), with newborns grouped into juveniles.
-#'   Defaults to `0.001` (0.1 percentage points).
+#'   Defaults to `0.001` (0.1%).
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)
@@ -250,8 +250,9 @@ calc_transition_probabilities <- function(
 #' This function is part of the [run_demographic_herd_module()].
 #'
 #' @details
-#' The simulation stops at the first day on which all six cohort shares change
-#' by at most `cohort_share_tolerance`. This measures stability over one day.
+#' The simulation stops when each cohort's daily absolute change divided by its
+#' previous share is at most `cohort_share_tolerance`. A share that stays at zero
+#' meets the tolerance. A share that rises from zero does not meet it on that day.
 #' The estimated composition can still depend on the starting counts.
 #'
 #' Diversion into the non-demographic block is applied on cohort transitions.
@@ -310,32 +311,23 @@ calc_steady_state_structure <- function(
     initial_herd_structure[c("MJ", "MS", "MA")]
   )
   herd_size <- sum(stock)
-  validate_simulated_herd_size(herd_size)
   herd_structure <- stock / herd_size
 
-  daily_survival <- 1 - probability_death[names(stock)] - probability_offtake[names(stock)]
+  daily_survival <- 1 - (probability_death[names(stock)] + probability_offtake[names(stock)])
   ageing_probability <- probability_growth[cohorts]
   retained_fraction <- 1 - proportion_nondemographic[cohorts]
 
   days_simulated <- 0
   previous_cohort_share <- NULL
-  checkpoint_structure <- herd_structure
-  next_checkpoint_day <- 1
 
   repeat {
     cohort_share <- herd_structure[cohorts]
     cohort_share[c("FJ", "MJ")] <- cohort_share[c("FJ", "MJ")] + herd_structure[c("FB", "MB")]
 
     if (days_simulated > 0) {
-      daily_share_change <- abs(cohort_share - previous_cohort_share)
+      daily_share_change <- abs((cohort_share - previous_cohort_share) / previous_cohort_share)
+      daily_share_change[cohort_share == 0 & previous_cohort_share == 0] <- 0
       if (all(daily_share_change <= cohort_share_tolerance)) break
-
-      # Check for a repeating daily cycle without keeping the full simulation history.
-      validate_steady_state_cycle(herd_structure, checkpoint_structure)
-      if (days_simulated == next_checkpoint_day) {
-        checkpoint_structure <- herd_structure
-        next_checkpoint_day <- 2 * next_checkpoint_day
-      }
     }
     previous_cohort_share <- cohort_share
 
@@ -358,7 +350,6 @@ calc_steady_state_structure <- function(
 
     # Keep shares separate from total stock so very small or large herds remain comparable.
     daily_growth_factor <- sum(next_stock)
-    validate_simulated_herd_size(daily_growth_factor)
     herd_structure <- next_stock / daily_growth_factor
     herd_size <- herd_size * daily_growth_factor
     days_simulated <- days_simulated + 1

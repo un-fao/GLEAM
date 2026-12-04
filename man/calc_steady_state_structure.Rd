@@ -22,9 +22,9 @@ The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, an
 Defaults to the Dynmod starting population of 100 juveniles, 50
 sub-adults, and 30 adults for each sex.}
 
-\item{cohort_share_tolerance}{Numeric. Maximum absolute daily change in each
+\item{cohort_share_tolerance}{Numeric. Maximum relative daily change in each
 of the six reported cohort shares (fraction), with newborns grouped into juveniles.
-Defaults to \code{0.001} (0.1 percentage points).}
+Defaults to \code{0.001} (0.1\%).}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
@@ -60,8 +60,9 @@ Tracks sex–age cohort structure and population growth based on survival,
 offtake, fecundity parameters and diversion to non-demographic blocks such as fattening operations.
 }
 \details{
-The simulation stops at the first day on which all six cohort shares change
-by at most \code{cohort_share_tolerance}. This measures stability over one day.
+The simulation stops when each cohort's daily absolute change divided by its
+previous share is at most \code{cohort_share_tolerance}. A share that stays at zero
+meets the tolerance. A share that rises from zero does not meet it on that day.
 The estimated composition can still depend on the starting counts.
 
 Diversion into the non-demographic block is applied on cohort transitions.
