@@ -157,7 +157,7 @@
 #'     eggs laid for reproduction, calculated as the number of chicks hatched divided by
 #'     the number of eggs laid for reproduction (fraction).}
 #'     \item{`birth_fraction_female`}{Numeric. Female birth fraction, defined as the probability that a newborn offspring is female (fraction). Can be calculated  as the number of female offspring born divided by the total number of offspring born.}
-#'     \item{`herd_size_total`}{Numeric. Total demographic population size at the start
+#'     \item{`herd_size_total`}{Numeric. Total population size at the start
 #'     of the year, including all cohorts (# heads)}
 #'     \item{`prop_nondemo_mal_juv`}{Numeric. Fraction of male juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
 #'     \item{`prop_nondemo_fem_juv`}{Numeric. Fraction of female juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
