@@ -223,9 +223,7 @@ validate_run_gleam_inputs <- function(
   # Helper: extract sorted unique herd_id from a table, or NULL if missing/empty.
   unique_herd_ids <- function(x) {
     if (is.null(x) || !"herd_id" %in% names(x)) return(NULL)
-    ids <- sort(unique(x$herd_id))
-    if (length(ids) == 0L) return(NULL)
-    ids
+    sort(unique(x$herd_id))
   }
 
   # Build a named list of herd_id sets from every pipeline input that has herd_id.
@@ -253,7 +251,8 @@ validate_run_gleam_inputs <- function(
   }
 
   # At least one input must supply a non-empty herd_id set.
-  if (length(herd_id_sets) == 0L) {
+  nonempty_sources <- names(herd_id_sets)[lengths(herd_id_sets) > 0L]
+  if (!length(nonempty_sources)) {
     cli::cli_abort(
       "No pipeline input with {.var herd_id} found. Input tables must
       contain a non-empty {.var herd_id} column."
@@ -261,16 +260,22 @@ validate_run_gleam_inputs <- function(
   }
 
   # Ensure every source has exactly the same set of herd_ids (length and content).
-  reference_herd_ids <- herd_id_sets[[1L]]
-  for (src_name in names(herd_id_sets)) {
+  reference_arg <- nonempty_sources[1L]
+  reference_herd_ids <- herd_id_sets[[reference_arg]]
+  for (src_name in setdiff(names(herd_id_sets), reference_arg)) {
     current_herd_ids <- herd_id_sets[[src_name]]
-    same_length <- length(current_herd_ids) == length(reference_herd_ids)
-    same_content <- setequal(current_herd_ids, reference_herd_ids)
-    if (!same_length || !same_content) {
-      cli::cli_abort(
-        "All pipeline inputs must have the same {.var herd_id} set (same length and content).
-        Reference has {.val {reference_herd_ids}}. Mismatch in {.var {src_name}}: {.val {current_herd_ids}}."
-      )
+    missing_ids <- setdiff(reference_herd_ids, current_herd_ids)
+    unexpected_ids <- setdiff(current_herd_ids, reference_herd_ids)
+    if (length(missing_ids) || length(unexpected_ids)) {
+      cli::cli_abort(c(
+        "All pipeline inputs must have the same {.var herd_id} set.",
+        if (length(missing_ids)) {
+          c("i" = "Herd IDs from {.arg {reference_arg}} missing in {.arg {src_name}} are {.val {missing_ids}}.")
+        },
+        if (length(unexpected_ids)) {
+          c("i" = "Unexpected herd IDs in {.arg {src_name}} are {.val {unexpected_ids}}.")
+        }
+      ))
     }
   }
 
@@ -290,13 +295,18 @@ validate_run_gleam_inputs <- function(
     table_context <- if (table_name %in% c("feed_params", "feed_emissions")) {
       merge(context, data.table::as.data.table(feed_rations),
             by = c("herd_id", "species_short", "cohort_short"))
-    } else context
+    } else cohort_level_data
     check_module_input_columns(
       inputs[[table_name]], character(), table_name, "run_gleam", table_context,
+      herd_level_data = herd_level_data,
       has_herd_structure_filter = has_herd_structure,
       defaulted_parameters = "ratio_m3CH4_to_kgCH4",
       function_filter = if (table_name == "herd_level_data") "run_gleam" else NULL
     )
   }
-
+  validate_param_range(
+    stats::setNames(feed_params$feed_gross_energy, feed_params$feed_id),
+    "feed_gross_energy"
+  )
+  validate_parameter_relations(as.list(feed_params), "calc_feed_digestibility_fraction")
 }

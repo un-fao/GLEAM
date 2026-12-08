@@ -79,8 +79,91 @@ test_that("weight and cohort input ranges are enforced", {
   d$cohort[, offtake_rate := 1]
   expect_error(run_weights_module(d$cohort, d$herd, FALSE), "out of range")
   d$cohort[, offtake_rate := 0.2]
-  d$cohort[, cohort_duration_days := 0]
+  d$cohort[, cohort_duration_days := 1]
   expect_error(run_weights_module(d$cohort, d$herd, FALSE), "out of range")
+})
+
+test_that("weights calculate phase weights by herd and non-demographic cohort", {
+  cohorts <- data.table::data.table(
+    herd_id = c("h1", "h2", "h1", "h1"),
+    cohort_short = c("FN", "MN", "FN", "MN"),
+    nondemo_productive_phase_id = c(2, 1, 1, 1),
+    cohort_duration_days = c(15, 1, 30.5, 20),
+    offtake_rate = 0.2
+  )
+  herds <- data.table::data.table(
+    herd_id = c("h2", "h1"), species_short = "CTL",
+    live_weight_female_nondemographic_start = c(NA_real_, 100),
+    live_weight_female_nondemographic_end = c(NA_real_, 145),
+    live_weight_male_nondemographic_start = c(20, 50),
+    live_weight_male_nondemographic_end = c(22, 80)
+  )
+
+  result <- run_weights_module(cohorts, herds, show_indicator = FALSE)
+  output <- result$cohort_level_results
+  gain_female <- 45 / 45.5
+  phase2_start <- 100 + 30.5 * gain_female
+  expect_equal(output$cohort_duration_days, c(15, 1, 30.5, 20))
+  expect_equal(output$live_weight_cohort_initial, c(phase2_start, 20, 100, 50))
+  expect_equal(output$live_weight_cohort_final, c(145, 22, phase2_start, 80))
+  expect_equal(output$daily_weight_gain, c(gain_female, 2, gain_female, 1.5))
+  expect_equal(cohorts$cohort_duration_days, c(15, 1, 30.5, 20))
+  expect_equal(result$herd_level_results, herds)
+
+  herds[herd_id == "h2", live_weight_male_nondemographic_end := 24]
+  expect_error(run_weights_module(cohorts, herds, FALSE), "daily_weight_gain.*out of range.*MN")
+  herds[herd_id == "h2", live_weight_male_nondemographic_end := 22]
+
+  cohorts[herd_id == "h1" & cohort_short == "MN", cohort_duration_days := 0]
+  expect_error(
+    run_weights_module(cohorts, herds, show_indicator = FALSE),
+    "cohort_duration_days.*out of range"
+  )
+})
+
+test_that("weights use cohort durations and validate the daily gain at the upper bound", {
+  cohort <- data.table::data.table(
+    herd_id = "h1", cohort_short = "FN", nondemo_productive_phase_id = 1,
+    cohort_duration_days = 10, offtake_rate = 0.2
+  )
+  herd <- data.table::data.table(
+    herd_id = "h1", species_short = "CTL",
+    live_weight_female_nondemographic_start = 100,
+    live_weight_female_nondemographic_end = 130
+  )
+  output <- run_weights_module(cohort, herd, show_indicator = FALSE)$cohort_level_results
+  expect_equal(output$daily_weight_gain, 3)
+
+  cohort[, cohort_duration_days := 9]
+  expect_error(run_weights_module(cohort, herd, FALSE), "daily_weight_gain.*out of range.*FN")
+
+  cohort[, cohort_duration_days := 0.5]
+  expect_error(run_weights_module(cohort, herd, FALSE), "phase1_nondemo_duration.*out of range")
+
+  cohort[, cohort_duration_days := 0]
+  expect_error(run_weights_module(cohort, herd, FALSE), "cohort_duration_days.*out of range")
+
+  herd[, phase1_nondemo_fem_duration_days := 10]
+  cohort[, cohort_duration_days := NULL]
+  expect_error(run_weights_module(cohort, herd, FALSE), "Missing required columns.*cohort_duration_days")
+
+  cohort[, cohort_duration_days := 30]
+  output <- run_weights_module(cohort, herd, show_indicator = FALSE)$cohort_level_results
+  expect_equal(output$live_weight_cohort_final, 130)
+  expect_equal(output$daily_weight_gain, 1)
+
+  two_phases <- cohort[rep(1L, 2L)][, `:=`(
+    nondemo_productive_phase_id = 1:2, cohort_duration_days = c(30, 20), daily_weight_gain = 4L
+  )]
+  output <- run_weights_module(two_phases, herd, show_indicator = FALSE)$cohort_level_results
+  expect_equal(output$cohort_duration_days, c(30, 20))
+  expect_equal(output$live_weight_cohort_final, c(118, 130))
+  expect_equal(output$daily_weight_gain, c(0.6, 0.6))
+
+  herd[, live_weight_female_nondemographic_end := 160]
+  two_phases[, `:=`(cohort_duration_days = c(8.2, 11.8), daily_weight_gain = 4)]
+  output <- run_weights_module(two_phases, herd, show_indicator = FALSE)$cohort_level_results
+  expect_equal(output$daily_weight_gain, c(3, 3))
 })
 
 test_that("unused weights may be NA in a mixed-species partial-cohort run", {

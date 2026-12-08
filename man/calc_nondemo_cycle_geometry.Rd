@@ -13,7 +13,7 @@ calc_nondemo_cycle_geometry(
 \arguments{
 \item{phase1_nondemo_duration}{Numeric. Duration of productive phase 1 for
 the assessed nondemographic cohort (\code{FN} or \code{MN}) (days).
-Must be at least \code{1} day.}
+Must be finite and at least 1 day.}
 
 \item{phase2_nondemo_duration}{Numeric. Duration of productive phase 2 for
 the assessed nondemographic cohort (\code{FN} or \code{MN}) (days).

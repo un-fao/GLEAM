@@ -22,7 +22,7 @@ losses (MJ/kg DM).}
 
 \item{feed_gross_energy}{Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).}
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.}
 
 \item{feed_metabolizable_energy_chicken}{Numeric. Metabolizable energy content
 of a feed component for chickens (MJ/kg DM).}
@@ -54,6 +54,8 @@ Digestibility is computed as the ratio of usable energy to gross energy:
 For ruminants and pigs, usable energy is represented by \code{digestible_energy} (DE),
 which accounts for fecal energy losses. For chickens, \code{metabolizable_energy}
 (ME) is used because urinary and fecal losses are excreted together.
+Each supplied digestible or chicken metabolizable energy value must be at
+most the gross energy of the corresponding feed.
 
 This function is part of the \code{\link[=run_ration_quality_module]{run_ration_quality_module()}}.
 }

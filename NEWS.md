@@ -16,6 +16,8 @@
 
 ## Improvements
 
+- Herd simulations resolve herd-level phase durations to
+  `cohort_duration_days` on the matching `FN` and `MN` rows for downstream modules.
 - Switched vignette math rendering to KaTeX for improved portability.
 - Improved code readability and variable naming consistency across all modules.
 - Corrected cohort-level result assignment in the aggregation module

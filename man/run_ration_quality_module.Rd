@@ -58,7 +58,7 @@ minimum data requirement:
 to join feed ration data with feed parameter tables.}
 \item{feed_gross_energy}{Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).}
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.}
 \item{feed_digestible_energy_ruminant}{Numeric. Digestible energy content of
 a feed component for ruminants, representing the energy absorbed by the animal
 after fecal losses (MJ/kg DM).}

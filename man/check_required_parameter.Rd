@@ -9,14 +9,18 @@ check_required_parameter(
   module_filter = NULL,
   has_herd_structure_filter = NULL,
   species_short = NULL,
-  input_table_filter = NULL
+  input_table_filter = NULL,
+  run_demographic = TRUE,
+  run_nondemographic = TRUE
 )
 }
 \arguments{
 \item{cohort_short}{Character vector of one or more cohort codes:
-\code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, or \code{MJ}.}
+\code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, \code{MJ},
+\code{FN}, or \code{MN}.}
 
 \item{module_filter}{Optional matrix column: \code{run_demographic_herd},
+\code{run_nondemographic_herd}, \code{run_all_herd},
 \code{run_weights}, \code{run_ration_quality}, \code{run_metabolic_energy_req},
 \code{run_emissions_enteric}, \code{run_nitrogen_balance},
 \code{run_emissions_manure}, \code{run_emissions_ration},
@@ -26,11 +30,12 @@ Existing short module names, such as \code{weights}, are also accepted.
 pipeline using the matrix's \code{run_gleam} column; \code{NULL} is equivalent.}
 
 \item{has_herd_structure_filter}{Logical. Use \code{TRUE} for a supplied herd
-structure or \code{FALSE} for demographic simulation. \code{NULL} includes
+structure or \code{FALSE} for herd simulation. \code{NULL} includes
 both modes. Rules marked \code{ANY} apply to either mode.}
 
 \item{species_short}{Optional character vector of species codes:
-\code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, or \code{CML}.
+\code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, \code{CML},
+or \code{CHK}.
 \code{NULL} includes all supported species, retaining their separate rules.}
 
 \item{input_table_filter}{Optional character vector of input table names:
@@ -38,6 +43,9 @@ both modes. Rules marked \code{ANY} apply to either mode.}
 \code{herd_level_data}, \code{feed_rations}, \code{feed_params},
 \code{feed_emissions}, \code{manure_management_system_fraction}, or
 \code{manure_management_system_factors}. \code{NULL} includes all tables.}
+
+\item{run_demographic, run_nondemographic}{Logical switches for the simulated
+herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.}
 }
 \value{
 A \code{data.table} with \code{input_table}, \code{variable},
@@ -53,18 +61,27 @@ calculations. Requirements are selected for every combination of the requested
 species and cohorts.
 }
 \details{
+Use this report to prepare input tables. The run functions validate the
+supplied data by default with \code{validate_inputs = TRUE}.
+
 In \code{parameter_rules}, \code{ANY} in \code{species_short} or
 \code{cohort_short} applies to every supported species or cohort. This helper
 reports those shared rules using the requested species and cohort codes.
 Dependency requirements and numeric bounds occupy columns on the same rows.
 Bounds use \code{range_species_short} and \code{range_cohort_short}, allowing
 common limits to accompany dependencies that apply only to specific cohorts.
-This function reports matrix requirements. Structural identifiers and
+Pipeline reports include the applicable herd simulation rules from the
+matrix. Structural identifiers and
 calculated inputs retain their existing validation. Current pig/camel activity
 equations also require both activity fractions; methane density uses the
 existing default when omitted from the factor table.
+Conditional requirements use cohort flags from the rules table.
+Timing requirements are reported using \code{cohort_duration_days}.
+See \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}} for the herd-level alternative.
 Demographic herd execution requires all six cohorts and its complete input
 schema, including when \code{run_gleam(has_herd_structure = FALSE)} is used.
+For demographic simulation, an incomplete cohort selection produces a
+message listing the missing codes. The helper returns the selected requirements.
 }
 \examples{
 check_required_parameter(

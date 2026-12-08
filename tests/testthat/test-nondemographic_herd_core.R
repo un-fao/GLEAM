@@ -1,3 +1,16 @@
+test_that("phase-duration assignment uses herd values and row-specific cohort fallbacks", {
+  durations <- assign_nondemographic_phase_durations(
+    cohort_short = c("FN", "FN", "MN", "MN", "FA"),
+    nondemo_productive_phase_id = c(1, 2, 1, 2, NA_real_),
+    cohort_duration_days = c(15, 35, 16, 24, 90),
+    phase1_nondemo_fem_duration_days = 30.5,
+    phase1_nondemo_mal_duration_days = 0,
+    phase2_nondemo_mal_duration_days = 60
+  )
+
+  expect_equal(durations, c(30.5, 35, 0, 60, 90))
+})
+
 test_that("annual stock uses cycle starts calculated by the model", {
   geometry <- calc_nondemo_cycle_geometry(400, 50, 0)
   full <- calc_nondemo_phase(100, 400, 0, 400)
@@ -17,16 +30,14 @@ test_that("annual stock uses cycle starts calculated by the model", {
 test_that("annual non-demographic stock and offtake retain phases across year boundaries", {
   cohort <- data.table::data.table(
     herd_id = 1L, cohort_short = "FN", nondemo_productive_phase_id = c(1, 2),
-    death_rate = 0
+    cohort_duration_days = c(30, 50), death_rate = 0
   )
   herd <- data.table::data.table(
     herd_id = 1L, cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 0, rest_between_nondemo_cycles_duration = 0,
-    phase1_nondemo_fem_duration_days = 400, phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 30, phase2_nondemo_mal_duration_days = 0
+    cohort_stock_mal_annual_nondemo = 0, rest_between_nondemo_cycles_duration = 0
   )
   for (duration in c(30, 364, 365, 400)) {
-    herd[, phase1_nondemo_fem_duration_days := duration]
+    cohort[nondemo_productive_phase_id == 1, cohort_duration_days := duration]
     result <- suppressMessages(run_nondemographic_herd_module(
       cohort, herd, simulation_duration = 182.5
     ))$cohort_level_results
@@ -40,9 +51,15 @@ test_that("annual non-demographic stock and offtake retain phases across year bo
   result <- suppressMessages(run_nondemographic_herd_module(cohort, herd))$cohort_level_results
   expect_equal(result$cohort_stock_size_unscaled, c(90 * 400, 70 * 50) / 365)
   expect_equal(result$offtake_heads_unscaled, c(0, 60))
+
+  without_phase2 <- run_nondemographic_herd_module(
+    cohort[nondemo_productive_phase_id == 1], herd, show_indicator = FALSE
+  )$cohort_level_results
+  expect_equal(without_phase2$nondemo_productive_phase_id, 1)
+  expect_equal(without_phase2$offtake_heads_unscaled, 80)
 })
 
-test_that("validate_run_nondemographic_herd_module_inputs accepts valid example data", {
+test_that("non-demographic annual entrant counts accept zero and reject negatives", {
   cohort_level_data <- data.table::data.table(
     herd_id = c(1L, 1L, 1L, 1L),
     cohort_short = c("FN", "FN", "MN", "MN"),
@@ -64,109 +81,128 @@ test_that("validate_run_nondemographic_herd_module_inputs accepts valid example 
       herd_level_data
     )
   )
-})
 
-test_that("validate_run_nondemographic_herd_module_inputs accepts herd-level phase durations", {
-  cohort_level_data <- data.table::data.table(
-    herd_id = c(1L, 1L, 1L, 1L),
-    cohort_short = c("FN", "FN", "MN", "MN"),
-    nondemo_productive_phase_id = c(1, 2, 1, 2),
-    death_rate = c(0.1, 0.1, 0.1, 0.1)
-  )
-
-  herd_level_data <- data.table::data.table(
-    herd_id = 1L,
-    cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 120,
-    rest_between_nondemo_cycles_duration = 20,
-    phase1_nondemo_fem_duration_days = 30,
-    phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 30,
-    phase2_nondemo_mal_duration_days = 50
-  )
-
-  expect_no_warning(
-    validate_run_nondemographic_herd_module_inputs(
-      cohort_level_data,
-      herd_level_data
+  for (parameter in c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo")) {
+    herd_level_data[, (parameter) := 0]
+    expect_no_error(validate_run_nondemographic_herd_module_inputs(cohort_level_data, herd_level_data))
+    herd_level_data[, (parameter) := -1]
+    expect_error(
+      run_nondemographic_herd_module(cohort_level_data, herd_level_data, show_indicator = FALSE),
+      paste0(parameter, ".*out of range")
     )
-  )
+    herd_level_data[, (parameter) := 100]
+  }
 })
 
-test_that("the initial validator checks the effective phase 1 duration", {
+test_that("herd simulation and weights use the same fractional and long cohort durations", {
+  cohorts <- data.table::data.table(
+    herd_id = 1L, cohort_short = c("FN", "FN", "MN", "MN"),
+    nondemo_productive_phase_id = c(1, 2, 1, 2),
+    cohort_duration_days = c(1.5, 8001, 8002, 1), death_rate = 0.1
+  )
+  herds <- data.table::data.table(
+    herd_id = 1L, species_short = "CTL",
+    cohort_stock_fem_annual_nondemo = 100, cohort_stock_mal_annual_nondemo = 120,
+    rest_between_nondemo_cycles_duration = 20,
+    live_weight_female_nondemographic_start = 100, live_weight_female_nondemographic_end = 200,
+    live_weight_male_nondemographic_start = 100, live_weight_male_nondemographic_end = 200
+  )
+  result <- run_nondemographic_herd_module(cohorts, herds, show_indicator = FALSE)
+  expect_equal(result$cohort_level_results$cohort_duration_days, cohorts$cohort_duration_days)
+  weights <- run_weights_module(
+    result$cohort_level_results, result$herd_level_results, show_indicator = FALSE
+  )
+  expect_equal(weights$cohort_level_results$daily_weight_gain,
+               rep(100 / c(8002.5, 8003), each = 2))
+})
+
+test_that("cohort-level phase 1 durations must be finite and at least one day", {
   cohort <- data.table::data.table(
-    herd_id = 1L,
-    cohort_short = "FN",
-    nondemo_productive_phase_id = 1,
-    cohort_duration_days = 0,
-    death_rate = 0.1
+    herd_id = 1L, cohort_short = c("FN", "MN"),
+    nondemo_productive_phase_id = 1, cohort_duration_days = c(1, 8001),
+    death_rate = 0
   )
   herd <- data.table::data.table(
-    herd_id = 1L,
-    cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 0,
+    herd_id = 1L, cohort_stock_fem_annual_nondemo = 100,
+    cohort_stock_mal_annual_nondemo = 100, rest_between_nondemo_cycles_duration = 0
+  )
+  result <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
+  expect_equal(result$cohort_level_results$cohort_duration_days, c(1, 8001))
+
+  sub_day <- data.table::copy(cohort)
+  sub_day[cohort_short == "MN", cohort_duration_days := 0.5]
+  expect_error(
+    run_nondemographic_herd_module(sub_day, herd, show_indicator = FALSE),
+    "phase1_nondemo_duration.*out of range"
+  )
+
+  for (cohort_code in c("FN", "MN")) {
+    for (duration in c(0, -1, Inf)) {
+      invalid <- data.table::copy(cohort)
+      invalid[cohort_short == cohort_code, cohort_duration_days := duration]
+      expect_error(
+        run_nondemographic_herd_module(invalid, herd, show_indicator = FALSE),
+        "cohort_duration_days.*out of range"
+      )
+    }
+  }
+})
+
+test_that("the herd module resolves herd-level timing into cohort durations", {
+  cohort <- data.table::data.table(
+    herd_id = 1L, cohort_short = "FN", nondemo_productive_phase_id = 1, death_rate = 0.1
+  )
+  herd <- data.table::data.table(
+    herd_id = 1L, cohort_stock_fem_annual_nondemo = 100, cohort_stock_mal_annual_nondemo = 0,
     rest_between_nondemo_cycles_duration = 0
   )
   expect_error(
-    validate_run_nondemographic_herd_module_inputs(cohort, herd),
-    "phase1_nondemo_duration"
+    run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE),
+    "Missing required columns.*cohort_duration_days"
   )
+  herd[, phase1_nondemo_fem_duration_days := 30.5]
+  output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
+  expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
 
-  herd[, `:=`(
-    phase1_nondemo_fem_duration_days = 30,
-    phase2_nondemo_fem_duration_days = 0,
-    phase1_nondemo_mal_duration_days = 30,
-    phase2_nondemo_mal_duration_days = 0
-  )]
-  expect_warning(
-    validate_run_nondemographic_herd_module_inputs(cohort, herd),
-    "will be overwritten"
-  )
+  cohort[, cohort_duration_days := 10L]
+  output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
+  expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
+  expect_equal(output$herd_level_results$total_nondemo_fem_duration_days, 30.5)
+  expect_identical(cohort$cohort_duration_days, 10L)
 
-  cohort[, cohort_duration_days := NA_real_]
-  herd[, phase1_nondemo_fem_duration_days := 0]
+  herd[, phase2_nondemo_fem_duration_days := 20]
   expect_error(
-    validate_run_nondemographic_herd_module_inputs(cohort, herd),
-    "phase1_nondemo_duration"
+    run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE),
+    "herd=1, cohort=FN, non_demographic_phase=2"
   )
+
+  herd[, phase2_nondemo_fem_duration_days := 0]
+  two_rows <- rbind(cohort, data.table::copy(cohort)[, nondemo_productive_phase_id := 2])
+  output <- run_nondemographic_herd_module(two_rows, herd, show_indicator = FALSE)
+  expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
 })
 
-test_that("non-demographic duration warnings match the herd, cohort and phase", {
-  cohort <- data.table::data.table(
-    herd_id = rep(c(2L, 1L), each = 4),
-    cohort_short = rep(c("FN", "FN", "MN", "MN"), 2),
-    nondemo_productive_phase_id = rep(c(1, 2, 1, 2), 2),
-    cohort_duration_days = NA_real_,
-    death_rate = 0.1
+test_that("a herd-level phase 1 duration must be at least one day", {
+  cohorts <- data.table::data.table(
+    herd_id = 1L, cohort_short = c("FN", "FN", "MN"),
+    nondemo_productive_phase_id = c(1, 2, 1),
+    cohort_duration_days = c(30, 20, 45), death_rate = 0
   )
   herd <- data.table::data.table(
-    herd_id = c(1L, 2L),
-    cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 120,
-    rest_between_nondemo_cycles_duration = 20,
-    phase1_nondemo_fem_duration_days = c(30, 60),
-    phase2_nondemo_fem_duration_days = c(50, 90),
-    phase1_nondemo_mal_duration_days = c(40, 70),
-    phase2_nondemo_mal_duration_days = c(55, 95)
+    herd_id = 1L, cohort_stock_fem_annual_nondemo = 100, cohort_stock_mal_annual_nondemo = 100,
+    rest_between_nondemo_cycles_duration = 0
   )
-  expect_no_warning(validate_run_nondemographic_herd_module_inputs(cohort, herd))
-
-  phase_columns <- c(
-    "phase1_nondemo_fem_duration_days", "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days", "phase2_nondemo_mal_duration_days"
-  )
-  for (phase_row in seq_along(phase_columns)) {
-    supplied <- data.table::copy(cohort)
-    supplied[phase_row, cohort_duration_days := herd[[phase_columns[phase_row]]][2]]
-    expect_warning(
-      validate_run_nondemographic_herd_module_inputs(supplied, herd),
-      "cohort_duration_days.*will be overwritten"
+  for (sex in c("fem", "mal")) {
+    column <- paste0("phase1_nondemo_", sex, "_duration_days")
+    invalid <- data.table::copy(herd)[, (column) := 0]
+    expect_error(
+      run_nondemographic_herd_module(cohorts, invalid, show_indicator = FALSE),
+      "cohort_duration_days.*out of range"
     )
-
-    fallback <- data.table::copy(herd)
-    data.table::set(fallback, 2L, phase_columns[phase_row], NA_real_)
-    expect_no_warning(
-      validate_run_nondemographic_herd_module_inputs(supplied, fallback)
+    invalid[, (column) := 0.5]
+    expect_error(
+      run_nondemographic_herd_module(cohorts, invalid, show_indicator = FALSE),
+      "phase1_nondemo_duration.*out of range"
     )
   }
 })
@@ -235,6 +271,16 @@ test_that("calc_nondemo_cycle_geometry returns expected cycle structure", {
   expect_equal(res$total_nondemo_cycle_starts_to_distribute, 4)
 })
 
+test_that("non-demographic rest accepts any non-negative finite duration", {
+  expect_equal(calc_nondemo_cycle_geometry(1, 0, 0)$cycle_length, 1)
+  expect_error(calc_nondemo_cycle_geometry(0, 0, 0), "phase1_nondemo_duration.*out of range")
+  expect_error(calc_nondemo_cycle_geometry(0.5, 0, 0), "phase1_nondemo_duration.*out of range")
+  expect_equal(calc_nondemo_cycle_geometry(30, 0, 0)$cycle_length, 30)
+  expect_equal(calc_nondemo_cycle_geometry(30, 0, 5001)$cycle_length, 5031)
+  expect_error(calc_nondemo_cycle_geometry(30, 0, -1), "rest_between_nondemo_cycles_duration.*out of range")
+  expect_error(calc_nondemo_cycle_geometry(30, 0, Inf), "rest_between_nondemo_cycles_duration.*out of range")
+})
+
 test_that("calc_nondemo_start_sizes returns expected entrants per cycle", {
   res <- calc_nondemo_start_sizes(
     cohort_stock_nondemo_annual_entrants = 120,
@@ -243,6 +289,16 @@ test_that("calc_nondemo_start_sizes returns expected entrants per cycle", {
 
   expect_type(res, "list")
   expect_equal(res$cohort_stock_nondemo_start_cycle, 30)
+  expect_equal(calc_nondemo_start_sizes(0, 4)$cohort_stock_nondemo_start_cycle, 0)
+  expect_error(calc_nondemo_start_sizes(120, 0), "total_nondemo_cycle_starts_to_distribute.*at least 1")
+  expect_error(calc_nondemo_start_sizes(0, 0), "total_nondemo_cycle_starts_to_distribute.*at least 1")
+
+  long_cycle <- calc_nondemo_cycle_geometry(400, 0, 0)
+  expect_equal(long_cycle$total_nondemo_cycle_starts_to_distribute, 1)
+  expect_equal(
+    calc_nondemo_start_sizes(120, long_cycle$total_nondemo_cycle_starts_to_distribute)$cohort_stock_nondemo_start_cycle,
+    120
+  )
 })
 
 test_that("calc_nondemo_offtake_total_horizon follows assessment-year cycle starts", {
@@ -335,98 +391,12 @@ test_that("run_nondemographic_herd_module returns expected output columns", {
   expect_equal(res$herd_level_results$total_nondemo_mal_duration_days, 80)
 })
 
-test_that("run_nondemographic_herd_module assigns cohort durations from herd-level inputs", {
-  cohort_level_data <- data.table::data.table(
-    herd_id = c(1L, 1L, 1L, 1L),
-    cohort_short = c("FN", "FN", "MN", "MN"),
-    nondemo_productive_phase_id = c(1, 2, 1, 2),
-    death_rate = c(0.1, 0.1, 0.1, 0.1)
-  )
-
-  herd_level_data <- data.table::data.table(
-    herd_id = 1L,
-    cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 120,
-    rest_between_nondemo_cycles_duration = 20,
-    phase1_nondemo_fem_duration_days = 30,
-    phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 30,
-    phase2_nondemo_mal_duration_days = 50
-  )
-
-  res <- run_nondemographic_herd_module(
-    cohort_level_data = cohort_level_data,
-    herd_level_data = herd_level_data,
-    simulation_duration = 365
-  )
-
-  expect_equal(
-    res$cohort_level_results[cohort_short == "FN" & nondemo_productive_phase_id == 1, cohort_duration_days],
-    30
-  )
-  expect_equal(
-    res$cohort_level_results[cohort_short == "FN" & nondemo_productive_phase_id == 2, cohort_duration_days],
-    50
-  )
-  expect_equal(
-    res$cohort_level_results[cohort_short == "MN" & nondemo_productive_phase_id == 1, cohort_duration_days],
-    30
-  )
-  expect_equal(
-    res$cohort_level_results[cohort_short == "MN" & nondemo_productive_phase_id == 2, cohort_duration_days],
-    50
-  )
-  expect_equal(res$herd_level_results$total_nondemo_fem_duration_days, 80)
-  expect_equal(res$herd_level_results$total_nondemo_mal_duration_days, 80)
-
-  cohort_level_data[, cohort_duration_days := c(10, 15, 20, 25)]
-  expect_warning(
-    overridden <- run_nondemographic_herd_module(
-      cohort_level_data, herd_level_data, simulation_duration = 365
-    ),
-    "cohort_duration_days.*will be overwritten"
-  )
-  expect_equal(overridden, res)
-  expect_equal(cohort_level_data$cohort_duration_days, c(10, 15, 20, 25))
-})
-
-test_that("run_nondemographic_herd_module works without cohort_duration_days column", {
-  cohort_level_data <- data.table::data.table(
-    herd_id = c(1L, 1L, 1L, 1L),
-    cohort_short = c("FN", "FN", "MN", "MN"),
-    nondemo_productive_phase_id = c(1, 2, 1, 2),
-    death_rate = c(0.1, 0.1, 0.1, 0.1)
-  )
-
-  herd_level_data <- data.table::data.table(
-    herd_id = 1L,
-    cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 120,
-    rest_between_nondemo_cycles_duration = 20,
-    phase1_nondemo_fem_duration_days = 30,
-    phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 30,
-    phase2_nondemo_mal_duration_days = 50
-  )
-
-  res <- run_nondemographic_herd_module(
-    cohort_level_data = cohort_level_data,
-    herd_level_data = herd_level_data,
-    simulation_duration = 365
-  )
-
-  expect_false("cohort_duration_days" %in% names(cohort_level_data))
-  expect_equal(
-    res$cohort_level_results[, cohort_duration_days],
-    c(30, 50, 30, 50)
-  )
-})
-
 test_that("run_nondemographic_herd_module drops zero-stock rows without phase 2 or rest", {
   cohort_level_data <- data.table::data.table(
     herd_id = c(1L, 1L),
     cohort_short = c("FN", "MN"),
     nondemo_productive_phase_id = c(1, 1),
+    cohort_duration_days = 20,
     death_rate = c(0.1, 0.1)
   )
 
@@ -434,11 +404,7 @@ test_that("run_nondemographic_herd_module drops zero-stock rows without phase 2 
     herd_id = 1L,
     cohort_stock_fem_annual_nondemo = 0,
     cohort_stock_mal_annual_nondemo = 100,
-    rest_between_nondemo_cycles_duration = 0,
-    phase1_nondemo_fem_duration_days = 20,
-    phase2_nondemo_fem_duration_days = 0,
-    phase1_nondemo_mal_duration_days = 20,
-    phase2_nondemo_mal_duration_days = 0
+    rest_between_nondemo_cycles_duration = 0
   )
 
   res <- run_nondemographic_herd_module(

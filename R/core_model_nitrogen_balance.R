@@ -37,7 +37,7 @@ calc_nitrogen_intake <- function(ration_intake, ration_nitrogen) {
   validate_nitrogen_intake_inputs(ration_intake, ration_nitrogen)
 
   nitrogen_intake <- ration_intake * ration_nitrogen
-
+  validate_param_range(nitrogen_intake)
   return(nitrogen_intake)
 }
 

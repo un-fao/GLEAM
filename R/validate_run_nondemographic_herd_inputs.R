@@ -1,8 +1,8 @@
 #' Validate inputs for run_nondemographic_herd_module
 #'
 #' Validates that cohort_level_data and herd_level_data have the correct structure,
-#' required columns, and proper relationships between them. Checks effective
-#' phase 1 durations against their configured range before simulation starts.
+#' required columns, and proper relationships between them. Checks active
+#' phase durations supplied in either input table.
 #'
 #' @param cohort_level_data data.table. Non-demographic cohort-level data.
 #' @param herd_level_data data.table. Herd-level data with one row per herd.
@@ -13,63 +13,29 @@ validate_run_nondemographic_herd_module_inputs <- function(
     herd_level_data
 ) {
   if (!validation_enabled()) return(invisible(NULL))
-  phase_duration_cols <- c(
-    "phase1_nondemo_fem_duration_days",
-    "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days",
-    "phase2_nondemo_mal_duration_days"
-  )
-  has_any_herd_phase_durations <- any(phase_duration_cols %in% names(herd_level_data))
-  has_all_herd_phase_durations <- all(phase_duration_cols %in% names(herd_level_data))
-
   check_data_table(cohort_level_data, "cohort_level_data")
   check_data_table(herd_level_data, "herd_level_data")
 
   required_cohort_cols <- c(
     "herd_id", "cohort_short", "nondemo_productive_phase_id", "death_rate"
   )
+  annual_entrant_cols <- c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo")
   required_herd_cols <- c(
     "herd_id",
-    "cohort_stock_fem_annual_nondemo",
-    "cohort_stock_mal_annual_nondemo",
+    annual_entrant_cols,
     "rest_between_nondemo_cycles_duration"
   )
 
   check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
   check_required_columns(herd_level_data, required_herd_cols, "herd_level_data")
 
-  if (has_any_herd_phase_durations && !has_all_herd_phase_durations) {
-    cli::cli_abort(
-      "If herd-level non-demographic phase durations are provided in {.arg herd_level_data},
-      all of the following columns must be present: {.val {phase_duration_cols}}."
-    )
-  }
-
-  if (!has_all_herd_phase_durations) {
-    check_required_columns(
-      cohort_level_data,
-      "cohort_duration_days",
-      "cohort_level_data"
-    )
-  }
-
-  numeric_cohort_cols <- c("nondemo_productive_phase_id", "death_rate")
-  if ("cohort_duration_days" %in% names(cohort_level_data) && !has_all_herd_phase_durations) {
-    numeric_cohort_cols <- c(numeric_cohort_cols, "cohort_duration_days")
-  }
   numeric_herd_cols <- c(
-    "cohort_stock_fem_annual_nondemo",
-    "cohort_stock_mal_annual_nondemo",
+    annual_entrant_cols,
     "rest_between_nondemo_cycles_duration"
   )
-  if (has_all_herd_phase_durations) {
-    numeric_herd_cols <- c(numeric_herd_cols, phase_duration_cols)
-  }
 
-  for (col_name in numeric_cohort_cols) {
-    if (!is.numeric(cohort_level_data[[col_name]])) {
-      cli::cli_abort("{.arg cohort_level_data${col_name}} must be numeric.")
-    }
+  if (!is.numeric(cohort_level_data$death_rate)) {
+    cli::cli_abort("{.arg cohort_level_data$death_rate} must be numeric.")
   }
 
   for (col_name in numeric_herd_cols) {
@@ -104,60 +70,96 @@ validate_run_nondemographic_herd_module_inputs <- function(
     "cohort_level_data",
     "herd_level_data"
   )
-
-  if (has_all_herd_phase_durations &&
-      "cohort_duration_days" %in% names(cohort_level_data)) {
-    herd_rows <- herd_level_data[cohort_level_data, on = "herd_id"]
-    herd_phase_durations <- assign_nondemographic_phase_durations(
-      cohort_short = cohort_level_data$cohort_short,
-      nondemo_productive_phase_id = cohort_level_data$nondemo_productive_phase_id,
-      phase1_nondemo_fem_duration_days = as.numeric(
-        herd_rows$phase1_nondemo_fem_duration_days
-      ),
-      phase2_nondemo_fem_duration_days = as.numeric(
-        herd_rows$phase2_nondemo_fem_duration_days
-      ),
-      phase1_nondemo_mal_duration_days = as.numeric(
-        herd_rows$phase1_nondemo_mal_duration_days
-      ),
-      phase2_nondemo_mal_duration_days = as.numeric(
-        herd_rows$phase2_nondemo_mal_duration_days
-      )
-    )
-    if (any(!is.na(cohort_level_data$cohort_duration_days) &
-            !is.na(herd_phase_durations))) {
-      cli::cli_warn(
-        "{.arg cohort_duration_days} was provided for non-demographic cohorts
-        ({.val FN}/{.val MN}). These values will be overwritten by the
-        non-demographic herd module using the herd-level phase durations."
-      )
-    }
+  for (col_name in annual_entrant_cols) {
+    entrants <- herd_level_data[[col_name]]
+    names(entrants) <- as.character(herd_level_data$herd_id)
+    validate_param_range(entrants[!is.na(entrants)], col_name)
   }
 
-  # Resolve phase 1 durations with the same overrides used by the module.
-  phase1_rows <- cohort_level_data[nondemo_productive_phase_id == 1]
-  phase1_herd_rows <- herd_level_data[phase1_rows, on = "herd_id"]
-  phase1_nondemo_duration <- assign_nondemographic_phase_durations(
-    cohort_short = phase1_rows$cohort_short,
-    nondemo_productive_phase_id = phase1_rows$nondemo_productive_phase_id,
-    cohort_duration_days = if ("cohort_duration_days" %in% names(phase1_rows)) {
-      phase1_rows$cohort_duration_days
-    } else {
-      NA_real_
-    },
-    phase1_nondemo_fem_duration_days = if (has_all_herd_phase_durations) {
-      as.numeric(phase1_herd_rows$phase1_nondemo_fem_duration_days)
-    } else {
-      NA_real_
-    },
-    phase1_nondemo_mal_duration_days = if (has_all_herd_phase_durations) {
-      as.numeric(phase1_herd_rows$phase1_nondemo_mal_duration_days)
-    } else {
-      NA_real_
+  supplied <- intersect(
+    c(
+      "phase1_nondemo_fem_duration_days", "phase2_nondemo_fem_duration_days",
+      "phase1_nondemo_mal_duration_days", "phase2_nondemo_mal_duration_days"
+    ),
+    names(herd_level_data)
+  )
+  if (!length(supplied)) {
+    check_required_columns(cohort_level_data, "cohort_duration_days", "cohort_level_data")
+    validate_nondemographic_cohort_durations(cohort_level_data)
+    return(invisible(NULL))
+  }
+
+  for (column in supplied) {
+    values <- herd_level_data[[column]]
+    if (!is.numeric(values) && any(!is.na(values))) {
+      cli::cli_abort("{.arg herd_level_data${column}} must be numeric.")
     }
+  }
+  durations <- cohort_level_data[["cohort_duration_days"]]
+  if (!is.null(durations) && !is.numeric(durations) && any(!is.na(durations))) {
+    cli::cli_abort("{.arg cohort_duration_days} must be numeric.")
+  }
+  cohorts <- cohort_level_data[, .(herd_id, cohort_short, nondemo_productive_phase_id)]
+  check_nondemographic_phase2_rows(cohorts, herd_level_data)
+
+  herd_durations <- do.call(assign_nondemographic_phase_durations, c(
+    list(
+      cohort_short = cohorts$cohort_short,
+      nondemo_productive_phase_id = cohorts$nondemo_productive_phase_id,
+      cohort_duration_days = rep(NA_real_, nrow(cohorts))
+    ),
+    get_optional_parameters(herd_level_data, supplied, cohorts)
+  ))
+  durations <- as.numeric(durations %||% rep(NA_real_, nrow(cohorts)))
+  data.table::set(cohorts, j = "cohort_duration_days",
+                  value = data.table::fcoalesce(herd_durations, durations))
+  zero_herd_phase2 <- cohorts$nondemo_productive_phase_id %in% 2 & herd_durations %in% 0
+  validate_nondemographic_cohort_durations(cohorts[!zero_herd_phase2])
+}
+
+#' Require a matching cohort row for a positive herd-level phase 2 duration
+#' @noRd
+check_nondemographic_phase2_rows <- function(cohorts, herd_level_data) {
+  phase1 <- cohorts[nondemo_productive_phase_id %in% 1, .(herd_id, cohort_short)]
+  phase2 <- cohorts[nondemo_productive_phase_id %in% 2, .(herd_id, cohort_short)]
+  missing <- phase1[!phase2, on = .(herd_id, cohort_short)]
+  if (!nrow(missing)) return(invisible(NULL))
+
+  parameters <- get_optional_parameters(
+    herd_level_data,
+    c("phase2_nondemo_fem_duration_days", "phase2_nondemo_mal_duration_days"),
+    missing
   )
-  names(phase1_nondemo_duration) <- paste(
-    phase1_rows$herd_id, phase1_rows$cohort_short, sep = "/"
+  days <- ifelse(
+    missing$cohort_short == "FN",
+    parameters$phase2_nondemo_fem_duration_days,
+    parameters$phase2_nondemo_mal_duration_days
   )
-  validate_param_range(phase1_nondemo_duration)
+  missing <- missing[which(days > 0)]
+  if (nrow(missing)) {
+    missing[, nondemo_productive_phase_id := 2]
+    labels <- format_missing_row_keys(missing)
+    cli::cli_abort(c(
+      "A positive herd-level phase 2 duration requires a phase 2 cohort row.",
+      "x" = "Missing rows for {.val {labels}}.",
+      "i" = "Add the phase 2 row or set its herd-level duration to {.val 0}."
+    ))
+  }
+}
+
+#' Validate durations supplied by the cohort table for non-demographic phases
+#' @noRd
+validate_nondemographic_cohort_durations <- function(cohort_level_data) {
+  keys <- cohort_level_data[, .(herd_id, cohort_short, nondemo_productive_phase_id)]
+  durations <- stats::setNames(cohort_level_data$cohort_duration_days, format_missing_row_keys(keys))
+  cohorts <- cohort_level_data$cohort_short
+  for (cohort in unique(cohorts)) {
+    validate_param_range(
+      durations[cohorts == cohort], "cohort_duration_days",
+      cohort_filter = cohort, input_layout_filter = "nondemographic"
+    )
+  }
+  validate_param_range(
+    durations[keys$nondemo_productive_phase_id == 1], "phase1_nondemo_duration"
+  )
 }

@@ -40,6 +40,7 @@ validate_maintenance_inputs <- function(
 
   if (species_short == "CHK") {
     validate_scalar_numeric(average_annual_temperature)
+    validate_param_range(average_annual_temperature)
     if (!is.na(lower_critical_temperature)) {
       validate_scalar_numeric(lower_critical_temperature)
       
@@ -117,6 +118,12 @@ validate_growth_inputs <- function(
     live_weight_cohort_average = live_weight_cohort_average,
     live_weight_cohort_final = live_weight_cohort_final
   ), "calc_metabolic_energy_req_growth", species_short, cohort_short)
+
+  if (cohort_short %in% c("FN", "MN") && !species_short %in% c("SHP", "GTS")) {
+    validate_scalar_numeric(daily_weight_gain)
+    validate_param_range(daily_weight_gain, species_filter = species_short, cohort_filter = cohort_short)
+    return(invisible(NULL))
+  }
 
   # --- Cattle and buffalo: growth only for FS, FJ, MS, MJ ---
   if (species_short %in% c("CTL", "BFL") && cohort_short %in% c("FS", "FJ", "MS", "MJ")) {
@@ -197,12 +204,15 @@ validate_egg_inputs <- function(
   has_food_eggs <- isTRUE(is_egg_producing)
   if (!has_reproductive_eggs && !has_food_eggs) return()
 
-  validate_positive_numeric(egg_average_weight)
+  validate_scalar_numeric(egg_average_weight)
+  validate_param_range(egg_average_weight)
   if (has_food_eggs) {
-    validate_nonnegative_numeric(egg_human_consumption_yield)
+    validate_scalar_numeric(egg_human_consumption_yield)
+    validate_param_range(egg_human_consumption_yield)
   }
   if (has_reproductive_eggs) {
-    validate_nonnegative_numeric(reproductive_rate)
+    validate_scalar_numeric(reproductive_rate)
+    validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
   }
 }
 
@@ -265,12 +275,15 @@ validate_lactation_inputs <- function(
   # --- Pigs: litter size, death rate, birth/weaning weights, reproductive durations ---
   if (species_short == "PGS") {
     validate_param_range(offspring_per_reproductive_event, species_filter = species_short, cohort_filter = cohort_short)
-    validate_fraction(death_rate_juvenile)
+    validate_scalar_numeric(death_rate_juvenile)
+    validate_param_range(death_rate_juvenile)
     validate_param_range(live_weight_at_birth, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(live_weight_at_weaning, species_filter = species_short, cohort_filter = cohort_short)
-    validate_positive_numeric(lactation_duration)
-    validate_positive_numeric(non_productive_duration)
-    validate_positive_numeric(pregnancy_duration)
+    validate_scalar_numeric(lactation_duration)
+    validate_scalar_numeric(non_productive_duration)
+    validate_param_range(lactation_duration, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(non_productive_duration, species_filter = species_short, cohort_filter = cohort_short)
+    validate_gestation_duration(pregnancy_duration, species_short)
     return()
   }
 }
@@ -322,10 +335,7 @@ validate_work_inputs <- function(
 
 #' Validate inputs for calc_metabolic_energy_req_fibre
 #'
-#' Fibre is only computed for SHP, GTS, CML and only for cohorts FA, FS, MA, MS.
-#' For those cases fibre_yield_year is required and must be >= 0.
-#' For non-fibre species (CTL, BFL, PGS) fibre_yield_year must be NA.
-#' For fibre species but juvenile cohorts (FJ, MJ) fibre is not used; NA is allowed.
+#' Validate fibre yield for SHP, GTS, CML cohorts FA, FN, FS, MA, MN, MS.
 #'
 #' @noRd
 validate_fibre_inputs <- function(
@@ -337,11 +347,8 @@ validate_fibre_inputs <- function(
   validate_animal_species(species_short)
   validate_cohort_code(cohort_short)
 
-  # Non-fibre species: fibre_yield_year must be NA (not applicable)
   if (!species_short %in% c("SHP", "GTS", "CML")) return()
-
-  # Fibre species but juvenile cohorts: fibre not computed; no further validation
-  if (!cohort_short %in% c("FA", "FS", "MA", "MS")) return()
+  if (!cohort_short %in% c("FA", "FN", "FS", "MA", "MN", "MS")) return()
 
   # Fibre-producing cohort: require and validate fibre_yield_year
   validate_param_range(fibre_yield_year, species_filter = species_short, cohort_filter = cohort_short)
@@ -374,7 +381,7 @@ validate_pregnancy_inputs <- function(
   # --- Cattle and buffalo: FA uses parturition + pregnancy duration; FS uses duration + offtake ---
   if (species_short %in% c("CTL", "BFL")) {
     validate_positive_numeric(metabolic_energy_req_maintenance)
-    validate_positive_numeric(pregnancy_duration)
+    validate_gestation_duration(pregnancy_duration, species_short)
     if (cohort_short == "FA") {
       validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
       return()
@@ -391,7 +398,7 @@ validate_pregnancy_inputs <- function(
       validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
       return()
     }
-    validate_positive_numeric(pregnancy_duration)
+    validate_gestation_duration(pregnancy_duration, species_short)
     validate_param_range(cohort_duration_days, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(offtake_rate, species_filter = species_short, cohort_filter = cohort_short)
     return()
@@ -403,10 +410,10 @@ validate_pregnancy_inputs <- function(
     if (cohort_short == "FA") {
       validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
       validate_param_range(offspring_per_reproductive_event, species_filter = species_short, cohort_filter = cohort_short)
-      validate_positive_numeric(pregnancy_duration)
+      validate_gestation_duration(pregnancy_duration, species_short)
       return()
     }
-    validate_positive_numeric(pregnancy_duration)
+    validate_gestation_duration(pregnancy_duration, species_short)
     validate_param_range(cohort_duration_days, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(offtake_rate, species_filter = species_short, cohort_filter = cohort_short)
     return()
@@ -415,16 +422,25 @@ validate_pregnancy_inputs <- function(
   # --- Pigs: FA uses litter + gest/lact/idle durations; FS also uses cohort_duration and offtake ---
   if (species_short == "PGS") {
     validate_param_range(offspring_per_reproductive_event, species_filter = species_short, cohort_filter = cohort_short)
-    validate_positive_numeric(pregnancy_duration)
+    validate_gestation_duration(pregnancy_duration, species_short)
     if (cohort_short == "FA") {
-      validate_positive_numeric(non_productive_duration)
-      validate_positive_numeric(lactation_duration)
+      validate_scalar_numeric(non_productive_duration)
+      validate_scalar_numeric(lactation_duration)
+      validate_param_range(non_productive_duration, species_filter = species_short, cohort_filter = cohort_short)
+      validate_param_range(lactation_duration, species_filter = species_short, cohort_filter = cohort_short)
       return()
     }
     validate_param_range(cohort_duration_days, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(offtake_rate, species_filter = species_short, cohort_filter = cohort_short)
     return()
   }
+}
+
+#' Validate gestation duration in days against the species range
+#' @noRd
+validate_gestation_duration <- function(pregnancy_duration, species_short) {
+  validate_scalar_numeric(pregnancy_duration)
+  validate_param_range(pregnancy_duration, species_filter = species_short)
 }
 
 #' Validate inputs for calc_rem_maintenance
@@ -510,6 +526,13 @@ validate_dmi_inputs <- function(
   if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
   validate_positive_numeric(metabolic_energy_req_total)
-  validate_param_range(ration_gross_energy, species_filter = species_short)
-  validate_param_range(ration_metabolizable_energy, species_filter = species_short)
+  uses_gross_energy <- species_short %in% gleam_species_ruminants
+  validate_param_range(
+    ration_gross_energy, species_filter = species_short,
+    input_layout_filter = if (uses_gross_energy) "ration_intake" else NULL
+  )
+  validate_param_range(
+    ration_metabolizable_energy, species_filter = species_short,
+    input_layout_filter = if (!uses_gross_energy) "ration_intake" else NULL
+  )
 }

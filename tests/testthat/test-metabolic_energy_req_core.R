@@ -94,6 +94,17 @@ test_that("calc_metabolic_energy_req_maintenance handles chickens", {
   expect_equal(juvenile, (0.04^0.75)*(0.3866 + 0.0282 * (18 - 15)))
 })
 
+test_that("chicken maintenance enforces the annual temperature bounds", {
+  maintenance <- function(temperature) calc_metabolic_energy_req_maintenance(
+    species_short = "CHK", cohort_short = "FA", live_weight_cohort_average = 2,
+    average_annual_temperature = temperature
+  )
+  expect_no_error(maintenance(-40))
+  expect_no_error(maintenance(40))
+  expect_error(maintenance(-40.01), "average_annual_temperature.*out of range")
+  expect_error(maintenance(40.01), "average_annual_temperature.*out of range")
+})
+
 test_that("calc_metabolic_energy_req_maintenance uses explicit egg-producing FN flag", {
   result <- calc_metabolic_energy_req_maintenance(
     species_short = "CHK",
@@ -371,8 +382,8 @@ test_that("FA egg energy includes reproduction when the food-egg flag is false",
     modifyList(args, list(reproductive_rate = NA_real_))
   ), "reproductive_rate")
   expect_error(do.call(calc_metabolic_energy_req_eggs,
-    modifyList(args, list(reproductive_rate = -1))
-  ), "reproductive_rate")
+    modifyList(args, list(reproductive_rate = 0))
+  ), "reproductive_rate.*out of range")
   expect_error(do.call(calc_metabolic_energy_req_eggs,
     modifyList(args, list(egg_average_weight = NA_real_))
   ), "egg_average_weight")
@@ -496,17 +507,42 @@ test_that("calc_metabolic_energy_req_lactation handles sheep with litter size", 
 })
 
 test_that("calc_metabolic_energy_req_lactation handles pigs", {
-  result <- calc_metabolic_energy_req_lactation(
+  non_productive_duration <- 20
+  pregnancy_duration <- 115
+  lactation_duration <- 27
+  lactation <- function(death_rate) calc_metabolic_energy_req_lactation(
     species_short = "PGS", cohort_short = "FA",
     lactating_females_fraction = 0, milk_yield_day = 0, milk_fat_fraction = 0,
-    non_productive_duration = 0.2, pregnancy_duration = 0.3,
-    offspring_per_reproductive_event = 10, death_rate_juvenile = 0.1,
+    non_productive_duration = non_productive_duration, pregnancy_duration = pregnancy_duration,
+    offspring_per_reproductive_event = 10, death_rate_juvenile = death_rate,
     live_weight_at_birth = 1.5, live_weight_at_weaning = 8,
-    lactation_duration = 0.5, reproductive_rate = 2.2
+    lactation_duration = lactation_duration, reproductive_rate = 2.2
   )
-  cadj <- 0.5 / (0.2 + 0.3 + 0.5)
-  expected <- 10 * (1 - 0.5 * 0.1) * ((0.02059 * (8 - 1.5) * 1000 / 0.5) - (0.3766 / 0.67)) * cadj
-  expect_equal(result, expected)
+  cadj <- lactation_duration / (non_productive_duration + pregnancy_duration + lactation_duration)
+  expected <- 10 * (1 - 0.5 * 0.1) *
+    ((0.02059 * (8 - 1.5) * 1000 / lactation_duration) - (0.3766 / 0.67)) * cadj
+  expect_equal(lactation(0.1), expected)
+  expect_no_error(lactation(0))
+  expect_no_error(lactation(0.99))
+  expect_error(lactation(1), "death_rate_juvenile.*out of range")
+})
+
+test_that("pregnancy energy validates the gestation bounds for each species", {
+  bounds <- list(PGS = c(108, 122), SHP = c(138, 158), GTS = c(140, 160),
+                 CTL = c(260, Inf), BFL = c(290, 340), CML = c(350, 425))
+  energy <- function(species, days) calc_metabolic_energy_req_pregnancy(
+    species_short = species, cohort_short = "FS", pregnancy_duration = days,
+    metabolic_energy_req_maintenance = 10, offspring_per_reproductive_event = 2,
+    cohort_duration_days = 500, offtake_rate = 0.1
+  )
+  for (species in names(bounds)) {
+    lower <- bounds[[species]][1L]
+    upper <- bounds[[species]][2L]
+    expect_no_error(energy(species, lower))
+    expect_error(energy(species, lower - 1), "pregnancy_duration.*out of range")
+    expect_no_error(energy(species, if (is.finite(upper)) upper else 311))
+    expect_error(energy(species, upper + 1), "pregnancy_duration.*out of range")
+  }
 })
 
 # ---- test calc_metabolic_energy_req_work ----
@@ -774,6 +810,19 @@ test_that("calc_total_metabolic_energy_req handles chickens", {
 })
 
 # ---- test calc_ration_intake ----
+test_that("ration intake requires positive energy density for the denominator used", {
+  for (species in gleam_species_ruminants) {
+    expect_equal(calc_ration_intake(species, 20, 10, 0), 2)
+    expect_error(calc_ration_intake(species, 20, 0, 10), "ration_gross_energy.*out of range")
+  }
+  for (species in setdiff(gleam_species, gleam_species_ruminants)) {
+    expect_equal(calc_ration_intake(species, 20, 0, 10), 2)
+    expect_error(calc_ration_intake(species, 20, 10, 0), "ration_metabolizable_energy.*out of range")
+  }
+  expect_error(calc_ration_intake("CTL", 20, .Machine$double.xmin, 0), "ration_intake.*out of range")
+  expect_equal(calc_ch4_enteric("CTL", 4, 1, 0, 0), 0)
+})
+
 test_that("calc_ration_intake uses gross energy for ruminants", {
   result <- calc_ration_intake(
     species_short = "CTL", metabolic_energy_req_total = 25.0,

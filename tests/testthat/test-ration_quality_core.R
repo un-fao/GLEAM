@@ -134,6 +134,55 @@ test_that("calc_feed_digestibility_fraction treats NA numerator as zero", {
   )
 })
 
+test_that("usable feed energy cannot exceed the corresponding gross energy", {
+  result <- calc_feed_digestibility_fraction(
+    c(10, 0, NA_real_), c(NA_real_, 10, 0), 10, c(0, NA_real_, 10)
+  )
+  expect_equal(result$feed_digestibility_fraction_ruminant, c(1, 0, 0))
+  expect_equal(result$feed_digestibility_fraction_pigs, c(0, 1, 0))
+  expect_equal(result$feed_digestibility_fraction_chicken, c(0, 0, 1))
+
+  for (parameter in c(
+    "feed_digestible_energy_ruminant", "feed_digestible_energy_pigs", "feed_metabolizable_energy_chicken"
+  )) {
+    args <- list(feed_gross_energy = c(20, 10))
+    args[[parameter]] <- c(NA_real_, 11)
+    expect_error(
+      do.call(calc_feed_digestibility_fraction, args),
+      paste0(parameter, ".*must be less than or equal to.*feed_gross_energy")
+    )
+  }
+})
+
+test_that("feed digestible energy uses the inclusive bounds for ruminants and pigs", {
+  result <- calc_feed_digestibility_fraction(
+    feed_digestible_energy_ruminant = c(0, 39), feed_digestible_energy_pigs = c(0, 39),
+    feed_gross_energy = c(18, 39),
+    feed_metabolizable_energy_chicken = c(0, 36)
+  )
+  expect_equal(result$feed_digestibility_fraction_ruminant, c(0, 1))
+  expect_equal(result$feed_digestibility_fraction_pigs, c(0, 1))
+  expect_equal(result$feed_digestibility_fraction_chicken, c(0, 36 / 39))
+
+  for (parameter in c("feed_digestible_energy_ruminant", "feed_digestible_energy_pigs")) {
+    args <- list(feed_gross_energy = 40)
+    for (invalid_energy in c(-0.01, 39.01)) {
+      args[[parameter]] <- invalid_energy
+      expect_error(do.call(calc_feed_digestibility_fraction, args), paste0(parameter, ".*out of range"))
+    }
+  }
+})
+
+test_that("digestibility requires positive feed gross energy up to 45 MJ/kg DM", {
+  expect_no_error(calc_feed_digestibility_fraction(0, 0, c(0.01, 45), 0))
+  for (gross_energy in c(-1, 0, 45.01)) {
+    expect_error(
+      calc_feed_digestibility_fraction(0, 0, gross_energy, 0),
+      "feed_gross_energy.*out of range"
+    )
+  }
+})
+
 # ---- calc_ration_gross_energy --------------------------------------------------
 test_that("calc_ration_gross_energy computes contribution", {
   expect_equal(calc_ration_gross_energy(0.6, 18), 10.8)

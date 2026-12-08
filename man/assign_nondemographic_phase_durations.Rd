@@ -27,10 +27,7 @@ non-demographic cohorts (\code{FN}, \code{MN}). Takes value \code{1} for phase 1
 and optionally \code{2} for phase 2.}
 
 \item{cohort_duration_days}{Numeric. Amount of time that each animal spends in a
-specific cohort and production phase (days). For \code{CHK}, suggested value for
-\code{FJ} and \code{MJ} cohorts: 3 days. Not required for \code{FN} and \code{MN}
-when phase durations are supplied in the herd table; the code fills it from the
-herd values, which override any cohort values.}
+specific cohort and production phase (days).}
 
 \item{phase1_nondemo_fem_duration_days}{Numeric. Duration of productive phase 1 for
 the female non-demographic cohort (\code{FN}) (days).}
@@ -45,17 +42,13 @@ phase 1 for the male nondemographic cohort (\code{MN}) (days).}
 phase 2 for the male non-demographic cohort (\code{MN}) (days).}
 }
 \value{
-Numeric vector. Updated \code{cohort_duration_days}. For
-non-demographic cohorts (\code{FN} and \code{MN}),
-\code{cohort_duration_days} is not required when phase durations are supplied
-in the herd table. The code fills it from the herd values, which override
-any cohort values. If a herd value is missing, the cohort value is used
-instead. All other cohorts keep their original values.
+Numeric vector. Values from the corresponding herd duration, when
+supplied for \code{FN} or \code{MN}, or the original cohort duration.
 }
 \description{
-Maps herd-level nondemographic phase-duration inputs onto the corresponding
-cohort-phase rows and fills \code{cohort_duration_days} for \code{FN} and
-\code{MN}.
+Converts herd-level phase durations to \code{cohort_duration_days}
+on the corresponding \code{FN} and \code{MN} cohort rows. Match each herd
+duration vector to the cohort rows by \code{herd_id} before calling.
 }
 \seealso{
 \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}}

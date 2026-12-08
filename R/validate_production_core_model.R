@@ -49,8 +49,7 @@ validate_milk_outputs_inputs <- function(
 
 #' Validate inputs for calc_fibre_production
 #'
-#' Fibre calculations are only used for cohorts FA, FS, MA, MS. Validation of
-#' fibre-related parameters and ranges is performed only for those cohorts.
+#' Validate inputs for fibre-producing species and cohorts FA, FN, FS, MA, MN, MS.
 #'
 #' @noRd
 validate_fibre_output_inputs <- function(
@@ -63,17 +62,13 @@ validate_fibre_output_inputs <- function(
   if (!validation_enabled()) return(invisible(NULL))
 
   validate_cohort_code(cohort_short)
-  
-  if (species_short %in% c("GTS", "SHP", "CML")) {
-    if (cohort_short %in% c("FA", "FS", "MA", "MS")) {
-    # Scalar numeric inputs (only used for fibre-producing cohorts)
+
+  if (species_short %in% c("GTS", "SHP", "CML") &&
+      cohort_short %in% c("FA", "FN", "FS", "MA", "MN", "MS")) {
     validate_scalar_numeric(simulation_duration)
     validate_scalar_numeric(cohort_stock_size)
-
-    # Range checks via parameter_rules
     validate_param_range(fibre_yield_year, species_filter = species_short, cohort_filter = cohort_short)
-    }
-    }
+  }
 }
 
 #' Validate inputs for calc_egg_production
@@ -103,13 +98,12 @@ validate_egg_output_inputs <- function(
 
   validate_scalar_numeric(egg_human_consumption_yield)
   validate_param_range(cohort_stock_size)
-  validate_positive_numeric(egg_average_weight)
+  validate_scalar_numeric(egg_average_weight)
+  validate_param_range(egg_average_weight)
   validate_scalar_numeric(simulation_duration)
   validate_scalar_numeric(egg_protein_fraction)
 
-  if (egg_human_consumption_yield < 0) {
-    cli::cli_abort("{.arg egg_human_consumption_yield} must be greater than or equal to 0.")
-  }
+  validate_param_range(egg_human_consumption_yield)
   if (egg_protein_fraction < 0 || egg_protein_fraction > 1) {
     cli::cli_abort("{.arg egg_protein_fraction} must be between 0 and 1.")
   }

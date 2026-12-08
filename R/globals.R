@@ -22,7 +22,8 @@ utils::globalVariables(c(
 
 # --- parameter dependency matrix ------------------------------------------
 utils::globalVariables(c("input_table", "requirement", "variable", "function", "has_herd_structure",
-                         "comparison_operator", "comparison_variable", "validation_function"))
+                         "comparison_operator", "comparison_variable", "validation_function",
+                         "allows_true", "required_phase_id", "input_layout"))
 
 # --- run_demographic_herd_module --------------------------------------------
 utils::globalVariables(c(
@@ -84,8 +85,6 @@ utils::globalVariables(c(
   "nondemo_productive_phase_id",
   "x.live_weight_female_nondemographic_end", "x.live_weight_female_nondemographic_start",
   "x.live_weight_male_nondemographic_end", "x.live_weight_male_nondemographic_start",
-  "x.phase1_nondemo_fem_duration_days", "x.phase1_nondemo_mal_duration_days",
-  "x.phase2_nondemo_fem_duration_days", "x.phase2_nondemo_mal_duration_days",
   # x.* join prefixes
   "x.live_weight_at_birth", "x.live_weight_at_weaning",
   "x.live_weight_female_adult", "x.live_weight_male_adult",
@@ -265,11 +264,6 @@ utils::globalVariables(c(
   "SOC1", "SOC2",
   "soil_carbon_reference", "soil_type",
   "Item", "GWP", "Unit", "COUNTRY"
-))
-
-# --- run_gleam --------------------------------------------------------------
-utils::globalVariables(c(
-  "phase2_nondemo_fem_duration_days", "phase2_nondemo_mal_duration_days"
 ))
 
 # --- column-selection helpers (.. prefix) -----------------------------------

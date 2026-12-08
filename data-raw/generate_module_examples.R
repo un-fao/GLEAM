@@ -38,10 +38,6 @@ local({
   phase <- "nondemo_productive_phase_id"
   cohort_keys <- c("herd_id", "cohort_short", phase)
   herd_keys <- c("herd_id", "species_short")
-  phase_durations <- c(
-    "phase1_nondemo_fem_duration_days", "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days", "phase2_nondemo_mal_duration_days"
-  )
   demo_cohort_cols <- c(
     "herd_id", "cohort_short", "cohort_duration_days", "offtake_rate", "death_rate"
   )
@@ -58,24 +54,41 @@ local({
   add_input <- function(file, data, columns) {
     examples[[paste0(file, ".csv")]] <<- data[, unique(columns), with = FALSE]
   }
+  add_herd_phase_input <- function(file, data, columns, cohorts) {
+    phase_days <- cohorts[, .(
+      herd_id, cohort_duration_days,
+      phase_column = paste0(
+        "phase", nondemo_productive_phase_id, "_nondemo_",
+        ifelse(cohort_short == "FN", "fem", "mal"), "_duration_days"
+      )
+    )]
+    phase_days <- dcast(phase_days, herd_id ~ phase_column, value.var = "cohort_duration_days")
+    phase_columns <- intersect(c(
+      "phase1_nondemo_fem_duration_days", "phase2_nondemo_fem_duration_days",
+      "phase1_nondemo_mal_duration_days", "phase2_nondemo_mal_duration_days"
+    ), names(phase_days))
+    add_input(file, merge(data, phase_days, by = "herd_id", all.x = TRUE, sort = FALSE),
+              c(columns, phase_columns))
+  }
 
-  # Herd inputs are direct master subsets. Non-demographic annual entrants
-  # come from juvenile diversion in the same mixed simulation.
+  # Non-demographic annual entrants come from juvenile diversion in the mixed simulation.
   demographic <- cohort[!cohort_short %in% c("FN", "MN")]
   nondemographic <- cohort[cohort_short %in% c("FN", "MN")]
   add_input("herd_simulation_input_chrt_data", demographic, demo_cohort_cols)
   add_input("herd_simulation_input_hrd_data", herd, demo_herd_cols)
-  add_input("herd_all_input_chrt_data", cohort, c(cohort_keys, demo_cohort_cols))
-  add_input("herd_all_input_hrd_data", herd, c(
-    demo_herd_cols, "rest_between_nondemo_cycles_duration", phase_durations
-  ))
+  combined_cohort <- copy(cohort)
+  combined_cohort[cohort_short %in% c("FN", "MN"), cohort_duration_days := NA_real_]
+  add_input("herd_all_input_chrt_data", combined_cohort, c(cohort_keys, demo_cohort_cols))
+  add_herd_phase_input("herd_all_input_hrd_data", herd, c(
+    demo_herd_cols, "rest_between_nondemo_cycles_duration"
+  ), nondemographic)
   add_input("nondemographic_herd_input_chrt_data", nondemographic, c(
-    cohort_keys, "death_rate"
+    cohort_keys, "cohort_duration_days", "death_rate"
   ))
   add_input("nondemographic_herd_input_hrd_data",
     calculated_herd[herd_id %in% nondemographic$herd_id], c(
       "herd_id", "cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo",
-      "rest_between_nondemo_cycles_duration", phase_durations
+      "rest_between_nondemo_cycles_duration"
     ))
 
   # The combined herd module also demonstrates the standalone CHK workflow
@@ -85,10 +98,10 @@ local({
   add_input("herd_all_nondemo_input_chrt_data", nondemo_only_cohort, c(
     cohort_keys, "death_rate"
   ))
-  add_input("herd_all_nondemo_input_hrd_data", nondemo_only_herd, c(
+  add_herd_phase_input("herd_all_nondemo_input_hrd_data", nondemo_only_herd, c(
     "herd_id", "cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo",
-    "rest_between_nondemo_cycles_duration", phase_durations
-  ))
+    "rest_between_nondemo_cycles_duration"
+  ), nondemo_only_cohort)
   demo_only_herd <- copy(herd)
   demo_only_herd[, `:=`(prop_nondemo_fem_juv = 0, prop_nondemo_mal_juv = 0)]
   add_input("herd_all_demo_input_chrt_data", demographic, demo_cohort_cols)
@@ -104,8 +117,7 @@ local({
     "live_weight_at_birth", "live_weight_at_weaning",
     "live_weight_female_at_slaughter", "live_weight_male_at_slaughter",
     "live_weight_female_nondemographic_start", "live_weight_male_nondemographic_start",
-    "live_weight_female_nondemographic_end", "live_weight_male_nondemographic_end",
-    phase_durations
+    "live_weight_female_nondemographic_end", "live_weight_male_nondemographic_end"
   ))
 
   # Shared ration inputs serve quality and feed-emission calculations.

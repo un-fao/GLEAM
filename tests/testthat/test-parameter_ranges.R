@@ -1,5 +1,10 @@
-test_that("bundled ranges remain common to every species and cohort", {
-  ranges <- get_parameter_range_rules()
+test_that("other bundled ranges remain common to every species and cohort", {
+  scoped_variables <- c(
+    "daily_weight_gain", "fibre_yield_year", "reproductive_rate",
+    "offspring_per_reproductive_event", "pregnancy_duration",
+    "lactation_duration", "non_productive_duration"
+  )
+  ranges <- get_parameter_range_rules()[!variable %in% scoped_variables]
   expect_true(all(ranges$species_short == "ANY"))
   expect_true(all(ranges$cohort_short == "ANY"))
   expect_equal(anyDuplicated(ranges$variable), 0L)
@@ -13,6 +18,79 @@ test_that("bundled ranges remain common to every species and cohort", {
       ), "out of range")
     }
   }
+})
+
+test_that("gestation range checks skip herds for species without a gestation rule", {
+  context <- data.table::data.table(herd_id = 1:2, species_short = c("PGS", "CHK"), cohort_short = "FA")
+  herds <- data.table::data.table(herd_id = 1:2, pregnancy_duration = c(115, 0))
+  expect_no_error(check_contextual_parameter_ranges(herds, context))
+  herds[herd_id == 1, pregnancy_duration := 107]
+  expect_error(check_contextual_parameter_ranges(herds, context), "pregnancy_duration.*out of range.*PGS")
+})
+
+test_that("reproductive rate applies the requested bounds by species", {
+  for (species in c("CML", "CTL", "SHP", "GTS", "BFL", "PGS")) {
+    expect_no_error(validate_param_range(c(0.01, 3), "reproductive_rate", species_filter = species))
+    expect_error(validate_param_range(3.01, "reproductive_rate", species_filter = species), "out of range")
+  }
+  expect_no_error(validate_param_range(c(0.01, 365), "reproductive_rate", species_filter = "CHK"))
+  for (species in gleam_species) {
+    expect_error(validate_param_range(0, "reproductive_rate", species_filter = species), "out of range")
+  }
+})
+
+test_that("non-demographic energy and nitrogen calculations apply the gain cap", {
+  for (cohort in c("FN", "MN")) {
+    for (species in gleam_species) {
+      expect_no_error(calc_nitrogen_retention(species, cohort, daily_weight_gain = 3, fibre_yield_year = 0))
+      expect_error(
+        calc_nitrogen_retention(species, cohort, daily_weight_gain = 3.01, fibre_yield_year = 0),
+        "daily_weight_gain.*out of range"
+      )
+    }
+
+    for (species in setdiff(gleam_species, c("SHP", "GTS"))) {
+      expect_no_error(calc_metabolic_energy_req_growth(
+        species, cohort, live_weight_cohort_average = 40, live_weight_mature_stage = 100,
+        daily_weight_gain = 3
+      ))
+      expect_error(
+        calc_metabolic_energy_req_growth(species, cohort, daily_weight_gain = 3.01),
+        "daily_weight_gain.*out of range"
+      )
+    }
+  }
+})
+
+test_that("non-demographic fibre calculations require finite non-negative yield", {
+  calculations <- list(
+    function(species, cohort, yield) {
+      calc_fibre_production(species, cohort, yield, simulation_duration = 365, cohort_stock_size = 1)
+    },
+    function(species, cohort, yield) {
+      calc_metabolic_energy_req_fibre(species, cohort, yield)
+    },
+    function(species, cohort, yield) {
+      calc_nitrogen_retention(species, cohort, fibre_yield_year = yield)
+    }
+  )
+
+  for (calculate in calculations) {
+    for (species in c("SHP", "GTS", "CML")) {
+      for (cohort in c("FN", "MN")) {
+        expect_equal(calculate(species, cohort, 0), 0)
+        expect_gt(calculate(species, cohort, 1.5), 0)
+        expect_error(calculate(species, cohort, NA_real_), "fibre_yield_year")
+        expect_error(calculate(species, cohort, -1), "fibre_yield_year.*out of range")
+        expect_error(calculate(species, cohort, Inf), "fibre_yield_year.*out of range")
+      }
+    }
+  }
+})
+
+test_that("cohort duration excludes the 1-day endpoint", {
+  expect_error(validate_param_range(1, "cohort_duration_days"), "cohort_duration_days.*out of range")
+  expect_no_error(validate_param_range(c(1.01, 8000), "cohort_duration_days"))
 })
 
 test_that("bounds on dependency rows keep their independent range scope", {

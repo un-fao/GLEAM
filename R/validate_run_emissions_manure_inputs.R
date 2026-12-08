@@ -232,14 +232,11 @@ validate_run_emissions_manure_module_inputs <- function(
   }
   missing_pairs <- data.table::fsetdiff(input_pairs, fraction_pairs)
   if (nrow(missing_pairs) > 0) {
-    missing_info <- missing_pairs[
-      ,
-      do.call(paste, c(.SD, sep = " / ")),
-      .SDcols = manure_group_cols
-    ][[1]]
-    cli::cli_abort(
-      "Missing herd/cohort combinations in {.arg manure_management_system_fraction}: {.val {missing_info}}"
-    )
+    missing_keys <- format_missing_row_keys(missing_pairs)
+    cli::cli_abort(c(
+      "Missing herd/cohort combinations in {.arg manure_management_system_fraction}.",
+      "i" = "Missing combinations are {.val {missing_keys}}."
+    ))
   }
 
   missing_in_fraction <- setdiff(input_herd_ids, fraction_herd_ids)

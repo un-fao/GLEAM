@@ -7,6 +7,11 @@ test_that("calc_nitrogen_intake produces expected results", {
   expect_equal(calc_nitrogen_intake(8, 0.1), 0.8) # upper bound
 })
 
+test_that("nitrogen calculations reject infinite intake", {
+  expect_error(calc_nitrogen_intake(Inf, 0), "ration_intake.*out of range")
+  expect_error(calc_nitrogen_excretion("CTL", Inf, 0), "nitrogen_intake.*out of range")
+})
+
 # ---- test calc_nitrogen_retention (cattle) ----
 test_that("retention for cattle: milk + growth add up correctly", {
   # milk_protein_fraction is kg protein/kg milk (0-1); 0.032 = 3.2%

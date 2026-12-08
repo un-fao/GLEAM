@@ -65,7 +65,7 @@ Supported values include:
 \item{lactating_females_fraction}{Numeric. Proportion of adult females that are lactating during the assessment period (fraction). Required only for species = CML, CTL, BFL, SHP, and GTS.}
 \item{milk_yield_day}{Numeric.  Average milk yield per milk-producing animal during the assessment duration (kg/head/day). This value is calculated as the total quantity of milk produced for human consumption by milk-producing animals during the assessment period, divided by the number of milk-producing animals, and the length of the assessment period (days). Required only for species = CML, CTL, BFL, SHP, and GTS.}
 \item{milk_fat_fraction}{Numeric. Milk fat fraction (kg fat / kg milk). Required only for species = CML, CTL, BFL, SHP, and GTS.}
-\item{non_productive_duration}{Numeric. Period during which the animal is not performing any productive physiological function such as pregnancy or lactation (days). Required only for PGS.}
+\item{non_productive_duration}{Numeric. Period during which the animal is not performing any productive physiological function such as pregnancy or lactation (days). Required only for \code{PGS} \code{FA}.}
 \item{pregnancy_duration}{Numeric. Duration of pregnancy period (days).}
 \item{offspring_per_reproductive_event}{Numeric. Average number of offspring born
 per parturition (# offspring/parturition). For chickens, hatchability of eggs
@@ -74,7 +74,7 @@ number of eggs laid for reproduction (fraction).}
 \item{death_rate_juvenile}{Numeric. Fraction of deaths in a herd over a year for juvenile cohorts (i.e. FJ and MJ), (fraction).}
 \item{live_weight_at_birth}{Numeric. Live weight of the animal at birth (kg).}
 \item{live_weight_at_weaning}{Numeric. Live weight of the animal at weaning (kg).}
-\item{lactation_duration}{Numeric. Duration of the lactation period, defined as the number of days during which the animal is lactating (days). Required only for PGS.}
+\item{lactation_duration}{Numeric. Duration of the lactation period, defined as the number of days during which the animal is lactating (days). Required only for \code{PGS} \code{FA}.}
 \item{reproductive_rate}{Numeric. Average annual number of parturitions per
 reproductive female (# parturitions/reproductive female/year). For chickens,
 annual number of eggs laid for reproduction per breeding hen (# eggs/hen/year).}

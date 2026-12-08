@@ -56,8 +56,7 @@ validate_cohort_weight_inputs <- function(
   required_params <- get_required_function_parameters(
     cohort_filter = cohort_short,
     function_filter = "calc_cohort_weights",
-    species_filter = known_species,
-    input_table_filter = "herd_level_data"
+    species_filter = known_species
   )
 
   if (cohort_short %in% c("FN", "MN")) {
@@ -98,6 +97,10 @@ validate_cohort_weight_inputs <- function(
       species_filter = known_species,
       cohort_filter = cohort_short
     )
+  }
+
+  if (cohort_short %in% c("FN", "MN") && !nondemo_productive_phase_id %in% c(1, 2)) {
+    cli::cli_abort("{.arg nondemo_productive_phase_id} must be 1 or 2.")
   }
 
   if (identical(species_short, "CHK")) args$live_weight_at_weaning <- live_weight_at_birth

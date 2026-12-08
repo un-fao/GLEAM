@@ -15,7 +15,6 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
   # Ensure inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")
   check_data_table(herd_level_data, "herd_level_data")
-  normalize_optional_is_egg_producing_column(cohort_level_data, herd_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -35,27 +34,14 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
     )
   }
 
-  chicken_herd_cols <- character()
-  chicken_rows <- cohort_level_data$herd_id %in%
-    herd_level_data$herd_id[herd_level_data$species_short == "CHK"]
-  if (any(chicken_rows & cohort_level_data$cohort_short == "FA")) {
-    chicken_herd_cols <- c(
-      chicken_herd_cols, "egg_average_weight", "reproductive_rate"
-    )
-  }
-  if (any(chicken_rows & cohort_level_data$is_egg_producing %in% TRUE)) {
-    chicken_herd_cols <- c(
-      chicken_herd_cols, "egg_human_consumption_yield", "egg_average_weight"
-    )
-  }
   check_module_input_columns(
     cohort_level_data, required_cohort_cols, "cohort_level_data",
     "nitrogen", cohort_level_data, herd_level_data
   )
+  normalize_optional_is_egg_producing_column(cohort_level_data)
   check_module_input_columns(
     herd_level_data, required_herd_cols, "herd_level_data",
     "nitrogen", cohort_level_data, herd_level_data,
-    always_required = chicken_herd_cols,
     function_filter = "run_nitrogen_balance_module"
   )
 

@@ -3,7 +3,7 @@ cohorts <- c("FB", "FJ", "FS", "FA", "FC", "MB", "MJ", "MS", "MA", "MC")
 share_cohorts <- c("FJ", "FS", "FA", "MJ", "MS", "MA")
 prop_nondemo_zero <- c(FJ = 0, FS = 0, FA = 0, MJ = 0, MS = 0, MA = 0)
 
-test_that("herd simulation requires its complete inputs and all six cohorts", {
+test_that("herd simulation checks its complete inputs and herd-level bounds", {
   cohort <- data.table::data.table(
     herd_id = 1, cohort_short = gleam_cohorts_demographic,
     cohort_duration_days = 365, offtake_rate = 0.1, death_rate = 0.05
@@ -23,6 +23,42 @@ test_that("herd simulation requires its complete inputs and all six cohorts", {
     expect_error(validate_run_demographic_herd_module_inputs(cohort, missing), parameter)
   }
   expect_error(run_demographic_herd_module(cohort[cohort_short == "FA"], herd, show_indicator = FALSE), "exactly 6 rows")
+
+  herd[, `:=`(species_short = "CTL", reproductive_rate = 3)]
+  expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+  herd[, reproductive_rate := 3.01]
+  expect_error(validate_run_demographic_herd_module_inputs(cohort, herd), "reproductive_rate.*out of range")
+  herd[, species_short := "PGS"]
+  expect_error(validate_run_demographic_herd_module_inputs(cohort, herd), "reproductive_rate.*out of range")
+  herd[, reproductive_rate := 3]
+  expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+
+  offspring_caps <- c(BFL = 2, CHK = 1, CML = 2, CTL = 2)
+  for (species in names(offspring_caps)) {
+    upper_bound <- offspring_caps[[species]]
+    herd[, `:=`(species_short = species, offspring_per_reproductive_event = 0.01)]
+    expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+    herd[, offspring_per_reproductive_event := upper_bound]
+    expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+    herd[, offspring_per_reproductive_event := upper_bound + 0.01]
+    expect_error(
+      run_demographic_herd_module(cohort, herd, show_indicator = FALSE),
+      "offspring_per_reproductive_event.*out of range"
+    )
+  }
+  herd[, `:=`(species_short = "PGS", offspring_per_reproductive_event = 25)]
+  expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+
+  for (parameter in c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv")) {
+    herd[, (parameter) := 0.99]
+    expect_no_error(validate_run_demographic_herd_module_inputs(cohort, herd))
+    herd[, (parameter) := 1]
+    expect_error(
+      run_demographic_herd_module(cohort, herd, show_indicator = FALSE),
+      paste0(parameter, ".*out of range")
+    )
+    herd[, (parameter) := 0]
+  }
 })
 
 # ---- test calc_fecundity_rates ----
@@ -194,15 +230,13 @@ herd_module_test_inputs <- function(herd_ids = 9L) {
 test_that("non-demographic-only long cycles rescale stock and offtake per supplied herd", {
   cohort <- data.table::data.table(
     herd_id = rep(c(1L, 2L), each = 2), cohort_short = "FN",
-    nondemo_productive_phase_id = rep(c(1, 2), 2), death_rate = 0
+    nondemo_productive_phase_id = rep(c(1, 2), 2),
+    cohort_duration_days = c(400, 50, 365, 50), death_rate = 0
   )
   herd <- data.table::data.table(
     herd_id = c(1L, 2L), herd_size_total = c(100, 50),
     cohort_stock_fem_annual_nondemo = c(100, 200),
-    cohort_stock_mal_annual_nondemo = 0, rest_between_nondemo_cycles_duration = 0,
-    phase1_nondemo_fem_duration_days = c(400, 365),
-    phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 30, phase2_nondemo_mal_duration_days = 0
+    cohort_stock_mal_annual_nondemo = 0, rest_between_nondemo_cycles_duration = 0
   )
   result <- suppressMessages(run_all_herd_module(
     cohort, herd, run_demographic = FALSE, run_nondemographic = TRUE,
@@ -294,13 +328,11 @@ test_that("demographic-only runs warn before excluding non-demographic rows", {
 test_that("non-demographic-only runs use caller inputs rather than inherited workspace data", {
   cohort <- data.table::data.table(
     herd_id = 1L, cohort_short = c("FN", "MN"),
-    nondemo_productive_phase_id = 1, death_rate = 0
+    nondemo_productive_phase_id = 1, cohort_duration_days = 365, death_rate = 0
   )
   herd <- data.table::data.table(
     herd_id = 1L, cohort_stock_fem_annual_nondemo = 100,
-    cohort_stock_mal_annual_nondemo = 200, rest_between_nondemo_cycles_duration = 0,
-    phase1_nondemo_fem_duration_days = 365, phase2_nondemo_fem_duration_days = 0,
-    phase1_nondemo_mal_duration_days = 365, phase2_nondemo_mal_duration_days = 0
+    cohort_stock_mal_annual_nondemo = 200, rest_between_nondemo_cycles_duration = 0
   )
   stray <- data.table::copy(herd)
   stray[, `:=`(cohort_stock_fem_annual_nondemo = 1000, cohort_stock_mal_annual_nondemo = 2000)]

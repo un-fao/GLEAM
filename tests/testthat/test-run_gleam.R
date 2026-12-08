@@ -358,6 +358,50 @@ test_that("rejects NULL feed_rations", {
   )
 })
 
+test_that("unknown ration feed IDs are reported before feed nutrient checks", {
+  rations <- data.table::copy(d_gleam$feed_rations)
+  rations[1L, feed_id := "NOPE"]
+  expected <- "(?s)feed_params.*unknown.*feed_id.*NOPE"
+  expect_error(run_gleam_with_structure(d_gleam, feed_rations = rations), expected, perl = TRUE)
+  expect_error(
+    run_ration_quality_module(rations, d_gleam$feed_params, show_indicator = FALSE), expected, perl = TRUE
+  )
+})
+
+test_that("zero gross energy is rejected before the weights or digestibility calculations", {
+  feeds <- data.table::copy(d_gleam$feed_params)
+  feeds[1L, feed_gross_energy := 0]
+  testthat::local_mocked_bindings(
+    run_weights_module = function(...) stop("Reached weight calculations"),
+    calc_feed_digestibility_fraction = function(...) stop("Reached digestibility calculations"),
+    .package = "gleam"
+  )
+
+  expect_error(
+    run_gleam_with_structure(d_gleam, feed_params = feeds),
+    "feed_gross_energy.*out of range"
+  )
+  expect_error(
+    run_ration_quality_module(d_gleam$feed_rations, feeds, show_indicator = FALSE),
+    "feed_gross_energy.*out of range"
+  )
+})
+
+test_that("feed energy above gross energy is rejected before calculations", {
+  feeds <- data.table::copy(d_gleam$feed_params)
+  feeds[1L, feed_digestible_energy_ruminant := feed_gross_energy + 1]
+  testthat::local_mocked_bindings(
+    run_weights_module = function(...) stop("Reached weight calculations"),
+    calc_feed_digestibility_fraction = function(...) stop("Reached digestibility calculations"),
+    .package = "gleam"
+  )
+  expected <- "feed_digestible_energy_ruminant.*must be less than or equal to.*feed_gross_energy"
+  expect_error(run_gleam_with_structure(d_gleam, feed_params = feeds), expected)
+  expect_error(
+    run_ration_quality_module(d_gleam$feed_rations, feeds, show_indicator = FALSE), expected
+  )
+})
+
 test_that("rejects NULL feed_params", {
   expect_error(
     run_gleam_no_structure(d_gleam, feed_params = NULL),
@@ -417,10 +461,11 @@ test_that("rejects mismatched herd_id across inputs", {
     prop_nondemo_mal_juv = 0
   )]
   bad_herd[, herd_id := paste0(herd_id, "_bad")]
-  expect_error(
+  error <- expect_error(
     run_gleam_no_structure(d_gleam, herd_level_data = bad_herd),
     "same.*herd_id"
   )
+  expect_match(conditionMessage(error), "1_bad", fixed = TRUE)
 })
 
 test_that("rejects missing FN rows when prop_nondemo_fem_juv is positive", {
@@ -672,6 +717,49 @@ d_gleam_mixed_chickens$herd <- data.table::fread(file.path(
   run_gleam_examples_path, "master_hrd_lvl_mixed_data.csv"
 ))[herd_id %in% c(14, 15)]
 
+test_that("missing herd coverage names the input table and herd ID", {
+  tables <- c(feed_rations = "feed_rations", manure_management_system_fraction = "mms_fraction")
+  for (argument in names(tables)) {
+    table <- tables[[argument]]
+    inputs <- d_gleam_mixed_chickens
+    inputs[[table]] <- inputs[[table]][herd_id != 14]
+    error <- expect_error(run_gleam_no_structure(inputs), "same.*herd_id")
+    expect_match(conditionMessage(error), argument, fixed = TRUE)
+    expect_match(conditionMessage(error), "14", fixed = TRUE)
+
+    inputs[[table]] <- inputs[[table]][0L]
+    empty_error <- expect_error(run_gleam_no_structure(inputs), "same.*herd_id")
+    expect_match(conditionMessage(empty_error), argument, fixed = TRUE)
+    expect_match(conditionMessage(empty_error), "14", fixed = TRUE)
+    expect_match(conditionMessage(empty_error), "15", fixed = TRUE)
+  }
+})
+
+test_that("missing manure fractions name the affected herd and cohort", {
+  fractions <- d_gleam_mixed_chickens$mms_fraction[!(herd_id == 14 & cohort_short == "FA")]
+  error <- expect_error(
+    run_gleam_no_structure(d_gleam_mixed_chickens, manure_management_system_fraction = fractions),
+    "Missing required rows"
+  )
+  expect_match(conditionMessage(error), "manure_management_system_fraction", fixed = TRUE)
+  expect_match(conditionMessage(error), "herd=14, cohort=FA", fixed = TRUE)
+  expect_false(grepl("non_demographic_phase=", conditionMessage(error), fixed = TRUE))
+})
+
+test_that("missing manure phases identify every affected combination", {
+  fractions <- d_gleam_mixed_chickens$mms_fraction[
+    !(nondemo_productive_phase_id %in% 2 &
+        ((herd_id == 14 & cohort_short == "FN") | (herd_id == 15 & cohort_short == "MN")))
+  ]
+  error <- expect_error(
+    run_gleam_no_structure(d_gleam_mixed_chickens, manure_management_system_fraction = fractions),
+    "Missing herd/cohort combinations"
+  )
+  message <- gsub("[[:space:]]+", " ", conditionMessage(error))
+  expect_match(message, "herd=14, cohort=FN, non_demographic_phase=2", fixed = TRUE)
+  expect_match(message, "herd=15, cohort=MN, non_demographic_phase=2", fixed = TRUE)
+})
+
 test_that("run_gleam rejects missing demographic rations instead of dropping cohorts", {
   missing_demographic <- d_gleam_mixed_chickens$feed_rations[
     !cohort_short %in% demographic_cohorts
@@ -682,8 +770,9 @@ test_that("run_gleam rejects missing demographic rations instead of dropping coh
     )),
     "Missing feed rations"
   )
-  expect_match(conditionMessage(error), "14 / CHK / FA / NA", fixed = TRUE)
-  expect_match(conditionMessage(error), "15 / CHK / MS / NA", fixed = TRUE)
+  expect_match(conditionMessage(error), "herd=14, cohort=FA", fixed = TRUE)
+  expect_match(conditionMessage(error), "herd=15, cohort=MS", fixed = TRUE)
+  expect_false(grepl("non_demographic_phase=", conditionMessage(error), fixed = TRUE))
 })
 
 test_that("run_gleam requires ration coverage for each non-demographic phase", {
@@ -697,7 +786,8 @@ test_that("run_gleam requires ration coverage for each non-demographic phase", {
       )),
       "Missing feed rations"
     )
-    expect_match(conditionMessage(error), "14 / CHK / FN / 2", fixed = TRUE)
+    message <- gsub("[[:space:]]+", " ", conditionMessage(error))
+    expect_match(message, "herd=14, cohort=FN, non_demographic_phase=2", fixed = TRUE)
   }
 })
 
@@ -818,14 +908,17 @@ d_gleam_diversion$herd <- data.table::fread(system.file(
 
 test_that("the full pipeline simulates a demographic herd without supplied population sizes", {
   data <- data.table::copy(d_gleam_diversion)
-  data$cohort_no_structure <- data$cohort_no_structure[!cohort_short %in% c("FN", "MN")]
+  data$cohort_no_structure[cohort_short %in% c("FN", "MN"), cohort_duration_days := NA_real_]
   data$herd[, `:=`(prop_nondemo_fem_juv = 0, prop_nondemo_mal_juv = 0)]
   expect_false("cohort_stock_size" %in% names(data$cohort_no_structure))
 
-  result <- suppressMessages(run_gleam_no_structure(data,
-    run_demographic = TRUE,
-    run_nondemographic = FALSE, show_indicator = FALSE
-  ))
+  expect_warning(
+    result <- suppressMessages(run_gleam_no_structure(data,
+      run_demographic = TRUE,
+      run_nondemographic = FALSE, show_indicator = FALSE
+    )),
+    "are ignored because"
+  )
 
   expect_equal(nrow(result$cohort_level_results), 6L)
   expect_equal(sum(result$cohort_level_results$cohort_stock_size), data$herd$herd_size_total)
@@ -884,12 +977,10 @@ test_that("the full pipeline simulates diversion and retains both non-demographi
 
 test_that("long non-demographic phases retain stock, offtake and downstream production", {
   data <- data.table::copy(d_gleam_diversion)
-  data$herd[, `:=`(
-    phase1_nondemo_fem_duration_days = 400,
-    phase2_nondemo_fem_duration_days = 50,
-    phase1_nondemo_mal_duration_days = 400,
-    phase2_nondemo_mal_duration_days = 50
-  )]
+  data$cohort_no_structure[
+    cohort_short %in% c("FN", "MN"),
+    cohort_duration_days := ifelse(nondemo_productive_phase_id == 1, 400, 50)
+  ]
   result <- suppressMessages(run_gleam_no_structure(data,
     run_demographic = TRUE, run_nondemographic = TRUE, show_indicator = FALSE
   ))
@@ -924,14 +1015,13 @@ test_that("sheep herds can carry MN cohorts", {
   }
   data$cohort_no_structure <- add_mn(data$cohort_no_structure)
   data$cohort_no_structure[cohort_short == "MN", `:=`(
-    cohort_duration_days = NA, offtake_rate = NA, death_rate = 0.03
+    cohort_duration_days = ifelse(nondemo_productive_phase_id == 1, 90, 60),
+    offtake_rate = NA, death_rate = 0.03
   )]
   data$feed_rations <- add_mn(data$feed_rations)
   data$mms_fraction <- add_mn(data$mms_fraction)
   data$herd[, `:=`(
     prop_nondemo_mal_juv = 0.6,
-    phase1_nondemo_mal_duration_days = 90,
-    phase2_nondemo_mal_duration_days = 60,
     rest_between_nondemo_cycles_duration = 14
   )]
   result <- suppressMessages(run_gleam_no_structure(data,
@@ -953,7 +1043,7 @@ test_that("names is_egg_producing when it is missing for CHK herds", {
   )
 })
 
-test_that("accepts a blank phase 2 duration for a block with phase 1 only", {
+test_that("a one-phase cycle passes its resolved duration to downstream modules", {
   data <- subset_gleam_herds(d_gleam_mixed, 1)
   drop_phase2 <- function(table) {
     table[!(cohort_short == "MN" & nondemo_productive_phase_id %in% 2)]
@@ -961,9 +1051,9 @@ test_that("accepts a blank phase 2 duration for a block with phase 1 only", {
   data$cohort_no_structure <- drop_phase2(data$cohort_no_structure)
   data$feed_rations <- drop_phase2(data$feed_rations)
   data$mms_fraction <- drop_phase2(data$mms_fraction)
+  data$cohort_no_structure[cohort_short == "MN", cohort_duration_days := NA_real_]
   data$herd[, `:=`(
-    phase1_nondemo_mal_duration_days = 180,
-    phase2_nondemo_mal_duration_days = NA_real_
+    phase1_nondemo_mal_duration_days = 180, phase2_nondemo_mal_duration_days = 0
   )]
   result <- suppressMessages(run_gleam_no_structure(data,
     run_demographic = TRUE, run_nondemographic = TRUE
@@ -972,6 +1062,21 @@ test_that("accepts a blank phase 2 duration for a block with phase 1 only", {
   expect_equal(nrow(mn), 1L)
   expect_equal(mn$nondemo_productive_phase_id, 1)
   expect_equal(mn$cohort_duration_days, 180)
+})
+
+test_that("run_gleam requires cohort timing for supplied herd structures", {
+  data <- subset_gleam_herds(d_gleam_mixed, 1)
+  baseline <- suppressMessages(run_gleam_with_structure(data))
+  data$herd[, `:=`(
+    phase1_nondemo_mal_duration_days = 120, phase2_nondemo_mal_duration_days = 60
+  )]
+  result <- suppressMessages(run_gleam_with_structure(data))
+  expect_equal(result$cohort_level_results, baseline$cohort_level_results)
+  data$cohort_structure[cohort_short == "MN", cohort_duration_days := NA_real_]
+  expect_error(
+    suppressMessages(run_gleam_with_structure(data)),
+    "cohort_duration_days.*missing values"
+  )
 })
 
 # Preserve structural/calculated fields while removing unused matrix inputs.

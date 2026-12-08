@@ -16,7 +16,6 @@ validate_run_metabolic_energy_req_module_inputs <- function(
   # Ensure inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")
   check_data_table(herd_level_data, "herd_level_data")
-  normalize_optional_is_egg_producing_column(cohort_level_data, herd_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -29,10 +28,7 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     "ration_digestibility_fraction", "ration_gross_energy", "ration_metabolizable_energy"
   )
   required_herd_cols <- c("herd_id", "species_short")
-  chicken_herd_cols <- character()
-  cohort_codes_present <- unique(cohort_level_data$cohort_short)
-
-  if (any(cohort_codes_present %in% c("FA", "MA", "FS", "MS", "FJ", "MJ"))) {
+  if (any(cohort_level_data$cohort_short %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
       "age_first_parturition", "lactating_females_fraction", "milk_yield_day", "milk_fat_fraction",
@@ -40,28 +36,8 @@ validate_run_metabolic_energy_req_module_inputs <- function(
       "live_weight_at_birth", "live_weight_at_weaning",
       "lactation_duration", "reproductive_rate",
       "draught_work_hours_female", "draught_work_hours_male",
-      "draught_fraction_female", "draught_fraction_male",
-      "fibre_yield_year"
+      "draught_fraction_female", "draught_fraction_male", "fibre_yield_year"
     )
-  }
-
-  if (any(herd_level_data$species_short == "CHK")) {
-    chicken_herd_cols <- "average_annual_temperature"
-    chicken_rows <- cohort_level_data$herd_id %in%
-      herd_level_data$herd_id[herd_level_data$species_short == "CHK"]
-    if (any(chicken_rows & cohort_level_data$cohort_short == "FA")) {
-      chicken_herd_cols <- c(
-        chicken_herd_cols, "egg_average_weight", "reproductive_rate"
-      )
-    }
-
-    if (any(chicken_rows & cohort_level_data$is_egg_producing %in% TRUE)) {
-      chicken_herd_cols <- c(
-        chicken_herd_cols,
-        "egg_average_weight",
-        "egg_human_consumption_yield"
-      )
-    }
   }
 
   check_module_input_columns(
@@ -69,10 +45,10 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     "metabolic_energy", cohort_level_data, herd_level_data,
     always_required = c("low_activity_fraction", "high_activity_fraction")
   )
+  normalize_optional_is_egg_producing_column(cohort_level_data)
   check_module_input_columns(
     herd_level_data, required_herd_cols, "herd_level_data",
-    "metabolic_energy", cohort_level_data, herd_level_data,
-    always_required = chicken_herd_cols
+    "metabolic_energy", cohort_level_data, herd_level_data
   )
 
   # --- Cohort: valid, unique requested cohorts -----------------

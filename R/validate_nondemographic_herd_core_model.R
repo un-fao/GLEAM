@@ -32,9 +32,10 @@ validate_nondemo_start_size_inputs <- function(
       "{.arg cohort_stock_nondemo_annual_entrants} must be greater than or equal to 0."
     )
   }
-  if (total_nondemo_cycle_starts_to_distribute < 0) {
+  if (!is.finite(total_nondemo_cycle_starts_to_distribute) ||
+      total_nondemo_cycle_starts_to_distribute < 1) {
     cli::cli_abort(
-      "{.arg total_nondemo_cycle_starts_to_distribute} must be greater than or equal to 0."
+      "{.arg total_nondemo_cycle_starts_to_distribute} must be finite and at least 1."
     )
   }
 }

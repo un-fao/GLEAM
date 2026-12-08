@@ -28,12 +28,14 @@ Supported values include:
 For CTL, BFL, SHP and GTS this is expressed as gross energy intake requirement (GE).
 For CML, PGS and CHK the function returns the summed daily metabolizable energy requirement.}
 
-\item{ration_gross_energy}{Numeric. Average gross energy content of the diet (MJ/kg DM).}
+\item{ration_gross_energy}{Numeric. Average gross energy content of the diet (MJ/kg DM).
+Must be positive for CTL, BFL, SHP, and GTS.}
 
-\item{ration_metabolizable_energy}{Numeric. Average metabolizable energy content of the diet (MJ/kg DM).}
+\item{ration_metabolizable_energy}{Numeric. Average metabolizable energy content of the diet (MJ/kg DM).
+Must be positive for CML, PGS, and CHK.}
 }
 \value{
-Numeric. Average daily dry matter intake of feed (kg DM/head/day).
+Numeric. Finite, nonnegative daily dry matter intake of feed (kg DM/head/day).
 }
 \description{
 Calculates daily feed intake as dry matter intake (DMI) per animal (kg DM/head/day) from the

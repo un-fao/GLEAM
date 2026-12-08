@@ -2110,5 +2110,6 @@ calc_ration_intake <- function(
     # Monogastrics/camelids: use metabolizable energy
     ration_intake <- metabolic_energy_req_total / ration_metabolizable_energy
   }
+  validate_param_range(ration_intake)
   return(ration_intake)
 }

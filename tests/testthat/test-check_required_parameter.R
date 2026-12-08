@@ -70,6 +70,68 @@ test_that("run_gleam explicitly selects pipeline requirements in both modes", {
   }
 })
 
+test_that("a demographic-only pipeline report includes both diversion inputs", {
+  rules <- check_required_parameter(
+    gleam_cohorts, has_herd_structure_filter = FALSE, species_short = "CTL",
+    run_nondemographic = FALSE
+  )
+
+  expect_equal(rules[variable == "prop_nondemo_fem_juv", cohort_short], "FJ")
+  expect_equal(rules[variable == "prop_nondemo_mal_juv", cohort_short], "MJ")
+  expect_setequal(rules$cohort_short, gleam_cohorts_demographic)
+  expect_false("rest_between_nondemo_cycles_duration" %in% rules$variable)
+
+  both_modes <- check_required_parameter(
+    gleam_cohorts, species_short = "CTL", run_nondemographic = FALSE
+  )
+  expect_setequal(both_modes[cohort_short %in% c("FN", "MN"), has_herd_structure], "TRUE")
+})
+
+test_that("a partial demographic simulation report names missing cohorts", {
+  selected <- c(setdiff(gleam_cohorts_demographic, "MJ"), "FN")
+  expect_message(
+    rules <- check_required_parameter(selected, has_herd_structure_filter = FALSE, species_short = "CTL"),
+    "(?s)requires all six demographic cohorts per herd.*missing.*MJ", perl = TRUE
+  )
+  expect_setequal(rules$cohort_short, selected)
+
+  expect_no_message(check_required_parameter(
+    gleam_cohorts_demographic, has_herd_structure_filter = FALSE, species_short = "CTL"
+  ))
+  expect_no_message(check_required_parameter(
+    selected, has_herd_structure_filter = TRUE, species_short = "CTL"
+  ))
+  expect_no_message(check_required_parameter(
+    "FN", has_herd_structure_filter = FALSE, species_short = "CTL", run_demographic = FALSE
+  ))
+})
+
+test_that("pipeline reports list cohort timing for non-demographic phases", {
+  cohort_codes <- c(gleam_cohorts_demographic, "FN", "MN")
+  timing_inputs <- c(
+    "phase1_nondemo_fem_duration_days", "phase1_nondemo_mal_duration_days",
+    "phase2_nondemo_fem_duration_days", "phase2_nondemo_mal_duration_days"
+  )
+  cycle_inputs <- c("nondemo_productive_phase_id", "rest_between_nondemo_cycles_duration", "death_rate")
+  simulated <- check_required_parameter(cohort_codes, has_herd_structure_filter = FALSE, species_short = "CTL")
+  supplied <- check_required_parameter(c("FN", "MN"), has_herd_structure_filter = TRUE, species_short = "CTL")
+
+  for (cohort in c("FN", "MN")) {
+    expect_true(all(c("cohort_duration_days", cycle_inputs) %in% simulated[cohort_short == cohort, variable]))
+    expect_true(all(c("cohort_duration_days", "nondemo_productive_phase_id") %in% supplied[cohort_short == cohort, variable]))
+    expect_false(any(timing_inputs %in% simulated[cohort_short == cohort, variable]))
+    expect_false(any(timing_inputs %in% supplied[cohort_short == cohort, variable]))
+  }
+
+  nondemographic_only <- check_required_parameter(
+    cohort_codes, has_herd_structure_filter = FALSE, species_short = "CTL",
+    run_demographic = FALSE
+  )
+  expect_setequal(nondemographic_only$cohort_short, c("FN", "MN"))
+  expect_true(all(c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo") %in%
+    nondemographic_only$variable))
+})
+
 test_that("the pipeline column controls requirements independently of module flags", {
   deps <- data.table::copy(parameter_rules)
   deps[variable == "live_weight_female_adult", run_gleam := ""]
@@ -94,6 +156,86 @@ test_that("species and herd-structure differences remain visible", {
   expect_true("herd_size_total" %in% simulated$variable)
   expect_false("cohort_stock_size" %in% simulated$variable)
   expect_true(all(simulated$has_herd_structure %in% c("FALSE", "ANY")))
+})
+
+test_that("chicken rules distinguish reproductive eggs from conditional food eggs", {
+  rules <- check_required_parameter(
+    c("FA", "FN"), module_filter = "metabolic_energy", species_short = "CHK"
+  )
+  expect_setequal(rules[variable == "is_egg_producing", cohort_short], c("FA", "FN"))
+  expect_setequal(rules[variable == "average_annual_temperature", cohort_short], c("FA", "FN"))
+  expect_equal(rules[variable == "egg_average_weight", cohort_short], "FA")
+  expect_equal(rules[variable == "reproductive_rate", cohort_short], "FA")
+  expect_false("egg_human_consumption_yield" %in% rules$variable)
+})
+
+test_that("herd requirements distinguish standalone entrants from combined simulation", {
+  standalone <- check_required_parameter(
+    "MN", module_filter = "nondemographic", species_short = "CHK"
+  )
+  expect_setequal(standalone[input_table == "herd_level_data", variable], c(
+    "cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo",
+    "rest_between_nondemo_cycles_duration"
+  ))
+  expect_setequal(standalone[input_table == "cohort_level_data", variable], c(
+    "herd_id", "cohort_short", "nondemo_productive_phase_id", "cohort_duration_days", "death_rate"
+  ))
+
+  combined <- check_required_parameter(
+    c("FJ", "MN"), module_filter = "run_all_herd", species_short = "CHK"
+  )
+  expect_true("prop_nondemo_fem_juv" %in% combined[cohort_short == "FJ", variable])
+  expect_true("rest_between_nondemo_cycles_duration" %in% combined[cohort_short == "MN", variable])
+  expect_false(any(grepl("^cohort_stock_.*_annual_nondemo$", combined$variable)))
+})
+
+test_that("non-demographic cohort identifiers are reported for modules using the cohort table", {
+  cohort_modules <- c(
+    "run_nondemographic_herd", "run_all_herd", "run_weights",
+    "run_metabolic_energy_req", "run_emissions_enteric", "run_nitrogen_balance",
+    "run_emissions_manure", "run_production", "run_allocation", "run_aggregation", "run_gleam"
+  )
+
+  for (module in cohort_modules) {
+    rules <- check_required_parameter(
+      c("FN", "MN"), module_filter = module, species_short = "CTL",
+      input_table_filter = "cohort_level_data"
+    )
+    expect_setequal(rules[variable == "cohort_short", cohort_short], c("FN", "MN"))
+  }
+})
+
+test_that("egg requirements follow the active chicken row and its configured phase", {
+  cohorts <- data.table::data.table(
+    herd_id = 1:3, species_short = c("CHK", "CHK", "PGS"),
+    cohort_short = c("FN", "FN", "MA"), nondemo_productive_phase_id = c(2, 2, NA),
+    is_egg_producing = c(TRUE, FALSE, TRUE)
+  )
+  herds <- data.table::data.table(
+    herd_id = 1:3, carcass_dressing_fraction = 0.7,
+    bone_free_meat_fraction = 0.6, meat_protein_fraction = 0.2
+  )
+  expect_error(check_module_input_columns(
+    herds, "herd_id", "herd_level_data", "production", cohorts
+  ), "Missing required columns.*egg")
+  herds[, `:=`(egg_average_weight = c(0.06, NA, NA), egg_human_consumption_yield = c(200, NA, NA))]
+  expect_true(check_module_input_columns(
+    herds, "herd_id", "herd_level_data", "production", cohorts
+  ))
+
+  rules <- data.table::copy(parameter_rules)
+  rules[variable == "is_egg_producing" & cohort_short == "FN", required_phase_id := 1L]
+  testthat::local_mocked_bindings(parameter_rules = rules, .package = "gleam")
+  expect_true(validate_is_egg_producing_flag("CHK", "FN", TRUE, 1))
+  expect_error(validate_is_egg_producing_flag("CHK", "FN", TRUE, 2), "only when.*1")
+  herds[, egg_average_weight := NULL]
+  expect_true(check_module_input_columns(
+    herds, "herd_id", "herd_level_data", "production", cohorts
+  ))
+  cohorts[herd_id == 1, nondemo_productive_phase_id := 1]
+  expect_error(check_module_input_columns(
+    herds, "herd_id", "herd_level_data", "production", cohorts
+  ), "Missing required columns.*egg_average_weight")
 })
 
 test_that("invalid filters are rejected and valid empty results are allowed", {

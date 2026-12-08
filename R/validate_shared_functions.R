@@ -204,7 +204,24 @@ validate_scalar_numeric_or_na <- function(
   }
 }
 
-#' Validate cohort-level egg-producing flag for chickens
+#' Read the required and permitted scopes for a logical parameter
+#' @noRd
+get_logical_parameter_rules <- function(parameter) {
+  cache <- getOption("gleam.validation_cache")
+  key <- paste("logical", parameter, sep = "|")
+  rules <- if (is.environment(cache)) cache[[key]] else NULL
+  if (!is.null(rules)) return(rules)
+
+  rows <- parameter_rules[variable == parameter]
+  rules <- list(
+    required = unique(rows[requirement == "R", .(species_short, cohort_short)]),
+    allowed = unique(rows[allows_true %in% TRUE, .(species_short, cohort_short, required_phase_id)])
+  )
+  if (is.environment(cache)) cache[[key]] <- rules
+  rules
+}
+
+#' Validate the cohort-level egg-producing flag using its configured scopes
 #'
 #' @noRd
 validate_is_egg_producing_flag <- function(
@@ -222,52 +239,50 @@ validate_is_egg_producing_flag <- function(
     cli::cli_abort("{.arg is_egg_producing} must be logical (TRUE/FALSE).")
   }
 
-  if (!identical(species_short, "CHK")) {
-    if (is.na(is_egg_producing) || !isTRUE(is_egg_producing)) {
-      return(invisible(FALSE))
-    }
-
-    cli::cli_abort("{.arg is_egg_producing} can be TRUE only for {.val CHK}.")
-  }
-
+  if (isFALSE(is_egg_producing)) return(invisible(FALSE))
+  requested_species <- c("ANY", species_short)
+  requested_cohorts <- c("ANY", cohort_short)
+  rules <- get_logical_parameter_rules("is_egg_producing")
   if (is.na(is_egg_producing)) {
-    cli::cli_abort("{.arg is_egg_producing} must be a single non-missing logical value for {.val CHK}.")
-  }
-
-  if (!isTRUE(is_egg_producing)) {
+    required <- rules$required[
+      species_short %in% requested_species & cohort_short %in% requested_cohorts
+    ]
+    if (nrow(required)) {
+      cli::cli_abort("{.arg is_egg_producing} must be a single non-missing logical value for {.val {species_short}}.")
+    }
     return(invisible(FALSE))
   }
 
-  if (!cohort_short %in% c("FA", "FN")) {
-    cli::cli_abort("{.arg is_egg_producing} can be TRUE only for CHK cohorts {.val FA} or {.val FN}.")
+  allowed <- rules$allowed[species_short %in% requested_species]
+  if (!nrow(allowed)) {
+    eligible_species <- unique(rules$allowed$species_short)
+    cli::cli_abort("{.arg is_egg_producing} can be TRUE only for {.val {eligible_species}}.")
   }
 
-  if (identical(cohort_short, "FN") &&
-      (is.na(nondemo_productive_phase_id) || nondemo_productive_phase_id != 2)) {
+  cohort_rules <- allowed[cohort_short %in% requested_cohorts]
+  if (!nrow(cohort_rules)) {
+    eligible_cohorts <- unique(allowed$cohort_short)
+    cli::cli_abort("{.arg is_egg_producing} can be TRUE only for {species_short} cohorts {.val {eligible_cohorts}}.")
+  }
+
+  phase_ids <- unique(cohort_rules$required_phase_id)
+  if (!anyNA(phase_ids) && !isTRUE(nondemo_productive_phase_id %in% phase_ids)) {
     cli::cli_abort(
-      "{.arg is_egg_producing} can be TRUE for {.val FN} only when {.arg nondemo_productive_phase_id} is {.val 2}."
+      "{.arg is_egg_producing} can be TRUE for {.val {cohort_short}} only when {.arg nondemo_productive_phase_id} is {.val {phase_ids}}."
     )
   }
 
   invisible(TRUE)
 }
 
-#' Ensure optional egg-producing flag exists only when relevant
+#' Supply the optional flag after validating required cohort columns
 #'
-#' Adds \code{is_egg_producing = NA} to cohort-level data when the column is
-#' absent and no chicken rows are present in herd-level data. This keeps
-#' run-module bodies clean while preserving the rule that the flag is only
-#' required for \code{CHK}.
+#' Keeps the normalized cohort schema for modules that accept inputs without
+#' an egg-producing flag.
 #'
 #' @noRd
-normalize_optional_is_egg_producing_column <- function(
-    cohort_level_data,
-    herd_level_data
-) {
+normalize_optional_is_egg_producing_column <- function(cohort_level_data) {
   if (!"is_egg_producing" %in% names(cohort_level_data)) {
-    if ("CHK" %in% herd_level_data$species_short) {
-      check_required_columns(cohort_level_data, "is_egg_producing", "cohort_level_data")
-    }
     cohort_level_data[, is_egg_producing := as.logical(NA)]
   }
 
@@ -278,10 +293,16 @@ normalize_optional_is_egg_producing_column <- function(
 #'
 #' Range scopes are independent of dependency/comparison scopes. The same bounds
 #' may appear on several dependency rows; validate each distinct range only once.
+#' Layout-specific bounds apply only when the caller selects that input layout.
 #' @noRd
-get_parameter_range_rules <- function(parameter_rules_data = parameter_rules, variable_filter = NULL) {
+get_parameter_range_rules <- function(
+    parameter_rules_data = parameter_rules, variable_filter = NULL,
+    input_layout_filter = NULL
+) {
   selected <- !is.na(parameter_rules_data$lower_bound) | !is.na(parameter_rules_data$upper_bound)
   if (!is.null(variable_filter)) selected <- selected & parameter_rules_data$variable %in% variable_filter
+  input_layout <- parameter_rules_data[["input_layout"]] %||% ""
+  selected <- selected & input_layout %in% (input_layout_filter %||% c("", NA_character_))
   scope_columns <- if (all(c("range_species_short", "range_cohort_short") %in% names(parameter_rules_data))) {
     c("range_species_short", "range_cohort_short")
   } else c("species_short", "cohort_short")
@@ -316,6 +337,7 @@ get_parameter_range_rules <- function(parameter_rules_data = parameter_rules, va
 #'   range rules from "data-raw/parameter_rules.csv" loaded as internal data.
 #' @param species_filter Optional species code for selecting range rules.
 #' @param cohort_filter Optional cohort code for selecting range rules.
+#' @param input_layout_filter Optional layout name for selecting bounds specific to that layout.
 #'
 #' @noRd
 validate_param_range <- function(
@@ -323,7 +345,8 @@ validate_param_range <- function(
     arg_name = deparse(substitute(x)),
     parameter_rules_data = parameter_rules,
     species_filter = NULL,
-    cohort_filter = NULL
+    cohort_filter = NULL,
+    input_layout_filter = NULL
 ) {
   if (!validation_enabled()) return(invisible(NULL))
 
@@ -339,10 +362,11 @@ validate_param_range <- function(
   if (!is.null(cohort_filter)) validate_cohort_code(cohort_filter)
 
   cache <- if (missing(parameter_rules_data)) getOption("gleam.validation_cache") else NULL
-  cache_key <- paste("range", arg_name, species_filter %||% "", cohort_filter %||% "", sep = "|")
+  cache_key <- paste("range", arg_name, species_filter %||% "", cohort_filter %||% "",
+                     input_layout_filter %||% "", sep = "|")
   bounds <- if (!is.null(cache)) cache[[cache_key]] else NULL
   if (is.null(bounds)) {
-    rule_row <- get_parameter_range_rules(parameter_rules_data, arg_name)
+    rule_row <- get_parameter_range_rules(parameter_rules_data, arg_name, input_layout_filter)
     if (any(!rule_row$species_short %in% c("ANY", gleam_species)) ||
         any(!rule_row$cohort_short %in% c("ANY", gleam_cohorts))) {
       cli::cli_abort("Invalid species/cohort scope in parameter range rules for {.arg {arg_name}}.")
@@ -490,7 +514,13 @@ validate_parameter_relations <- function(
     invalid <- which(complete & !valid)
     if (length(invalid)) {
       row <- invalid[1L]
-      label <- if ("herd_id" %in% names(inputs)) paste0("herd ", inputs$herd_id[row]) else paste0("position ", row)
+      label <- if ("herd_id" %in% names(inputs)) {
+        paste0("herd ", inputs$herd_id[row])
+      } else if ("feed_id" %in% names(inputs)) {
+        paste0("feed ", inputs$feed_id[row])
+      } else {
+        paste0("position ", row)
+      }
       context <- paste(c(species_filter, cohort_filter), collapse = "/")
       if (operator == "positive_if_positive") {
         cli::cli_abort(
@@ -694,6 +724,9 @@ check_nondemographic_phase_completeness <- function(
     cohort_level_data,
     data_arg = "cohort_level_data"
 ) {
+  if (!is.numeric(cohort_level_data$nondemo_productive_phase_id)) {
+    cli::cli_abort("{.var nondemo_productive_phase_id} in {.arg {data_arg}} must be numeric.")
+  }
   invalid_phase_rows <- cohort_level_data[!(nondemo_productive_phase_id %in% c(1, 2))]
   if (nrow(invalid_phase_rows) > 0) {
     cli::cli_abort(
@@ -794,8 +827,10 @@ check_herd_id_consistency <- function(
 #' species and cohorts.
 #'
 #' @param cohort_short Character vector of one or more cohort codes:
-#'   \code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, or \code{MJ}.
+#'   \code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, \code{MJ},
+#'   \code{FN}, or \code{MN}.
 #' @param module_filter Optional matrix column: \code{run_demographic_herd},
+#'   \code{run_nondemographic_herd}, \code{run_all_herd},
 #'   \code{run_weights}, \code{run_ration_quality}, \code{run_metabolic_energy_req},
 #'   \code{run_emissions_enteric}, \code{run_nitrogen_balance},
 #'   \code{run_emissions_manure}, \code{run_emissions_ration},
@@ -804,16 +839,19 @@ check_herd_id_consistency <- function(
 #'   \code{run_gleam} selects the
 #'   pipeline using the matrix's \code{run_gleam} column; \code{NULL} is equivalent.
 #' @param has_herd_structure_filter Logical. Use \code{TRUE} for a supplied herd
-#'   structure or \code{FALSE} for demographic simulation. \code{NULL} includes
+#'   structure or \code{FALSE} for herd simulation. \code{NULL} includes
 #'   both modes. Rules marked \code{ANY} apply to either mode.
 #' @param species_short Optional character vector of species codes:
-#'   \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, or \code{CML}.
+#'   \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, \code{CML},
+#'   or \code{CHK}.
 #'   \code{NULL} includes all supported species, retaining their separate rules.
 #' @param input_table_filter Optional character vector of input table names:
 #'   \code{cohort_level_data},
 #'   \code{herd_level_data}, \code{feed_rations}, \code{feed_params},
 #'   \code{feed_emissions}, \code{manure_management_system_fraction}, or
 #'   \code{manure_management_system_factors}. \code{NULL} includes all tables.
+#' @param run_demographic,run_nondemographic Logical switches for the simulated
+#'   herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.
 #'
 #' @return A \code{data.table} with \code{input_table}, \code{variable},
 #'   \code{species_short}, \code{cohort_short}, and \code{has_herd_structure},
@@ -823,18 +861,27 @@ check_herd_id_consistency <- function(
 #'   an empty table with the same columns.
 #'
 #' @details
+#' Use this report to prepare input tables. The run functions validate the
+#' supplied data by default with \code{validate_inputs = TRUE}.
+#'
 #' In \code{parameter_rules}, \code{ANY} in \code{species_short} or
 #' \code{cohort_short} applies to every supported species or cohort. This helper
 #' reports those shared rules using the requested species and cohort codes.
 #' Dependency requirements and numeric bounds occupy columns on the same rows.
 #' Bounds use \code{range_species_short} and \code{range_cohort_short}, allowing
 #' common limits to accompany dependencies that apply only to specific cohorts.
-#' This function reports matrix requirements. Structural identifiers and
+#' Pipeline reports include the applicable herd simulation rules from the
+#' matrix. Structural identifiers and
 #' calculated inputs retain their existing validation. Current pig/camel activity
 #' equations also require both activity fractions; methane density uses the
 #' existing default when omitted from the factor table.
+#' Conditional requirements use cohort flags from the rules table.
+#' Timing requirements are reported using \code{cohort_duration_days}.
+#' See [run_nondemographic_herd_module()] for the herd-level alternative.
 #' Demographic herd execution requires all six cohorts and its complete input
 #' schema, including when \code{run_gleam(has_herd_structure = FALSE)} is used.
+#' For demographic simulation, an incomplete cohort selection produces a
+#' message listing the missing codes. The helper returns the selected requirements.
 #'
 #' @seealso \code{\link{run_gleam}}, \code{\link{run_weights_module}}
 #' @examples
@@ -856,7 +903,9 @@ check_required_parameter <- function(
     module_filter = NULL,
     has_herd_structure_filter = NULL,
     species_short = NULL,
-    input_table_filter = NULL
+    input_table_filter = NULL,
+    run_demographic = TRUE,
+    run_nondemographic = TRUE
 ) {
   if (!is.character(cohort_short) || length(cohort_short) == 0L) {
     cli::cli_abort("{.arg cohort_short} must be a non-empty character vector of cohort codes.")
@@ -873,10 +922,56 @@ check_required_parameter <- function(
   rules <- get_required_parameter_rules(
     requested, module_filter, input_table_filter, has_herd_structure_filter
   )
-  unknown_tables <- setdiff(input_table_filter, parameter_rules[requirement %in% c("R", "O"), input_table])
+  input_tables <- parameter_rules[
+    requirement %in% c("R", "O") & nzchar(input_table, keepNA = TRUE) %in% TRUE,
+    input_table
+  ]
+  unknown_tables <- setdiff(input_table_filter, input_tables)
   if (length(unknown_tables) > 0L) {
     cli::cli_abort("Unknown input table filter: {.val {unknown_tables}}.")
   }
+
+  if ((is.null(module_filter) || module_filter == "run_gleam") &&
+      !isTRUE(has_herd_structure_filter)) {
+    switches <- list(run_demographic = run_demographic, run_nondemographic = run_nondemographic)
+    for (argument in names(switches)) {
+      value <- switches[[argument]]
+      if (!is.logical(value) || length(value) != 1L || is.na(value)) {
+        cli::cli_abort("{.arg {argument}} must be TRUE or FALSE.")
+      }
+    }
+    if (run_demographic && isFALSE(has_herd_structure_filter)) {
+      missing_cohorts <- setdiff(gleam_cohorts_demographic, cohort_short)
+      if (length(missing_cohorts)) {
+        cli::cli_inform(c(
+          "Demographic simulation in {.fn run_gleam} requires all six demographic cohorts per herd.",
+          "The requested list is missing {.val {missing_cohorts}}."
+        ))
+      }
+    }
+
+    simulated_cohorts <- c(
+      if (run_demographic) gleam_cohorts_demographic,
+      if (run_nondemographic) setdiff(gleam_cohorts, gleam_cohorts_demographic)
+    )
+    simulated <- requested[cohort_short %in% simulated_cohorts]
+
+    if (is.null(has_herd_structure_filter)) {
+      rules <- rules[cohort_short %in% simulated_cohorts | has_herd_structure %in% c("ANY", "TRUE")]
+      rules[!cohort_short %in% simulated_cohorts, has_herd_structure := "TRUE"]
+    } else {
+      rules <- rules[cohort_short %in% simulated_cohorts]
+    }
+
+    if (nrow(simulated)) {
+      herd_module <- if (run_demographic) "run_all_herd" else "run_nondemographic_herd"
+      herd_rules <- get_required_parameter_rules(
+        simulated, herd_module, input_table_filter, has_herd_structure_filter = FALSE
+      )
+      rules <- data.table::rbindlist(list(rules, herd_rules))
+    }
+  }
+
   # ANY already includes TRUE/FALSE; report each required column only once.
   result <- rules[, .(
     has_herd_structure = if ("ANY" %in% has_herd_structure ||
@@ -928,7 +1023,8 @@ get_required_parameter_rules <- function(
     module_filter = NULL,
     input_table_filter = NULL,
     has_herd_structure_filter = NULL,
-    dependencies = parameter_rules
+    dependencies = parameter_rules,
+    include_conditional = FALSE
 ) {
   check_data_table(cohort_level_data, "cohort_level_data")
   check_required_columns(cohort_level_data, c("species_short", "cohort_short"), "cohort_level_data")
@@ -955,6 +1051,8 @@ get_required_parameter_rules <- function(
   validate_scalar_character(module_filter)
   module_lookup <- c(
     demographic = "run_demographic_herd",
+    nondemographic = "run_nondemographic_herd",
+    all_herd = "run_all_herd",
     weights = "run_weights",
     ration_quality = "run_ration_quality",
     metabolic_energy = "run_metabolic_energy_req",
@@ -993,15 +1091,18 @@ get_required_parameter_rules <- function(
   if (!is.null(input_table_filter)) {
     rules <- rules[input_table %in% input_table_filter]
   }
-  rules[requirement == "R"]
+  conditional <- if (include_conditional && "required_if_true" %in% names(rules)) {
+    nzchar(rules$required_if_true, keepNA = TRUE) %in% TRUE
+  } else FALSE
+  rules[requirement == "R" | conditional]
 }
 
 #' Resolve species/cohort context without changing public module input schemas
 #' @noRd
-get_parameter_context <- function(cohort_level_data, herd_level_data = NULL) {
+get_parameter_context <- function(cohort_level_data, herd_level_data = NULL, extra_columns = character()) {
   context <- data.table::as.data.table(cohort_level_data)
   check_required_columns(context, c("herd_id", "cohort_short"), "cohort_level_data")
-  keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id"), names(context))
+  keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id", extra_columns), names(context))
   context <- unique(context[, keys, with = FALSE])
   if (!"species_short" %in% names(context)) {
     if (!is.null(herd_level_data) && "species_short" %in% names(herd_level_data)) {
@@ -1021,6 +1122,62 @@ get_parameter_context <- function(cohort_level_data, herd_level_data = NULL) {
   context
 }
 
+#' Resolve conditional dependencies against cohorts where their flag is valid and TRUE
+#' @noRd
+get_conditional_parameter_context <- function(context, rules) {
+  conditional <- rules[requirement == "O"]
+  if (!nrow(conditional)) return(data.table::data.table())
+  by_flag <- split(conditional, conditional$required_if_true)
+  matches <- lapply(by_flag, function(flag_rules) {
+    flag <- flag_rules$required_if_true[1L]
+    values <- context[[flag]]
+    if (!is.logical(values) || !any(values %in% TRUE)) return(NULL)
+
+    active <- context[which(values)]
+    phase <- active[["nondemo_productive_phase_id"]] %||% rep(NA_real_, nrow(active))
+    allowed <- get_logical_parameter_rules(flag)$allowed
+    eligible <- lapply(seq_len(nrow(allowed)), function(i) {
+      rule <- allowed[i]
+      active[which(
+        (rule$species_short == "ANY" | active$species_short == rule$species_short) &
+          (rule$cohort_short == "ANY" | active$cohort_short == rule$cohort_short) &
+          (is.na(rule$required_phase_id) | phase %in% rule$required_phase_id)
+      )]
+    })
+    if (!length(eligible)) return(NULL)
+
+    pairs <- unique(flag_rules[, .(variable, species_short, cohort_short)])
+    data.table::rbindlist(eligible)[
+      pairs, on = .(species_short, cohort_short), nomatch = 0L, allow.cartesian = TRUE
+    ]
+  })
+  data.table::rbindlist(matches)
+}
+
+#' Label row identifiers in missing-input messages
+#' @noRd
+format_missing_row_keys <- function(keys) {
+  key_labels <- c(
+    herd_id = "herd", cohort_short = "cohort",
+    nondemo_productive_phase_id = "non_demographic_phase"
+  )
+  columns <- union(intersect(names(key_labels), names(keys)), names(keys))
+  formatted <- rep("", nrow(keys))
+  for (column in columns) {
+    rows <- if (column == "nondemo_productive_phase_id") {
+      which(keys$cohort_short %in% c("FN", "MN") & !is.na(keys[[column]]))
+    } else seq_len(nrow(keys))
+    if (!length(rows)) next
+
+    label <- if (column %in% names(key_labels)) key_labels[[column]] else column
+    formatted[rows] <- paste0(
+      formatted[rows], ifelse(nzchar(formatted[rows]), ", ", ""),
+      label, "=", keys[[column]][rows]
+    )
+  }
+  formatted
+}
+
 #' Check external module inputs from the matrix and retain structural/derived checks
 #' @noRd
 check_module_input_columns <- function(
@@ -1030,15 +1187,22 @@ check_module_input_columns <- function(
     defaulted_parameters = character(), function_filter = NULL
 ) {
   data <- data.table::as.data.table(data)
-  context <- get_parameter_context(cohort_level_data, herd_level_data)
+  flags <- unique(parameter_rules$required_if_true)
+  context <- get_parameter_context(
+    cohort_level_data, herd_level_data,
+    c("nondemo_productive_phase_id", flags[nzchar(flags, keepNA = TRUE) %in% TRUE])
+  )
   rules <- get_required_parameter_rules(
     cohort_level_data = context,
     module_filter = module_filter,
     input_table_filter = input_table_filter,
-    has_herd_structure_filter = has_herd_structure_filter
+    has_herd_structure_filter = has_herd_structure_filter,
+    include_conditional = TRUE
   )
   omitted_defaults <- setdiff(defaulted_parameters, names(data))
   rules <- rules[!variable %in% omitted_defaults]
+  conditional_context <- get_conditional_parameter_context(context, rules)
+  rules <- rules[requirement == "R"]
 
   # The matrix selects external parameters. Keep the module's own checks for
   # identifiers and values calculated by earlier pipeline steps.
@@ -1051,11 +1215,21 @@ check_module_input_columns <- function(
   ]
   matrix_parameters <- setdiff(external_parameters, id_columns)
   structural_columns <- setdiff(required_cols, matrix_parameters)
-  required_parameters <- setdiff(rules$variable, id_columns)
+  required_parameters <- setdiff(c(rules$variable, conditional_context$variable), id_columns)
   required_columns <- unique(c(
     structural_columns, required_parameters, always_required
   ))
   check_required_columns(data, required_columns, arg_name)
+
+  if (input_table_filter %in% c("feed_params", "feed_emissions") && "feed_id" %in% names(context)) {
+    check_required_columns(data, "feed_id", arg_name)
+    missing_feed_ids <- setdiff(context$feed_id, data$feed_id)
+    if (length(missing_feed_ids)) {
+      cli::cli_abort(
+        "Missing required rows in {.arg {arg_name}} for unknown {.var feed_id} values {.val {missing_feed_ids}}."
+      )
+    }
+  }
 
   # NA is allowed only on rows where this parameter is not required. For feed
   # parameters, feed_id restricts the check to feeds used by the relevant species.
@@ -1066,12 +1240,22 @@ check_module_input_columns <- function(
     matching_context <- context[
       applicable_pairs, on = .(species_short, cohort_short), nomatch = 0
     ]
+    if (parameter %in% conditional_context$variable) {
+      matching_context <- data.table::rbindlist(list(
+        matching_context, conditional_context[variable == parameter, .SD, .SDcols = names(context)]
+      ))
+    }
     common_columns <- intersect(names(data), names(matching_context))
     join_keys <- intersect(id_columns, common_columns)
     rows <- if (length(join_keys)) {
       requested_rows <- unique(matching_context[, join_keys, with = FALSE])
-      if (nrow(requested_rows[!data, on = join_keys])) {
-        cli::cli_abort("Missing required rows in {.arg {arg_name}} for {.var {parameter}} and the requested species/cohorts.")
+      missing_rows <- requested_rows[!data, on = join_keys]
+      if (nrow(missing_rows)) {
+        missing_keys <- format_missing_row_keys(missing_rows)
+        cli::cli_abort(c(
+          "Missing required rows in {.arg {arg_name}} for {.var {parameter}}.",
+          "i" = "Missing combinations are {.val {missing_keys}}."
+        ))
       }
       unique(data[requested_rows, on = join_keys, which = TRUE, nomatch = 0])
     } else {
@@ -1101,29 +1285,34 @@ check_contextual_parameter_ranges <- function(data, context, function_filter = N
   scoped <- range_rules[species_short != "ANY" | cohort_short != "ANY", variable]
   parameters <- intersect(names(data), scoped)
   if (length(parameters) == 0L && is.null(function_filter)) return(invisible(TRUE))
+  candidate_ranges <- range_rules[variable %in% parameters]
   pairs <- unique(context[, .(species_short, cohort_short)])
   keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id", "manure_management_system"),
                     intersect(names(data), names(context)))
   for (i in seq_len(nrow(pairs))) {
+    species <- if (is.na(pairs$species_short[i])) NULL else pairs$species_short[i]
+    cohort <- pairs$cohort_short[i]
     applicable <- context[pairs[i], on = .(species_short, cohort_short), nomatch = 0]
     rows <- if (length(keys)) {
       unique(data[unique(applicable[, keys, with = FALSE]), on = keys, which = TRUE, nomatch = 0])
     } else seq_len(nrow(data))
-    for (parameter in parameters) {
+    # A parameter with bounds only for other species or cohorts is unused here.
+    matching_parameters <- candidate_ranges[
+      species_short %in% c("ANY", species) & cohort_short %in% c("ANY", cohort), variable
+    ]
+    for (parameter in intersect(parameters, matching_parameters)) {
       values <- data[[parameter]][rows]
       names(values) <- rows
       # Presence and required-value checks are handled separately.
       values <- values[!is.na(values)]
       if (length(values)) validate_param_range(
         values, parameter,
-        species_filter = if (is.na(pairs$species_short[i])) NULL else pairs$species_short[i],
-        cohort_filter = pairs$cohort_short[i]
+        species_filter = species, cohort_filter = cohort
       )
     }
     if (!is.null(function_filter)) validate_parameter_relations(
       as.list(data[rows]), function_filter,
-      species_filter = if (is.na(pairs$species_short[i])) NULL else pairs$species_short[i],
-      cohort_filter = pairs$cohort_short[i]
+      species_filter = species, cohort_filter = cohort
     )
   }
   invisible(TRUE)

@@ -29,8 +29,8 @@ phase 1 and optionally \code{2} for phase 2.}
 \item{\code{death_rate}}{Numeric. Fraction of animals dying in the assessed cohort
 over the productive phase for non-demographic cohorts (fraction).}
 }
-\code{cohort_duration_days} is not required for \code{FN} and \code{MN}
-when phase durations are supplied in the herd table.}
+Supply \code{cohort_duration_days} for phases without a herd-level duration.
+Phase 1 lasts at least one day. Omit the phase 2 row for a one-phase cycle.}
 
 \item{herd_level_data}{A \code{data.table} with one row per herd, and the following mandatory columns:
 \describe{
@@ -40,6 +40,10 @@ when phase durations are supplied in the herd table.}
 \item{\code{rest_between_nondemo_cycles_duration}}{Numeric. Duration of the resting or
 empty phase between non-demographic cycles (days). Use \code{0} when there is no
 rest between cycles.}
+}
+Optional herd-level phase durations take precedence over the corresponding
+\code{cohort_duration_days}. The resolved durations are returned on the cohort rows.
+\describe{
 \item{\code{phase1_nondemo_fem_duration_days}}{Numeric. Duration of productive phase 1 for the female non-demographic cohort (\code{FN}) (days).}
 \item{\code{phase2_nondemo_fem_duration_days}}{Numeric. Duration of productive phase 2 for the female non-demographic cohort (\code{FN}) (days).}
 \item{\code{phase1_nondemo_mal_duration_days}}{Numeric. Duration of productive phase 1
@@ -62,12 +66,6 @@ A named list with two elements:
 non-demographic cohort block, and productive phase,
 containing the original \code{cohort_level_data} columns plus:
 \describe{
-\item{\code{cohort_duration_days}}{Numeric. Amount of time that each animal spends
-in a specific cohort and production phase (days). For \code{CHK}, suggested
-value for \code{FJ} and \code{MJ} cohorts: 3 days. Not required for
-\code{FN} and \code{MN} when phase durations are supplied in the herd
-table; the code fills it from the herd values, which override any cohort
-values.}
 \item{\code{cohort_stock_size_unscaled}}{Numeric. Average population size of the assessed cohort, not scaled to the total livestock population (herd_size_total) (# heads).}
 \item{\code{partial_nondemo_phase_duration}}{Numeric. Duration of the terminal
 partial productive phase falling within the fixed 365-day non-demographic
@@ -139,7 +137,7 @@ Non-demographic herd dynamics result from:
 \itemize{
 \item annual entrants into each non-demographic cohort block
 \item mortality during each productive phase (\code{death_rate})
-\item phase duration (\code{cohort_duration_days}), either supplied directly in the cohort table or derived later from herd-level phase-duration inputs
+\item each productive phase duration
 \item the duration of the resting period between cycles
 }
 
@@ -177,6 +175,7 @@ results <- run_nondemographic_herd_module(
 
 }
 \seealso{
+\code{\link{check_required_parameter}},
 \code{\link{calc_nondemo_cycle_geometry}},
 \code{\link{calc_nondemo_start_sizes}},
 \code{\link{calc_nondemo_phase}},

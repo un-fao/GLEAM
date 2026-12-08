@@ -135,6 +135,20 @@ validate_feed_digestibility_inputs <- function(
 
   # Enforce configured bounds
   validate_param_range(feed_gross_energy)
+  for (arg_name in c("feed_digestible_energy_ruminant", "feed_digestible_energy_pigs")) {
+    energy <- args[[arg_name]]
+    validate_param_range(energy[!is.na(energy)], arg_name)
+  }
+
+  # Match the division's recycling while comparing only the numerator positions
+  # that each ratio returns.
+  usable_energy <- args[setdiff(names(args), "feed_gross_energy")]
+  comparison_length <- max(lengths(usable_energy))
+  for (arg_name in names(usable_energy)) {
+    length(usable_energy[[arg_name]]) <- comparison_length
+  }
+  usable_energy$feed_gross_energy <- rep_len(feed_gross_energy, comparison_length)
+  validate_parameter_relations(usable_energy, "calc_feed_digestibility_fraction")
 }
 
 #' Validate inputs for calc_ration_gross_energy

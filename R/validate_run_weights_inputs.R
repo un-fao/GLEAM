@@ -52,7 +52,10 @@ validate_run_weights_module_inputs <- function(
   check_required_columns(cohort_level_data, unique(c(structural_cohort_cols, required_cohort_cols)), "cohort_level_data")
   check_required_columns(herd_level_data, unique(c("herd_id", required_herd_cols)), "herd_level_data")
 
-  check_contextual_parameter_ranges(cohort_level_data, cohort_level_data)
+  input_columns <- setdiff(names(cohort_level_data), "daily_weight_gain")
+  check_contextual_parameter_ranges(
+    cohort_level_data[, input_columns, with = FALSE], cohort_level_data
+  )
 
   # Weights are joined by herd_id, so each herd must describe one species.
   herd_species <- unique(cohort_level_data[, .(herd_id, species_short)])
@@ -74,6 +77,7 @@ validate_run_weights_module_inputs <- function(
   if (nrow(nondemographic)) {
     check_required_columns(nondemographic, "nondemo_productive_phase_id", "cohort_level_data")
     check_nondemographic_phase_completeness(nondemographic)
+    validate_nondemographic_cohort_durations(nondemographic)
   }
 
   # --- Herd: one row per herd_id -----------------------------------------------
