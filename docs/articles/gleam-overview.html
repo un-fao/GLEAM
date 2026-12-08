@@ -467,6 +467,29 @@ input data (e.g., feed basket composition or nutritional quality).</p>
 <div class="section level2">
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
+<div class="section level3">
+<h3 id="check-required-inputs">Check required inputs<a class="anchor" aria-label="anchor" href="#check-required-inputs"></a>
+</h3>
+<p>Use <code><a href="../reference/check_required_parameter.html">check_required_parameter()</a></code> to list the required
+input columns for the species, cohorts, and workflow you plan to run.
+This example lists the cohort table requirements for the
+non-demographic-only chicken simulation shown below.
+<code><a href="../reference/run_gleam.html">run_gleam()</a></code> validates the supplied data with
+<code>validate_inputs = TRUE</code> by default.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">gleam</span><span class="fu">::</span><span class="fu"><a href="../reference/check_required_parameter.html">check_required_parameter</a></span><span class="op">(</span></span>
+<span>  cohort_short <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"FN"</span>, <span class="st">"MN"</span><span class="op">)</span>,</span>
+<span>  species_short <span class="op">=</span> <span class="st">"CHK"</span>,</span>
+<span>  module_filter <span class="op">=</span> <span class="st">"run_gleam"</span>,</span>
+<span>  has_herd_structure_filter <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  run_demographic <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  input_table_filter <span class="op">=</span> <span class="st">"cohort_level_data"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="run-the-full-pipeline">Run the full pipeline<a class="anchor" aria-label="anchor" href="#run-the-full-pipeline"></a>
+</h3>
 <p>The following example runs the full pipeline using the shipped
 <strong>mixed-herd</strong> inputs. Both herd modules are enabled: the
 demographic module simulates the breeding population and calculates
@@ -478,7 +501,7 @@ alongside a demographic component; herd 15 has FN/MN meat chickens
 alongside a demographic component. The non-demographic-only example
 below represents these same herd IDs as separate production operations
 without a breeding population.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://un-fao.github.io/GLEAM/">gleam</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-datatable.com" class="external-link">data.table</a></span><span class="op">)</span></span>
 <span></span>
@@ -514,6 +537,7 @@ without a breeding population.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">results</span><span class="op">$</span><span class="va">herd_level_results</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">results</span><span class="op">$</span><span class="va">allocation_long</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">results</span><span class="op">$</span><span class="va">aggregation_results</span><span class="op">$</span><span class="va">results_emissions</span><span class="op">)</span></span></code></pre></div>
+</div>
 <div class="section level3">
 <h3 id="choosing-a-workflow">Choosing a workflow<a class="anchor" aria-label="anchor" href="#choosing-a-workflow"></a>
 </h3>
@@ -565,7 +589,7 @@ phases. The dedicated ration-share and manure-fraction files contain
 only the FN/MN phases in this example. The manure-system factors file
 contains only herds 14 and 15. Load these files directly; feed quality
 and feed emission factors are shared with the other workflows:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cohort_nd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">fread</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span></span>
 <span>  <span class="va">path</span>, <span class="st">"master_chrt_lvl_no_structure_nondemo_data.csv"</span></span>
 <span><span class="op">)</span><span class="op">)</span></span>
@@ -723,7 +747,7 @@ modules:</strong>
 <p>For custom workflows, research applications, or step-by-step
 debugging, each module can be called independently.</p>
 <p>For example, to compute only metabolic energy requirements:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Load metabolic energy requirements inputs (cohort and herd-level)</span></span>
 <span><span class="va">metabolic_energy_req_chrt_dt</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">fread</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span></span>
 <span>  <span class="st">"extdata/run_modules_examples/metabolic_energy_req_input_chrt_data.csv"</span>,</span>
@@ -750,7 +774,7 @@ vignette</a>.</p>
 scientific functions. These can be called directly for research or
 testing purposes. For example, to compute maintenance energy
 requirements for a single cohort:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">e_maint</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calc_metabolic_energy_req_maintenance.html">calc_metabolic_energy_req_maintenance</a></span><span class="op">(</span></span>
 <span>  species_short              <span class="op">=</span> <span class="st">"CTL"</span>,</span>
 <span>  cohort_short               <span class="op">=</span> <span class="st">"FA"</span>,</span>
@@ -807,10 +831,10 @@ codes</a>)</td>
 <td>Numeric</td>
 <td>Amount of time that each animal spends in a specific cohort and
 production phase (days). For <code>CHK</code>, suggested value for
-<code>FJ</code> and <code>MJ</code> cohorts: 3 days. Not required for
-<code>FN</code> and <code>MN</code> when phase durations are supplied in
-the herd table; the code fills it from the herd values, which override
-any cohort values.</td>
+<code>FJ</code> and <code>MJ</code> cohorts: 3 days. Supply it on each
+<code>FN</code> and <code>MN</code> phase row when
+<code>has_herd_structure = TRUE</code>. During herd simulation, supplied
+herd-level phase durations take precedence.</td>
 </tr>
 <tr class="odd">
 <td><code>offtake_rate</code></td>

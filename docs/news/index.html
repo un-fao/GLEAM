@@ -45,7 +45,8 @@
 </ul></div>
 <div class="section level3">
 <h3 id="improvements-0-8-0">Improvements<a class="anchor" aria-label="anchor" href="#improvements-0-8-0"></a></h3>
-<ul><li>Switched vignette math rendering to KaTeX for improved portability.</li>
+<ul><li>Herd simulations resolve herd-level phase durations to <code>cohort_duration_days</code> on the matching <code>FN</code> and <code>MN</code> rows for downstream modules.</li>
+<li>Switched vignette math rendering to KaTeX for improved portability.</li>
 <li>Improved code readability and variable naming consistency across all modules.</li>
 <li>Corrected cohort-level result assignment in the aggregation module (<code>gleam_chrt_data</code> was incorrectly written to <code>gleam_hrd_data</code>).</li>
 <li>Updated <code>data.table</code> minimum version requirement to <code>&gt;= 1.16.0</code>.</li>

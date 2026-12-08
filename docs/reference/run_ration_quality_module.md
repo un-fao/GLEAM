@@ -8,7 +8,12 @@ composition shares and feed component nutrient parameters.
 ## Usage
 
 ``` r
-run_ration_quality_module(rations_share, feed_params, show_indicator = TRUE)
+run_ration_quality_module(
+  rations_share,
+  feed_params,
+  show_indicator = TRUE,
+  validate_inputs = TRUE
+)
 ```
 
 ## Arguments
@@ -102,7 +107,7 @@ run_ration_quality_module(rations_share, feed_params, show_indicator = TRUE)
 
   :   Numeric. Gross energy content of a feed component, representing
       the total chemical energy released upon complete combustion of the
-      feed (MJ/kg DM).
+      feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.
 
   feed_digestible_energy_ruminant
 
@@ -167,6 +172,14 @@ run_ration_quality_module(rations_share, feed_params, show_indicator = TRUE)
 
   Logical. Whether to display progress indicators during calculations.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

@@ -10,7 +10,8 @@ run_emissions_manure_module(
   cohort_level_data,
   manure_management_system_fraction,
   manure_management_system_factors,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -222,6 +223,14 @@ run_emissions_manure_module(
 
   Logical. Whether to display progress indicators during the
   calculation. Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

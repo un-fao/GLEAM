@@ -411,12 +411,13 @@ cycles, specified through
 <div class="section level3">
 <h3 id="productive-phase-durations">Productive phase durations<a class="anchor" aria-label="anchor" href="#productive-phase-durations"></a>
 </h3>
-<p>When phase durations are supplied in <code>herd_level_data</code>,
-<code>cohort_duration_days</code> is not required for <code>FN</code>
-and <code>MN</code>. The module fills it from the herd values, which
-overwrite any supplied cohort values with a warning. Missing herd values
-fall back to the cohort values. Phase 1 must last at least 1 day; phase
-2 and the rest period may be <code>0</code>.</p>
+<p>When a phase duration is supplied in <code>herd_level_data</code>,
+the module uses it to set <code>cohort_duration_days</code> for the
+matching <code>FN</code> or <code>MN</code> phase row. For phases
+without a herd-level duration, supply <code>cohort_duration_days</code>
+directly. Phase 1 must last at least 1 day. A herd-level phase 2
+duration of <code>0</code> means there is no second phase. The rest
+period can also be <code>0</code>.</p>
 <p>Annual stock and offtake include animals that entered before the
 assessment year. Full productive phases are used even when they extend
 beyond 365 days. <code>simulation_duration</code> scales annual offtake
@@ -731,12 +732,18 @@ output:</strong>
 <li>
 <strong>Cohort-stage weight assignment</strong> — herd-level
 biological parameters are matched to each cohort row by
-<code>herd_id</code> and weights are assigned per life stage using <a href="../reference/calc_cohort_weights.html"><code>calc_cohort_weights()</code></a>.</li>
+<code>herd_id</code> and weights are assigned per life stage using <a href="../reference/calc_cohort_weights.html"><code>calc_cohort_weights()</code></a>.
+For <code>FN</code> and <code>MN</code>, supply
+<code>nondemo_productive_phase_id</code> and
+<code>cohort_duration_days</code> on each productive phase row.</li>
 <li>
 <strong>Average and final live weights (accounting for
 offtake)</strong> — computed using <a href="../reference/calc_avg_weights.html"><code>calc_avg_weights()</code></a>.</li>
 <li>
-<strong>Average daily live weight gain</strong> — computed using <a href="../reference/calc_daily_weight_gain.html"><code>calc_daily_weight_gain()</code></a>.</li>
+<strong>Average daily live weight gain</strong> — computed using <a href="../reference/calc_daily_weight_gain.html"><code>calc_daily_weight_gain()</code></a>
+for demographic cohorts, as shown in the figure. For <code>FN</code> and
+<code>MN</code>, divide the change in live weight over the cycle by the
+sum of its productive phase days.</li>
 </ol>
 </div>
 <div class="section level2">

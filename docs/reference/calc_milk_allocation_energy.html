@@ -48,9 +48,9 @@
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">calc_milk_allocation_energy</span><span class="op">(</span></span>
 <span>  <span class="va">milk_production_fpcm_cohort</span>,</span>
-<span>  <span class="va">milk_protein_fraction_standard</span>,</span>
-<span>  <span class="va">milk_fat_fraction_standard</span>,</span>
-<span>  <span class="va">milk_lactose_fraction_standard</span></span>
+<span>  milk_protein_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_fat_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_lactose_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -91,7 +91,8 @@ All other species–cohort combinations are assigned a value of 0.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>This function provides the milk-related energy term used in a biophysical
+    <p>Standard milk composition inputs may be omitted when milk production is zero.</p>
+<p>This function provides the milk-related energy term used in a biophysical
 allocation framework to apportion emissions between milk and other co-products
 in multifunctional livestock production systems.</p>
 <p>The approach implements the IDF (2022) standard, adapted from Thoma and Nemecek (2020), and is consistent with

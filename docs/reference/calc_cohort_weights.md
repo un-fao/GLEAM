@@ -203,7 +203,8 @@ The function attributes weights according to cohort and animal type:
 - **Nondemographic cohorts** (`"FN"`, `"MN"`):
 
   - a linear live-weight gain is computed from the nondemographic start
-    and end weights over the total nondemographic duration
+    and end weights over the total nondemographic duration, which must
+    be finite and positive
 
   - for `nondemo_productive_phase_id = 1`, the initial weight is the
     nondemographic start weight and the potential final weight is the

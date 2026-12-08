@@ -31,6 +31,9 @@ CRAN release: 2026-04-16
 
 ### Improvements
 
+- Herd simulations resolve herd-level phase durations to
+  `cohort_duration_days` on the matching `FN` and `MN` rows for
+  downstream modules.
 - Switched vignette math rendering to KaTeX for improved portability.
 - Improved code readability and variable naming consistency across all
   modules.
