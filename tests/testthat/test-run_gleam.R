@@ -875,6 +875,35 @@ test_that("sheep herds can carry MN cohorts", {
   expect_true(all(is.finite(mn$metabolic_energy_req_maintenance)))
 })
 
+test_that("unchecked cattle runs handle an omitted is_egg_producing column", {
+  cattle_herds <- d_gleam_mixed$herd[species_short == "CTL", herd_id]
+  data <- subset_gleam_herds(d_gleam_mixed, cattle_herds)
+  data$cohort_no_structure[, is_egg_producing := NULL]
+
+  expected <- suppressMessages(run_gleam_no_structure(data))
+  expect_warning(
+    result <- suppressMessages(run_gleam_no_structure(data, validate_inputs = FALSE)),
+    "Input validation has been turned off"
+  )
+  expect_equal(result, expected, ignore_attr = TRUE)
+})
+
+test_that("unchecked runs skip egg input validation", {
+  data <- d_gleam_chk_industrial
+  data$herd <- data.table::copy(data$herd)
+  data$herd[herd_id == 14, egg_human_consumption_yield := -1]
+
+  expect_error(
+    suppressMessages(run_gleam_no_structure(data)),
+    "egg_human_consumption_yield.*greater than or equal to 0"
+  )
+  expect_warning(
+    result <- suppressMessages(run_gleam_no_structure(data, validate_inputs = FALSE)),
+    "Input validation has been turned off"
+  )
+  expect_equal(nrow(result$cohort_level_results), nrow(data$cohort_no_structure))
+})
+
 test_that("names is_egg_producing when it is missing for CHK herds", {
   cohort <- d_gleam_mixed_chickens$cohort_no_structure[, !"is_egg_producing"]
   expect_error(
