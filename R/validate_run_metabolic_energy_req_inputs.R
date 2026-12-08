@@ -11,7 +11,10 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     cohort_level_data,
     herd_level_data
 ) {
-  if (!validation_enabled()) return(invisible(NULL))
+  if (!validation_enabled()) {
+    normalize_optional_is_egg_producing_column(cohort_level_data)
+    return(invisible(NULL))
+  }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")

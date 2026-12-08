@@ -241,6 +241,7 @@ validate_allocation_egg_inputs <- function(
     nondemo_productive_phase_id = NA_real_,
     is_egg_producing = FALSE
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
   validate_cohort_code(cohort_short)
   validate_is_egg_producing_flag(
