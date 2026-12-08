@@ -159,6 +159,18 @@ test_that("scoped range endpoints, conflicts and invalid rules are checked", {
   expect_named(legacy, c("variable", "lower_bound", "lower_inclusive", "upper_bound", "upper_inclusive"))
 })
 
+test_that("unbounded ranges accept finite values and reject infinities", {
+  expect_no_error(validate_param_range(c(916, 1e6), "live_weight_male_adult"))
+  expect_error(
+    validate_param_range(c(916, Inf), "live_weight_male_adult"),
+    "live_weight_male_adult.*must be finite"
+  )
+  expect_error(
+    validate_param_range(-Inf, "live_weight_male_adult"),
+    "live_weight_male_adult.*must be finite"
+  )
+})
+
 test_that("standalone weights and modules use their supplied range context", {
   specific <- data.table::copy(parameter_rules[variable == "live_weight_female_adult"][1L])
   specific[, `:=`(range_species_short = "CTL", range_cohort_short = "FA", upper_bound = 400)]

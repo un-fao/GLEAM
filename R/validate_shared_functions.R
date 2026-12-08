@@ -350,12 +350,15 @@ validate_param_range <- function(
 ) {
   if (!validation_enabled()) return(invisible(NULL))
 
-  # Type and missingness checks
+  # Check type, missing values, and infinities before comparing bounds.
   if (!is.numeric(x)) {
     cli::cli_abort("{.arg {arg_name}} must be numeric.")
   }
   if (anyNA(x)) {
     cli::cli_abort("{.arg {arg_name}} must not contain missing values.")
+  }
+  if (any(is.infinite(x))) {
+    cli::cli_abort("{.arg {arg_name}} is out of range. Values must be finite.")
   }
 
   if (!is.null(species_filter)) validate_animal_species(species_filter)
