@@ -185,8 +185,7 @@
 #'   \describe{
 #'     \item{birth_fraction_female}{Numeric. Probability that a newborn is
 #'       female (fraction).}
-#'     \item{herd_size_total}{Numeric. Total population size at the start of
-#'       the year, including all cohorts (# heads)}
+#'     \item{herd_size_total}{Numeric. Total population size, including all cohorts (# heads).}
 #'     \item{prop_nondemo_fem_juv}{Numeric. Fraction of female juveniles
 #'       diverted into the non-demographic stream at the moment they transition
 #'       to the next age class (fraction). Required when the demographic herd

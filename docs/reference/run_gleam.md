@@ -371,8 +371,7 @@ run_gleam(
 
   herd_size_total
 
-  :   Numeric. Total population size at the start of the
-      year, including all cohorts (# heads)
+  :   Numeric. Total population size, including all cohorts (# heads).
 
   prop_nondemo_fem_juv
 

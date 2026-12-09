@@ -367,7 +367,7 @@ calc_steady_state_structure <- function(
 #' and returns population size statistics and offtake results. The steady state is defined as a constant
 #' sex–age cohort structure over time, with population size potentially growing or declining at a constant rate.
 #'
-#' @param herd_size_total Numeric. Total population size at the start of the year, including all cohorts (# heads)
+#' @param herd_size_total Numeric. Total population size, including all cohorts (# heads).
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)

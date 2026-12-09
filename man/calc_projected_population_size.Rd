@@ -18,7 +18,7 @@ calc_projected_population_size(
 )
 }
 \arguments{
-\item{herd_size_total}{Numeric. Total population size at the start of the year, including all cohorts (# heads)}
+\item{herd_size_total}{Numeric. Total population size, including all cohorts (# heads).}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
