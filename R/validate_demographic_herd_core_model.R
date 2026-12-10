@@ -39,8 +39,7 @@ validate_transition_inputs <- function(
 #' @noRd
 validate_steady_state_inputs <- function(
     initial_herd_structure,
-    max_simulation_years,
-    min_lambda_change,
+    cohort_share_tolerance,
     fecundity_female,
     fecundity_male,
     probability_death,
@@ -56,6 +55,9 @@ validate_steady_state_inputs <- function(
   validate_named_numeric_vector(
     initial_herd_structure, 6, expected_names = six_cohort_names
   )
+  if (any(!is.finite(initial_herd_structure)) || any(initial_herd_structure < 0)) {
+    cli::cli_abort("{.arg initial_herd_structure} must contain finite, non-negative counts.")
+  }
   validate_named_numeric_vector(
     probability_death, 10, expected_names = ten_cohort_names
   )
@@ -70,15 +72,38 @@ validate_steady_state_inputs <- function(
   )
 
   # Scalar numeric inputs
-  validate_scalar_numeric(max_simulation_years)
-  validate_scalar_numeric(min_lambda_change)
+  validate_fraction(cohort_share_tolerance)
   validate_scalar_numeric(fecundity_female)
   validate_scalar_numeric(fecundity_male)
+
+  fecundity <- c(fecundity_female, fecundity_male)
+  if (any(!is.finite(fecundity)) || any(fecundity < 0)) {
+    cli::cli_abort("Daily fecundity must be finite and non-negative.")
+  }
 
   validate_param_range(
     proportion_nondemographic,
     "proportion_nondemographic"
   )
+
+  active_cohorts <- setdiff(ten_cohort_names, c("FC", "MC"))
+  daily_loss <- probability_death[active_cohorts] + probability_offtake[active_cohorts]
+  invalid_losses <- daily_loss[!is.finite(daily_loss) | daily_loss > 1]
+  if (length(invalid_losses) > 0L) {
+    totals <- paste0(names(invalid_losses), " = ", format(100 * invalid_losses, digits = 7, trim = TRUE), "%")
+    cli::cli_abort(c(
+      "Daily mortality plus daily offtake must be finite and at most 100% for each cohort.",
+      "x" = "Combined daily loss by cohort (rounded): {.val {totals}}."
+    ))
+  }
+
+  ageing <- probability_growth[six_cohort_names]
+  invalid_ageing <- names(ageing)[!is.finite(ageing) | ageing < 0 | ageing > 1]
+  if (length(invalid_ageing) > 0L) {
+    cli::cli_abort(
+      "The daily probability of moving to the next cohort ({.arg probability_growth}) must be finite and between 0 and 1 for cohorts {.val {invalid_ageing}}."
+    )
+  }
 }
 
 #' Validate inputs for calc_projected_population_size

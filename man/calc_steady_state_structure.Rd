@@ -5,9 +5,8 @@
 \title{Calculate steady-state population structure}
 \usage{
 calc_steady_state_structure(
-  initial_herd_structure,
-  max_simulation_years,
-  min_lambda_change,
+  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+  cohort_share_tolerance = 0.001,
   fecundity_female,
   fecundity_male,
   probability_death,
@@ -19,12 +18,13 @@ calc_steady_state_structure(
 \arguments{
 \item{initial_herd_structure}{Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 to bootstrap the steady-state simulation (# heads).
-These values are used as starting points for the iterative simulation and do not affect the final steady-state results (only convergence speed).
-Must be named with: \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}.}
+The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
+Defaults to the Dynmod starting population of 100 juveniles, 50
+sub-adults, and 30 adults for each sex.}
 
-\item{max_simulation_years}{Numeric. Maximum number of years to simulate (years).}
-
-\item{min_lambda_change}{Numeric. Convergence threshold for changes in cohort-specific growth rates of sex–age cohort proportions (lambda). Iterations of the herd simulation stop when the absolute change in lambda between successive iterations falls below this threshold.}
+\item{cohort_share_tolerance}{Numeric. Maximum relative daily change in each
+of the six reported cohort shares (fraction), with newborns grouped into juveniles.
+Defaults to \code{0.001} (0.1\%).}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
@@ -44,45 +44,46 @@ Must be named with: \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code
 \value{
 A named list with:
 \describe{
-\item{days_to_steady_state}{Numeric. Number of days required for the herd population structure to converge to a steady state, defined as the point at which successive iterations produce negligible changes in cohort proportions (days)}
+\item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
 \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where \code{FJ = FB + FJ} and \code{MJ = MB + MJ}) (fraction). Shares should sum to 1.}
-\item{growth_rate_herd}{Numeric. Annualized growth rate at which the herd reaches steady state (fraction)}
+\item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
 \item{size_unscaled}{Named numeric vector of length 6. Final steady-state population size by grouped demographic sex-age cohort before rescaling to the observed herd total (heads).}
 }
 
 This function is part of the \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}}.
 }
 \description{
-Calculates population dynamics over time until a steady state is reached.
-The steady state is defined as a constant sex–age cohort structure over time,
-with population size potentially growing or declining at a constant rate.
-Tracks sex–age cohort structure and population growth based on survival,
-offtake, fecundity parameters and diversion to non-demographic blocks such as fattening operations.
+This function simulates the demographic herd one day at a time to estimate
+its sex–age composition and growth rate. It tracks changes in herd size and
+cohort shares based on mortality, offtake, ageing, fecundity and diversion to
+non-demographic herds such as fattening operations.
 }
 \details{
-Diversion into the non-demographic block is applied on cohort transitions.
-For each transition eligible for diversion, the model first computes the total
-number of animals progressing out of the current demographic cohort. It then
-splits that transition flow into:
-\itemize{
-\item a retained demographic component, which continues into the next demographic cohort
-\item a diverted non-demographic component, recorded separately through
-\code{proportion_nondemographic}
-}
+\strong{Day zero.} The function starts with six cohort counts and calculates
+female and male newborns from the number of adult females and the corresponding
+daily fecundity. It divides each cohort's count by the total herd size to
+obtain eight shares, with newborns kept separate.
 
-In formula terms, if \eqn{T} is the total transition flow and \eqn{p} is the
-relevant entry of \code{proportion_nondemographic}, then:
-\deqn{
-  T_{non-demo} = p \times T
-}
-\deqn{
-  T_{demo} = (1 - p) \times T
-}
+The function advances the simulation through \code{repeat}, an R loop that runs
+the same steps until it reaches \code{break}. The change in cohort shares from
+one day to the next determines when the loop stops.
 
-This allows the demographic steady-state structure to remain internally
-consistent while tracking how many animals are redirected to the
-non-demographic component.
+\enumerate{
+\item \strong{Compare cohort shares.} Add \code{FB} to \code{FJ} and \code{MB} to \code{MJ} to obtain
+the six reported shares. From day one, calculate the absolute change in
+each share divided by its value on the previous day. The default tolerance
+is \code{0.001} (0.1\%). A share that stays at zero counts as zero change. A share
+that rises from zero keeps the simulation running for another day.
+\item \strong{Simulate the next day.} When the loop continues, save the current
+shares. Apply mortality and offtake, then calculate the stock that stays
+in each cohort and the stock that advances after diversion. Calculate the
+next day's newborns from the new adult female stock.
+\item \strong{Update the herd.} The sum of the next day's stock per starting
+animal gives the daily herd growth factor. Multiply the current herd size
+by this factor to get the next day's herd size. Divide each cohort's stock
+by the same factor to get the next day's shares.
+}
 }
 \seealso{
 \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}}
