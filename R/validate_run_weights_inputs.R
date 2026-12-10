@@ -25,15 +25,17 @@ validate_run_weights_module_inputs <- function(
   required_demographic_cols <- c(
     "live_weight_female_adult", "live_weight_male_adult", 
     "live_weight_at_birth",
-    "live_weight_at_weaning",
     "live_weight_female_at_slaughter",
     "live_weight_male_at_slaughter"
   )
   
   cohort_codes_present <- unique(cohort_level_data$cohort_short)
-  required_herd_cols <- c("herd_id", "species_short")
+  required_herd_cols <- c(
+    "herd_id", "species_short",
+    required_weaning_weight_column(cohort_level_data, herd_level_data)
+  )
 
-  if (any(cohort_codes_present %in% c("FA", "MA", "FS", "MS", "FJ", "MJ"))) {
+  if (any(cohort_codes_present %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
       required_demographic_cols

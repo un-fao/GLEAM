@@ -25,6 +25,7 @@ validate_cohort_weight_inputs <- function(
 
   # Character inputs
   validate_scalar_character(cohort_short)
+  is_chicken <- identical(species_short, "CHK")
 
   # Numeric inputs (allow NA by default; cohort-specific checks below)
   args <- list(
@@ -33,7 +34,7 @@ validate_cohort_weight_inputs <- function(
     live_weight_at_birth = live_weight_at_birth,
     live_weight_female_at_slaughter = live_weight_female_at_slaughter,
     live_weight_male_at_slaughter = live_weight_male_at_slaughter,
-    live_weight_at_weaning = live_weight_at_weaning,
+    live_weight_at_weaning = if (is_chicken) NA_real_ else live_weight_at_weaning,
     nondemo_productive_phase_id = nondemo_productive_phase_id,
     live_weight_female_nondemographic_start = live_weight_female_nondemographic_start,
     live_weight_female_nondemographic_end = live_weight_female_nondemographic_end,
@@ -55,12 +56,13 @@ validate_cohort_weight_inputs <- function(
   # Cohort-specific required inputs (non-NA)
   validate_cohort_code(cohort_short)
 
-  required_by_cohort <- switch(
+  juvenile_end_weight_arg <- if (is_chicken) "live_weight_at_birth" else "live_weight_at_weaning"
+  required_by_cohort <- unique(switch(
     cohort_short,
-    "FJ" = c("live_weight_at_birth", "live_weight_at_weaning", "live_weight_female_adult"),
-    "MJ" = c("live_weight_at_birth", "live_weight_at_weaning", "live_weight_male_adult"),
-    "FS" = c("live_weight_at_weaning", "live_weight_female_adult", "live_weight_female_at_slaughter"),
-    "MS" = c("live_weight_at_weaning", "live_weight_male_adult", "live_weight_male_at_slaughter"),
+    "FJ" = c("live_weight_at_birth", juvenile_end_weight_arg, "live_weight_female_adult"),
+    "MJ" = c("live_weight_at_birth", juvenile_end_weight_arg, "live_weight_male_adult"),
+    "FS" = c(juvenile_end_weight_arg, "live_weight_female_adult", "live_weight_female_at_slaughter"),
+    "MS" = c(juvenile_end_weight_arg, "live_weight_male_adult", "live_weight_male_at_slaughter"),
     "FA" = c("live_weight_female_adult"),
     "MA" = c("live_weight_male_adult"),
     "FN" = c(
@@ -77,7 +79,7 @@ validate_cohort_weight_inputs <- function(
       "phase1_nondemo_mal_duration_days",
       "phase2_nondemo_mal_duration_days"
     )
-  )
+  ))
 
   missing_required <- required_by_cohort[vapply(
     required_by_cohort,
@@ -98,7 +100,7 @@ validate_cohort_weight_inputs <- function(
 
   # Birth weight must be strictly below weaning weight when both are provided
   if (
-    !identical(species_short, "CHK") &&
+    !is_chicken &&
       !is.na(live_weight_at_birth) &&
       !is.na(live_weight_at_weaning) &&
       live_weight_at_birth >= live_weight_at_weaning

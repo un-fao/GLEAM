@@ -27,15 +27,18 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     "daily_weight_gain", "cohort_duration_days",
     "ration_digestibility_fraction", "ration_gross_energy", "ration_metabolizable_energy"
   )
-  required_herd_cols <- c("herd_id", "species_short")
+  required_herd_cols <- c(
+    "herd_id", "species_short",
+    required_weaning_weight_column(cohort_level_data, herd_level_data)
+  )
   cohort_codes_present <- unique(cohort_level_data$cohort_short)
 
-  if (any(cohort_codes_present %in% c("FA", "MA", "FS", "MS", "FJ", "MJ"))) {
+  if (any(cohort_codes_present %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
       "age_first_parturition", "lactating_females_fraction", "milk_yield_day", "milk_fat_fraction",
       "non_productive_duration", "pregnancy_duration", "offspring_per_reproductive_event", "death_rate_juvenile",
-      "live_weight_at_birth", "live_weight_at_weaning",
+      "live_weight_at_birth",
       "lactation_duration", "reproductive_rate",
       "draught_work_hours_female", "draught_work_hours_male",
       "draught_fraction_female", "draught_fraction_male",
