@@ -154,14 +154,29 @@ test_that("the herd module resolves herd-level timing into cohort durations", {
     "Missing required columns.*cohort_duration_days"
   )
   herd[, phase1_nondemo_fem_duration_days := 30.5]
-  output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
+  expect_no_warning(output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE))
   expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
 
   cohort[, cohort_duration_days := 10L]
-  output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
+  herd[, phase1_nondemo_fem_duration_days := 10]
+  expect_no_warning(run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE))
+
+  herd[, phase1_nondemo_fem_duration_days := 30.5]
+  expect_warning(
+    output <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE),
+    "herd=1, cohort=FN, non_demographic_phase=1.*herd-level 30.5 days, cohort-level 10 days"
+  )
   expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
   expect_equal(output$herd_level_results$total_nondemo_fem_duration_days, 30.5)
   expect_identical(cohort$cohort_duration_days, 10L)
+
+  expect_warning(
+    unchecked <- run_nondemographic_herd_module(
+      cohort, herd, show_indicator = FALSE, validate_inputs = FALSE
+    ),
+    "Input validation has been turned off"
+  )
+  expect_equal(unchecked$cohort_level_results$cohort_duration_days, 30.5)
 
   herd[, phase2_nondemo_fem_duration_days := 20]
   expect_error(
@@ -171,7 +186,11 @@ test_that("the herd module resolves herd-level timing into cohort durations", {
 
   herd[, phase2_nondemo_fem_duration_days := 0]
   two_rows <- rbind(cohort, data.table::copy(cohort)[, nondemo_productive_phase_id := 2])
-  output <- run_nondemographic_herd_module(two_rows, herd, show_indicator = FALSE)
+  expect_warning(
+    output <- run_nondemographic_herd_module(two_rows, herd, show_indicator = FALSE),
+    "(?s)non_demographic_phase=1.*non_demographic_phase=2.*herd-level 0 days, cohort-level 10 days",
+    perl = TRUE
+  )
   expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
 })
 

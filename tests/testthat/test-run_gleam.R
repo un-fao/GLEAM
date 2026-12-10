@@ -1080,13 +1080,16 @@ test_that("a one-phase cycle passes its resolved duration to downstream modules"
   data$cohort_no_structure <- drop_phase2(data$cohort_no_structure)
   data$feed_rations <- drop_phase2(data$feed_rations)
   data$mms_fraction <- drop_phase2(data$mms_fraction)
-  data$cohort_no_structure[cohort_short == "MN", cohort_duration_days := NA_real_]
+  data$cohort_no_structure[cohort_short == "MN", cohort_duration_days := 10]
   data$herd[, `:=`(
     phase1_nondemo_mal_duration_days = 180, phase2_nondemo_mal_duration_days = 0
   )]
-  result <- suppressMessages(run_gleam_no_structure(data,
-    run_demographic = TRUE, run_nondemographic = TRUE
-  ))
+  expect_warning(
+    result <- suppressMessages(run_gleam_no_structure(data,
+      run_demographic = TRUE, run_nondemographic = TRUE
+    )),
+    "herd=1, cohort=MN, non_demographic_phase=1"
+  )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 1L)
   expect_equal(mn$nondemo_productive_phase_id, 1)

@@ -115,6 +115,19 @@ validate_run_nondemographic_herd_module_inputs <- function(
                   value = data.table::fcoalesce(herd_durations, durations))
   zero_herd_phase2 <- cohorts$nondemo_productive_phase_id %in% 2 & herd_durations %in% 0
   validate_nondemographic_cohort_durations(cohorts[!zero_herd_phase2])
+
+  mismatched <- which(herd_durations != durations)
+  if (length(mismatched)) {
+    keys <- cohorts[mismatched, .(herd_id, cohort_short, nondemo_productive_phase_id)]
+    details <- sprintf(
+      "%s (herd-level %s days, cohort-level %s days)",
+      format_missing_row_keys(keys), herd_durations[mismatched], durations[mismatched]
+    )
+    cli::cli_warn(c(
+      "Herd-level phase durations differ from {.var cohort_duration_days}.",
+      "i" = "Using the herd-level values for {.val {details}}."
+    ))
+  }
 }
 
 #' Require a matching cohort row for a positive herd-level phase 2 duration
