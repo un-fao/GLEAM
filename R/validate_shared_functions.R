@@ -823,15 +823,16 @@ check_herd_id_consistency <- function(
 
 # --- Matrix-based parameter requirements ------------------------------------
 
-#' List required matrix inputs for one or more cohorts
+#' Check required input parameters
 #'
-#' Inspect required columns without supplying input tables or running model
-#' calculations. Requirements are selected for every combination of the requested
-#' species and cohorts.
+#' This function identifies the input tables and variables needed for your
+#' analysis with the [Global Livestock Environmental Assessment Model (GLEAM) R package](https://un-fao.github.io/GLEAM/).
+#' Select the species, cohorts, and module or full pipeline you want to run.
 #'
 #' @param cohort_short Character vector of one or more cohort codes:
 #'   \code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, \code{MJ},
-#'   \code{FN}, or \code{MN}.
+#'   \code{FN}, or \code{MN}. Use \code{"ALL"} on its own to include all
+#'   cohorts applicable to the selected workflow.
 #' @param module_filter Optional matrix column: \code{run_demographic_herd},
 #'   \code{run_nondemographic_herd}, \code{run_all_herd},
 #'   \code{run_weights}, \code{run_ration_quality}, \code{run_metabolic_energy_req},
@@ -839,15 +840,13 @@ check_herd_id_consistency <- function(
 #'   \code{run_emissions_manure}, \code{run_emissions_ration},
 #'   \code{run_production}, \code{run_allocation}, or \code{run_aggregation}.
 #'   Existing short module names, such as \code{weights}, are also accepted.
-#'   \code{run_gleam} selects the
-#'   pipeline using the matrix's \code{run_gleam} column; \code{NULL} is equivalent.
-#' @param has_herd_structure_filter Logical. Use \code{TRUE} for a supplied herd
-#'   structure or \code{FALSE} for herd simulation. \code{NULL} includes
-#'   both modes. Rules marked \code{ANY} apply to either mode.
-#' @param species_short Optional character vector of species codes:
+#'   Defaults to \code{"run_gleam"} for the full pipeline. \code{NULL} is equivalent.
+#' @param has_herd_structure_filter Logical. Defaults to \code{FALSE} for herd
+#'   simulation. Use \code{TRUE} for a supplied herd structure or \code{NULL}
+#'   for both modes. Rules marked \code{ANY} apply to either mode.
+#' @param species_short Required character vector of one or more species codes:
 #'   \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, \code{CML},
 #'   or \code{CHK}.
-#'   \code{NULL} includes all supported species, retaining their separate rules.
 #' @param input_table_filter Optional character vector of input table names:
 #'   \code{cohort_level_data},
 #'   \code{herd_level_data}, \code{feed_rations}, \code{feed_params},
@@ -856,56 +855,72 @@ check_herd_id_consistency <- function(
 #' @param run_demographic,run_nondemographic Logical switches for the simulated
 #'   herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.
 #'
-#' @return A \code{data.table} with \code{input_table}, \code{variable},
-#'   \code{species_short}, \code{cohort_short}, and \code{has_herd_structure},
-#'   containing one row per required column, input table, species, and cohort.
-#'   Overlapping herd-structure rules are combined: \code{ANY} covers both
-#'   \code{TRUE} and \code{FALSE}. A valid filter with no required inputs returns
-#'   an empty table with the same columns.
+#' @return A \code{data.table} with one row per input table, column, species,
+#'   and cohort.
+#'
+#'   - \code{input_table} and \code{variable} name the input table and column.
+#'   - \code{species_short} and \code{cohort_short} give the species and cohort
+#'     codes, such as \code{CTL} and \code{FA}.
+#'   - \code{has_herd_structure} indicates the workflow. \code{TRUE} means
+#'     supplied herd structure, \code{FALSE} means herd simulation, and
+#'     \code{ANY} means both.
+#'   - \code{required_if_true} names a flag. For example, egg yield is required
+#'     when \code{is_egg_producing} is \code{TRUE} in the applicable cohort.
+#'     \code{NA} means the input is required whenever the row applies.
+#'
+#'   Printing lists the cohorts and groups required columns by input table.
+#'   If no inputs apply, the result has zero rows.
 #'
 #' @details
-#' Use this report to prepare input tables. The run functions validate the
-#' supplied data by default with \code{validate_inputs = TRUE}.
+#' Use this function to find the input tables and columns you need for a GLEAM
+#' analysis. It covers the full pipeline (\code{run_gleam()}) and individual
+#' modules such as \code{run_emissions_enteric_module()}.
 #'
-#' In \code{parameter_rules}, \code{ANY} in \code{species_short} or
-#' \code{cohort_short} applies to every supported species or cohort. This helper
-#' reports those shared rules using the requested species and cohort codes.
-#' Dependency requirements and numeric bounds occupy columns on the same rows.
-#' Bounds use \code{range_species_short} and \code{range_cohort_short}, allowing
-#' common limits to accompany dependencies that apply only to specific cohorts.
-#' Pipeline reports include the applicable herd simulation rules from the
-#' matrix. Structural identifiers and
-#' calculated inputs retain their existing validation. Current pig/camel activity
-#' equations also require both activity fractions; methane density uses the
-#' existing default when omitted from the factor table.
-#' Conditional requirements use cohort flags from the rules table.
-#' Timing requirements are reported using \code{cohort_duration_days}.
-#' See [run_nondemographic_herd_module()] for the herd-level alternative.
-#' Demographic herd execution requires all six cohorts and its complete input
-#' schema, including when \code{run_gleam(has_herd_structure = FALSE)} is used.
-#' For demographic simulation, an incomplete cohort selection produces a
-#' message listing the missing codes. The helper returns the selected requirements.
+#' Select the species and cohorts you plan to analyse. If the workflow
+#' supports a single-cohort run, request the inputs for that cohort alone.
 #'
-#' @seealso \code{\link{run_gleam}}, \code{\link{run_weights_module}}
 #' @examples
-#' check_required_parameter(
-#'   cohort_short = c("FA", "MA"),
+#' # Check which inputs you need to run GLEAM for adult female cattle.
+#' required_inputs <- gleam::check_required_parameter(
+#'   cohort_short = "FA",
+#'   species_short = "CTL",
 #'   module_filter = "run_gleam",
 #'   has_herd_structure_filter = TRUE
 #' )
+#' required_inputs
 #'
-#' check_required_parameter(
-#'   cohort_short = "FA",
-#'   species_short = "CTL",
-#'   module_filter = "run_weights",
-#'   input_table_filter = c("cohort_level_data", "herd_level_data")
-#' )
+#' \donttest{
+#' # Create blank CSV templates to fill with your own inputs.
+#' # Replace tempdir() with your folder path, such as "my folder".
+#' output_dir <- tempdir()
+#' # output_dir <- "my folder"
+#'
+#' timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M-%S")
+#' template_dir <- file.path(output_dir, paste0("gleam-input-templates-", timestamp))
+#' if (!dir.create(template_dir, recursive = TRUE, showWarnings = FALSE)) {
+#'   stop("Could not create the template folder ", template_dir, ".")
+#' }
+#'
+#' columns_by_table <- split(required_inputs$variable, required_inputs$input_table)
+#' for (table_name in names(columns_by_table)) {
+#'   columns <- unique(columns_by_table[[table_name]])
+#'   empty_columns <- setNames(rep(list(character()), length(columns)), columns)
+#'   data.table::fwrite(
+#'     data.table::as.data.table(empty_columns),
+#'     file.path(template_dir, paste0(table_name, ".csv"))
+#'   )
+#' }
+#' basename(template_dir)
+#' }
+#'
+#' # Download the seven blank CSVs for this example at the link below.
+#' # https://un-fao.github.io/GLEAM/articles/files/gleam-cattle-adult-female-input-templates.zip
 #' @export
 check_required_parameter <- function(
     cohort_short,
-    module_filter = NULL,
-    has_herd_structure_filter = NULL,
-    species_short = NULL,
+    module_filter = "run_gleam",
+    has_herd_structure_filter = FALSE,
+    species_short,
     input_table_filter = NULL,
     run_demographic = TRUE,
     run_nondemographic = TRUE
@@ -913,17 +928,21 @@ check_required_parameter <- function(
   if (!is.character(cohort_short) || length(cohort_short) == 0L) {
     cli::cli_abort("{.arg cohort_short} must be a non-empty character vector of cohort codes.")
   }
+  all_cohorts <- length(cohort_short) == 1L && cohort_short %in% "ALL"
+  if (all_cohorts) cohort_short <- gleam_cohorts
   validate_cohort_short_values(cohort_short, data_arg = "cohort_short")
-  if (is.null(species_short)) species_short <- gleam_species
-  if (!is.character(species_short) || length(species_short) == 0L) {
-    cli::cli_abort("{.arg species_short} must be a non-empty character vector of species codes.")
+  if (missing(species_short) || !is.character(species_short) || length(species_short) == 0L) {
+    cli::cli_abort(
+      "Supply one or more species codes in {.arg species_short}. Valid codes are {.val {gleam_species}}."
+    )
   }
   validate_species_short_values(species_short, data_arg = "species_short")
   requested <- data.table::CJ(
     species_short = unique(species_short), cohort_short = unique(cohort_short)
   )
   rules <- get_required_parameter_rules(
-    requested, module_filter, input_table_filter, has_herd_structure_filter
+    requested, module_filter, input_table_filter, has_herd_structure_filter,
+    include_conditional = TRUE
   )
   input_tables <- parameter_rules[
     requirement %in% c("R", "O") & nzchar(input_table, keepNA = TRUE) %in% TRUE,
@@ -959,6 +978,18 @@ check_required_parameter <- function(
     )
     simulated <- requested[cohort_short %in% simulated_cohorts]
 
+    if (!all_cohorts && isFALSE(has_herd_structure_filter) && !run_demographic && run_nondemographic) {
+      excluded_cohorts <- setdiff(cohort_short, simulated_cohorts)
+      if (length(excluded_cohorts)) {
+        cli::cli_warn(c(
+          "Ignoring demographic cohorts {.val {excluded_cohorts}} because {.arg run_demographic} is {.val FALSE}.",
+          if (!nrow(simulated)) {
+            "Non-demographic-only simulation in {.fn run_gleam} requires {.val FN} (females), {.val MN} (males), or both."
+          }
+        ))
+      }
+    }
+
     if (is.null(has_herd_structure_filter)) {
       rules <- rules[cohort_short %in% simulated_cohorts | has_herd_structure %in% c("ANY", "TRUE")]
       rules[!cohort_short %in% simulated_cohorts, has_herd_structure := "TRUE"]
@@ -969,19 +1000,73 @@ check_required_parameter <- function(
     if (nrow(simulated)) {
       herd_module <- if (run_demographic) "run_all_herd" else "run_nondemographic_herd"
       herd_rules <- get_required_parameter_rules(
-        simulated, herd_module, input_table_filter, has_herd_structure_filter = FALSE
+        simulated, herd_module, input_table_filter, has_herd_structure_filter = FALSE,
+        include_conditional = TRUE
       )
+      if (!run_demographic) {
+        start_weight_rules <- get_required_parameter_rules(
+          simulated, "run_weights", input_table_filter, has_herd_structure_filter = FALSE
+        )[variable %in% c(
+          "live_weight_female_nondemographic_start", "live_weight_male_nondemographic_start"
+        )]
+        start_weight_rules[, has_herd_structure := "FALSE"]
+        herd_rules <- data.table::rbindlist(list(herd_rules, start_weight_rules))
+      } else if (run_nondemographic &&
+                 (is.null(input_table_filter) || "herd_level_data" %in% input_table_filter)) {
+        # Combined simulations derive the starting weight of diverted animals.
+        weaning_rules <- simulated[cohort_short %in% c("FN", "MN"), .(
+          species_short, cohort_short, input_table = "herd_level_data",
+          variable = "live_weight_at_weaning", has_herd_structure = "FALSE",
+          requirement = "R"
+        )]
+        herd_rules <- data.table::rbindlist(list(herd_rules, weaning_rules), fill = TRUE)
+      }
       rules <- data.table::rbindlist(list(rules, herd_rules))
     }
   }
 
-  # ANY already includes TRUE/FALSE; report each required column only once.
+  # ANY covers both herd modes. An unconditional requirement takes precedence.
   result <- rules[, .(
     has_herd_structure = if ("ANY" %in% has_herd_structure ||
-      all(c("TRUE", "FALSE") %in% has_herd_structure)) "ANY" else has_herd_structure[1L]
+      all(c("TRUE", "FALSE") %in% has_herd_structure)) "ANY" else has_herd_structure[1L],
+    required_if_true = if ("R" %in% requirement) NA_character_ else required_if_true[1L]
   ), by = .(input_table, variable, species_short, cohort_short)]
-  data.table::setorderv(result, names(result))
+  identifiers <- c("herd_id", "species_short", "feed_id")
+  result <- result[order(
+    input_table, match(variable, identifiers, nomatch = length(identifiers) + 1L),
+    variable, species_short, cohort_short
+  )]
+  data.table::setattr(result, "class", c("gleam_parameter_requirements", class(result)))
   result
+}
+
+#' @export
+print.gleam_parameter_requirements <- function(x, ...) {
+  report_columns <- c("cohort_short", "input_table", "variable", "required_if_true")
+  if (!all(report_columns %in% names(x))) return(NextMethod("print"))
+  if (!nrow(x)) {
+    cat("No required input tables for this selection.\n")
+    return(invisible(x))
+  }
+
+  inputs <- data.table::as.data.table(x)[, .(
+    required_if_true = if (anyNA(required_if_true)) NA_character_ else
+      paste(unique(required_if_true), collapse = " or ")
+  ), by = .(input_table, variable)]
+  tables <- split(inputs, by = "input_table", keep.by = FALSE)
+  cat("Required cohorts: ", paste(sort(unique(x$cohort_short)), collapse = ", "), "\n", sep = "")
+  cat("Input tables: ", paste(names(tables), collapse = ", "), "\n", sep = "")
+  for (table in names(tables)) {
+    cat("\n", table, "\n", sep = "")
+    fields <- tables[[table]]
+    conditional <- !is.na(fields$required_if_true)
+    labels <- fields$variable
+    labels[conditional] <- paste0(
+      labels[conditional], " (if ", fields$required_if_true[conditional], " is TRUE)"
+    )
+    writeLines(paste0("  ", labels))
+  }
+  invisible(x)
 }
 
 #' Match shared ANY rules and require coverage of each requested species/cohort
@@ -1187,7 +1272,7 @@ check_module_input_columns <- function(
     data, required_cols, arg_name, module_filter, cohort_level_data,
     herd_level_data = NULL, input_table_filter = arg_name,
     has_herd_structure_filter = NULL, always_required = character(),
-    defaulted_parameters = character(), function_filter = NULL
+    function_filter = NULL
 ) {
   data <- data.table::as.data.table(data)
   flags <- unique(parameter_rules$required_if_true)
@@ -1202,8 +1287,6 @@ check_module_input_columns <- function(
     has_herd_structure_filter = has_herd_structure_filter,
     include_conditional = TRUE
   )
-  omitted_defaults <- setdiff(defaulted_parameters, names(data))
-  rules <- rules[!variable %in% omitted_defaults]
   conditional_context <- get_conditional_parameter_context(context, rules)
   rules <- rules[requirement == "R"]
 
@@ -1247,6 +1330,11 @@ check_module_input_columns <- function(
       matching_context <- data.table::rbindlist(list(
         matching_context, conditional_context[variable == parameter, .SD, .SDcols = names(context)]
       ))
+    }
+    if (parameter == "nondemo_productive_phase_id") {
+      # Phase columns used as join keys are NA for demographic cohorts.
+      matching_context <- matching_context[cohort_short %in% c("FN", "MN")]
+      if (!nrow(matching_context)) next
     }
     common_columns <- intersect(names(data), names(matching_context))
     join_keys <- intersect(id_columns, common_columns)

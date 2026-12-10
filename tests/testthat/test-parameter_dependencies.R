@@ -5,7 +5,7 @@ test_that("module requirements follow the supplied matrix and exact requested pa
   original <- data.table::copy(parameter_rules)
   expect_setequal(
     unique(get_required_parameter_rules(requested, "weights", "herd_level_data")$variable),
-    c("live_weight_female_adult", "live_weight_male_adult", "live_weight_at_birth", "live_weight_at_weaning")
+    c("herd_id", "live_weight_female_adult", "live_weight_male_adult", "live_weight_at_birth", "live_weight_at_weaning")
   )
   expect_setequal(
     unique(get_required_parameter_rules(requested, "weights", "cohort_level_data")$variable),
@@ -42,7 +42,10 @@ test_that("function lookup matches exact names within workbook evidence cells", 
 test_that("internal lookups allow derived tables outside the raw-input matrix", {
   requested <- data.table::data.table(species_short = "CTL", cohort_short = "FA")
   expect_equal(unique(get_required_parameter_rules(requested, "aggregation", "allocation_herd_long")$variable), character())
-  expect_error(check_required_parameter("FA", input_table_filter = "allocation_herd_long"), "Unknown input table filter")
+  expect_error(
+    check_required_parameter("FA", species_short = "CTL", input_table_filter = "allocation_herd_long"),
+    "Unknown input table filter"
+  )
 })
 
 test_that("herd-structure and optional-rule filters preserve their meaning", {
@@ -55,11 +58,11 @@ test_that("herd-structure and optional-rule filters preserve their meaning", {
   deps <- data.table::rbindlist(list(deps, extra, optional))
   expect_setequal(
     unique(get_required_parameter_rules(requested, "weights", "herd_level_data", TRUE, deps)$variable),
-    c("live_weight_female_adult", "structure_only")
+    c("herd_id", "live_weight_female_adult", "structure_only")
   )
-  expect_equal(
+  expect_setequal(
     unique(get_required_parameter_rules(requested, "weights", "herd_level_data", FALSE, deps)$variable),
-    "live_weight_female_adult"
+    c("herd_id", "live_weight_female_adult")
   )
   deps[, has_herd_structure := "TRUE"]
   expect_error(

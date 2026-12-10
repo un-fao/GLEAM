@@ -187,7 +187,7 @@ run_ration_quality_module <- function(
 
   # --- Step 2: Create working copies -----------------------------------------
   rations_share <- data.table::copy(rations_share)
-  feed_params <- data.table::copy(feed_params)
+  feed_params <- feed_params[feed_id %in% rations_share$feed_id]
   ration_group_cols <- c("herd_id", "species_short", "cohort_short")
   if ("nondemo_productive_phase_id" %in% names(rations_share)) {
     ration_group_cols <- c(ration_group_cols, "nondemo_productive_phase_id")

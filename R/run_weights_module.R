@@ -205,14 +205,17 @@ run_weights_module <- function(
   }
 
   # --- Step 3: Calculate Cohort Weights --------------------------------------
+  weight_columns <- c(
+    "live_weight_mature_stage",
+    "live_weight_cohort_initial",
+    "live_weight_cohort_potential_final",
+    "live_weight_cohort_at_slaughter"
+  )
+  # Store fractional weights even when the first cohort returns integers.
+  cohort_level_data[, (weight_columns) := rep(NA_real_, .N)]
   cohort_level_data[
     ,
-    c(
-      "live_weight_mature_stage",
-      "live_weight_cohort_initial",
-      "live_weight_cohort_potential_final",
-      "live_weight_cohort_at_slaughter"
-    ) := calc_cohort_weights(
+    (weight_columns) := calc_cohort_weights(
       species_short = cohort_species[.I],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_phases$nondemo_productive_phase_id[.I],

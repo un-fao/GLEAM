@@ -159,7 +159,4 @@ validate_nondemographic_cohort_durations <- function(cohort_level_data) {
       cohort_filter = cohort, input_layout_filter = "nondemographic"
     )
   }
-  validate_param_range(
-    durations[keys$nondemo_productive_phase_id == 1], "phase1_nondemo_duration"
-  )
 }

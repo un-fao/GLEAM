@@ -154,33 +154,51 @@ test_that("usable feed energy cannot exceed the corresponding gross energy", {
   }
 })
 
-test_that("feed digestible energy uses the inclusive bounds for ruminants and pigs", {
+test_that("feed digestible energy accepts oils within gross energy and the configured bounds", {
   result <- calc_feed_digestibility_fraction(
-    feed_digestible_energy_ruminant = c(0, 39), feed_digestible_energy_pigs = c(0, 39),
-    feed_gross_energy = c(18, 39),
+    feed_digestible_energy_ruminant = c(0, 39.5), feed_digestible_energy_pigs = c(0, 39.5),
+    feed_gross_energy = c(18, 40),
     feed_metabolizable_energy_chicken = c(0, 36)
   )
-  expect_equal(result$feed_digestibility_fraction_ruminant, c(0, 1))
-  expect_equal(result$feed_digestibility_fraction_pigs, c(0, 1))
-  expect_equal(result$feed_digestibility_fraction_chicken, c(0, 36 / 39))
+  expect_equal(result$feed_digestibility_fraction_ruminant, c(0, 39.5 / 40))
+  expect_equal(result$feed_digestibility_fraction_pigs, c(0, 39.5 / 40))
+  expect_equal(result$feed_digestibility_fraction_chicken, c(0, 36 / 40))
 
   for (parameter in c("feed_digestible_energy_ruminant", "feed_digestible_energy_pigs")) {
-    args <- list(feed_gross_energy = 40)
-    for (invalid_energy in c(-0.01, 39.01)) {
+    args <- list(feed_gross_energy = 45)
+    for (invalid_energy in c(-0.01, 45.01)) {
       args[[parameter]] <- invalid_energy
       expect_error(do.call(calc_feed_digestibility_fraction, args), paste0(parameter, ".*out of range"))
     }
   }
 })
 
-test_that("digestibility requires positive feed gross energy up to 45 MJ/kg DM", {
+test_that("zero-energy feeds contribute zero digestibility", {
+  expect_equal(unname(unlist(calc_feed_digestibility_fraction(0, 0, 0, 0))), rep(0, 3))
   expect_no_error(calc_feed_digestibility_fraction(0, 0, c(0.01, 45), 0))
-  for (gross_energy in c(-1, 0, 45.01)) {
+  for (gross_energy in c(-1, 45.01)) {
     expect_error(
       calc_feed_digestibility_fraction(0, 0, gross_energy, 0),
       "feed_gross_energy.*out of range"
     )
   }
+})
+
+test_that("ration quality accepts oils and minerals and ignores unused feed values", {
+  feed <- data.table::data.table(
+    feed_id = c("oil", "mineral", "unused"),
+    feed_gross_energy = c(40, 0, -1),
+    feed_digestible_energy_ruminant = c(39.5, 0, 20),
+    feed_metabolizable_energy_ruminant = c(37, 0, 20),
+    feed_nitrogen_content = 0, feed_urinary_energy_ruminant = 0, feed_ash = 0
+  )
+  rations <- data.table::data.table(
+    herd_id = 1, species_short = "CTL", cohort_short = "FA",
+    feed_id = c("oil", "mineral"), feed_ration_fraction = 0.5
+  )
+  result <- run_ration_quality_module(rations, feed, show_indicator = FALSE)
+  expect_equal(result$ration_gross_energy, 20)
+  expect_equal(result$ration_digestibility_fraction, 0.5 * 39.5 / 40)
 })
 
 # ---- calc_ration_gross_energy --------------------------------------------------

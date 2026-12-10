@@ -272,7 +272,7 @@ test_that("calc_daily_weight_gain computes correct value", {
   expect_equal(gain, 2)
 })
 
-test_that("non-demographic weights require a positive total productive duration", {
+test_that("non-demographic weights require more than one day in each active phase", {
   for (cohort in c("FN", "MN")) {
     expect_error(
       calc_cohort_weights(
@@ -282,7 +282,17 @@ test_that("non-demographic weights require a positive total productive duration"
         phase1_nondemo_fem_duration_days = 0, phase2_nondemo_fem_duration_days = 0,
         phase1_nondemo_mal_duration_days = 0, phase2_nondemo_mal_duration_days = 0
       ),
-      "total_nondemographic_duration_days.*out of range"
+      "phase1_nondemo_.*duration_days.*out of range"
+    )
+    expect_error(
+      calc_cohort_weights(
+        cohort_short = cohort, nondemo_productive_phase_id = 2,
+        live_weight_female_nondemographic_start = 20, live_weight_female_nondemographic_end = 30,
+        live_weight_male_nondemographic_start = 20, live_weight_male_nondemographic_end = 30,
+        phase1_nondemo_fem_duration_days = 20, phase2_nondemo_fem_duration_days = 1,
+        phase1_nondemo_mal_duration_days = 20, phase2_nondemo_mal_duration_days = 1
+      ),
+      "phase2_nondemo_.*duration_days.*out of range"
     )
   }
 })

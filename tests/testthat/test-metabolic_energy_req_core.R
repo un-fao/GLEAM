@@ -535,6 +535,7 @@ test_that("pregnancy energy validates the gestation bounds for each species", {
     metabolic_energy_req_maintenance = 10, offspring_per_reproductive_event = 2,
     cohort_duration_days = 500, offtake_rate = 0.1
   )
+  expect_error(energy("CTL", 255), "pregnancy_duration.*out of range")
   for (species in names(bounds)) {
     lower <- bounds[[species]][1L]
     upper <- bounds[[species]][2L]

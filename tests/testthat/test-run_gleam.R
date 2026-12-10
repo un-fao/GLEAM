@@ -368,9 +368,9 @@ test_that("unknown ration feed IDs are reported before feed nutrient checks", {
   )
 })
 
-test_that("zero gross energy is rejected before the weights or digestibility calculations", {
+test_that("negative gross energy is rejected before the weights or digestibility calculations", {
   feeds <- data.table::copy(d_gleam$feed_params)
-  feeds[1L, feed_gross_energy := 0]
+  feeds[feed_id == d_gleam$feed_rations$feed_id[[1L]], feed_gross_energy := -1]
   testthat::local_mocked_bindings(
     run_weights_module = function(...) stop("Reached weight calculations"),
     calc_feed_digestibility_fraction = function(...) stop("Reached digestibility calculations"),

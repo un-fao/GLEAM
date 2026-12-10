@@ -2,13 +2,13 @@
 % Please edit documentation in R/validate_shared_functions.R
 \name{check_required_parameter}
 \alias{check_required_parameter}
-\title{List required matrix inputs for one or more cohorts}
+\title{Check required input parameters}
 \usage{
 check_required_parameter(
   cohort_short,
-  module_filter = NULL,
-  has_herd_structure_filter = NULL,
-  species_short = NULL,
+  module_filter = "run_gleam",
+  has_herd_structure_filter = FALSE,
+  species_short,
   input_table_filter = NULL,
   run_demographic = TRUE,
   run_nondemographic = TRUE
@@ -17,7 +17,8 @@ check_required_parameter(
 \arguments{
 \item{cohort_short}{Character vector of one or more cohort codes:
 \code{FA}, \code{MA}, \code{FS}, \code{MS}, \code{FJ}, \code{MJ},
-\code{FN}, or \code{MN}.}
+\code{FN}, or \code{MN}. Use \code{"ALL"} on its own to include all
+cohorts applicable to the selected workflow.}
 
 \item{module_filter}{Optional matrix column: \code{run_demographic_herd},
 \code{run_nondemographic_herd}, \code{run_all_herd},
@@ -26,17 +27,15 @@ check_required_parameter(
 \code{run_emissions_manure}, \code{run_emissions_ration},
 \code{run_production}, \code{run_allocation}, or \code{run_aggregation}.
 Existing short module names, such as \code{weights}, are also accepted.
-\code{run_gleam} selects the
-pipeline using the matrix's \code{run_gleam} column; \code{NULL} is equivalent.}
+Defaults to \code{"run_gleam"} for the full pipeline. \code{NULL} is equivalent.}
 
-\item{has_herd_structure_filter}{Logical. Use \code{TRUE} for a supplied herd
-structure or \code{FALSE} for herd simulation. \code{NULL} includes
-both modes. Rules marked \code{ANY} apply to either mode.}
+\item{has_herd_structure_filter}{Logical. Defaults to \code{FALSE} for herd
+simulation. Use \code{TRUE} for a supplied herd structure or \code{NULL}
+for both modes. Rules marked \code{ANY} apply to either mode.}
 
-\item{species_short}{Optional character vector of species codes:
+\item{species_short}{Required character vector of one or more species codes:
 \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS}, \code{PGS}, \code{CML},
-or \code{CHK}.
-\code{NULL} includes all supported species, retaining their separate rules.}
+or \code{CHK}.}
 
 \item{input_table_filter}{Optional character vector of input table names:
 \code{cohort_level_data},
@@ -48,55 +47,70 @@ or \code{CHK}.
 herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.}
 }
 \value{
-A \code{data.table} with \code{input_table}, \code{variable},
-\code{species_short}, \code{cohort_short}, and \code{has_herd_structure},
-containing one row per required column, input table, species, and cohort.
-Overlapping herd-structure rules are combined: \code{ANY} covers both
-\code{TRUE} and \code{FALSE}. A valid filter with no required inputs returns
-an empty table with the same columns.
+A \code{data.table} with one row per input table, column, species,
+and cohort.
+\itemize{
+\item \code{input_table} and \code{variable} name the input table and column.
+\item \code{species_short} and \code{cohort_short} give the species and cohort
+codes, such as \code{CTL} and \code{FA}.
+\item \code{has_herd_structure} indicates the workflow. \code{TRUE} means
+supplied herd structure, \code{FALSE} means herd simulation, and
+\code{ANY} means both.
+\item \code{required_if_true} names a flag. For example, egg yield is required
+when \code{is_egg_producing} is \code{TRUE} in the applicable cohort.
+\code{NA} means the input is required whenever the row applies.
+}
+
+Printing lists the cohorts and groups required columns by input table.
+If no inputs apply, the result has zero rows.
 }
 \description{
-Inspect required columns without supplying input tables or running model
-calculations. Requirements are selected for every combination of the requested
-species and cohorts.
+This function identifies the input tables and variables needed for your
+analysis with the \href{https://un-fao.github.io/GLEAM/}{Global Livestock Environmental Assessment Model (GLEAM) R package}.
+Select the species, cohorts, and module or full pipeline you want to run.
 }
 \details{
-Use this report to prepare input tables. The run functions validate the
-supplied data by default with \code{validate_inputs = TRUE}.
+Use this function to find the input tables and columns you need for a GLEAM
+analysis. It covers the full pipeline (\code{run_gleam()}) and individual
+modules such as \code{run_emissions_enteric_module()}.
 
-In \code{parameter_rules}, \code{ANY} in \code{species_short} or
-\code{cohort_short} applies to every supported species or cohort. This helper
-reports those shared rules using the requested species and cohort codes.
-Dependency requirements and numeric bounds occupy columns on the same rows.
-Bounds use \code{range_species_short} and \code{range_cohort_short}, allowing
-common limits to accompany dependencies that apply only to specific cohorts.
-Pipeline reports include the applicable herd simulation rules from the
-matrix. Structural identifiers and
-calculated inputs retain their existing validation. Current pig/camel activity
-equations also require both activity fractions; methane density uses the
-existing default when omitted from the factor table.
-Conditional requirements use cohort flags from the rules table.
-Timing requirements are reported using \code{cohort_duration_days}.
-See \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}} for the herd-level alternative.
-Demographic herd execution requires all six cohorts and its complete input
-schema, including when \code{run_gleam(has_herd_structure = FALSE)} is used.
-For demographic simulation, an incomplete cohort selection produces a
-message listing the missing codes. The helper returns the selected requirements.
+Select the species and cohorts you plan to analyse. If the workflow
+supports a single-cohort run, request the inputs for that cohort alone.
 }
 \examples{
-check_required_parameter(
-  cohort_short = c("FA", "MA"),
+# Check which inputs you need to run GLEAM for adult female cattle.
+required_inputs <- gleam::check_required_parameter(
+  cohort_short = "FA",
+  species_short = "CTL",
   module_filter = "run_gleam",
   has_herd_structure_filter = TRUE
 )
+required_inputs
 
-check_required_parameter(
-  cohort_short = "FA",
-  species_short = "CTL",
-  module_filter = "run_weights",
-  input_table_filter = c("cohort_level_data", "herd_level_data")
-)
+\donttest{
+# Create blank CSV templates to fill with your own inputs.
+# Replace tempdir() with your folder path, such as "my folder".
+output_dir <- tempdir()
+# output_dir <- "my folder"
+
+timestamp <- format(Sys.time(), "\%Y-\%m-\%d_\%H-\%M-\%S")
+template_dir <- file.path(output_dir, paste0("gleam-input-templates-", timestamp))
+if (!dir.create(template_dir, recursive = TRUE, showWarnings = FALSE)) {
+  stop("Could not create the template folder ", template_dir, ".")
 }
-\seealso{
-\code{\link{run_gleam}}, \code{\link{run_weights_module}}
+
+columns_by_table <- split(required_inputs$variable, required_inputs$input_table)
+for (table_name in names(columns_by_table)) {
+  columns <- unique(columns_by_table[[table_name]])
+  empty_columns <- setNames(rep(list(character()), length(columns)), columns)
+  data.table::fwrite(
+    data.table::as.data.table(empty_columns),
+    file.path(template_dir, paste0(table_name, ".csv"))
+  )
+}
+basename(template_dir)
+}
+
+# Download the seven blank CSVs for this example at the link below.
+# https://un-fao.github.io/GLEAM/articles/files/gleam-cattle-adult-female-input-templates.zip
 }

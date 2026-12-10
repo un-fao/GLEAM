@@ -12,7 +12,10 @@ validate_nondemo_cycle_geometry_inputs <- function(
   validate_scalar_numeric(rest_between_nondemo_cycles_duration)
 
   validate_param_range(phase1_nondemo_duration)
-  validate_param_range(phase2_nondemo_duration)
+  validate_param_range(
+    phase2_nondemo_duration,
+    input_layout_filter = if (isTRUE(phase2_nondemo_duration > 0)) "nondemographic"
+  )
   validate_param_range(rest_between_nondemo_cycles_duration)
 }
 
@@ -124,7 +127,10 @@ validate_nondemo_offtake_inputs <- function(
   }
 
   validate_param_range(phase1_nondemo_duration)
-  validate_param_range(phase2_nondemo_duration)
+  validate_param_range(
+    phase2_nondemo_duration,
+    input_layout_filter = if (isTRUE(phase2_nondemo_duration > 0)) "nondemographic"
+  )
   validate_param_range(partial_phase1_nondemo_duration)
   validate_param_range(partial_phase2_nondemo_duration)
   if (simulation_duration > 0) {

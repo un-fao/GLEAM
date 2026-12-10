@@ -300,13 +300,13 @@ validate_run_gleam_inputs <- function(
       inputs[[table_name]], character(), table_name, "run_gleam", table_context,
       herd_level_data = herd_level_data,
       has_herd_structure_filter = has_herd_structure,
-      defaulted_parameters = "ratio_m3CH4_to_kgCH4",
       function_filter = if (table_name == "herd_level_data") "run_gleam" else NULL
     )
   }
+  used_feed_params <- data.table::as.data.table(feed_params)[feed_id %in% feed_rations$feed_id]
   validate_param_range(
-    stats::setNames(feed_params$feed_gross_energy, feed_params$feed_id),
+    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
     "feed_gross_energy"
   )
-  validate_parameter_relations(as.list(feed_params), "calc_feed_digestibility_fraction")
+  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
 }

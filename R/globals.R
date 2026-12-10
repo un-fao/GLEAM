@@ -23,7 +23,7 @@ utils::globalVariables(c(
 # --- parameter dependency matrix ------------------------------------------
 utils::globalVariables(c("input_table", "requirement", "variable", "function", "has_herd_structure",
                          "comparison_operator", "comparison_variable", "validation_function",
-                         "allows_true", "required_phase_id", "input_layout"))
+                         "allows_true", "required_if_true", "required_phase_id", "input_layout"))
 
 # --- run_demographic_herd_module --------------------------------------------
 utils::globalVariables(c(

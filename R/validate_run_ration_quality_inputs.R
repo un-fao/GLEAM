@@ -48,11 +48,12 @@ validate_run_ration_quality_module_inputs <- function(
   check_module_input_columns(
     feed_params, required_feed_cols, "feed_params", "ration_quality", rations_share
   )
+  used_feed_params <- feed_params[feed_id %in% rations_share$feed_id]
   validate_param_range(
-    stats::setNames(feed_params$feed_gross_energy, feed_params$feed_id),
+    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
     "feed_gross_energy"
   )
-  validate_parameter_relations(as.list(feed_params), "calc_feed_digestibility_fraction")
+  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
 
   # --- Ration share consistency ------------------------------------------------
   ration_group_cols <- c("herd_id", "species_short", "cohort_short")

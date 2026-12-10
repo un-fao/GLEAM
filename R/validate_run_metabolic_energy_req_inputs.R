@@ -45,8 +45,7 @@ validate_run_metabolic_energy_req_module_inputs <- function(
 
   check_module_input_columns(
     cohort_level_data, required_cohort_cols, "cohort_level_data",
-    "metabolic_energy", cohort_level_data, herd_level_data,
-    always_required = c("low_activity_fraction", "high_activity_fraction")
+    "metabolic_energy", cohort_level_data, herd_level_data
   )
   normalize_optional_is_egg_producing_column(cohort_level_data)
   check_module_input_columns(

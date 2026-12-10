@@ -1,12 +1,13 @@
 test_that("the public helper accepts cohort lists without input data", {
   rules <- gleam::check_required_parameter(
     cohort_short = c("FA", "MA"),
+    species_short = c("CTL", "PGS"),
     module_filter = NULL,
     has_herd_structure_filter = TRUE
   )
   expect_s3_class(rules, "data.table")
   expect_setequal(unique(rules$cohort_short), c("FA", "MA"))
-  expect_setequal(unique(rules$species_short), gleam_species)
+  expect_setequal(unique(rules$species_short), c("CTL", "PGS"))
   expect_true(all(rules$has_herd_structure %in% c("TRUE", "ANY")))
   expect_false("herd_size_total" %in% rules$variable)
   expect_true("cohort_stock_size" %in% rules$variable)
@@ -18,23 +19,24 @@ test_that("weight requirements are specific to the selected cohorts", {
     "FA", module_filter = "run_weights", species_short = "CTL",
     input_table_filter = "herd_level_data"
   )
-  expect_equal(female$variable, "live_weight_female_adult")
-  expect_equal(female$species_short, "CTL")
-  expect_equal(female$cohort_short, "FA")
+  expect_equal(female$variable, c("herd_id", "live_weight_female_adult"))
+  expect_setequal(female$species_short, "CTL")
+  expect_setequal(female$cohort_short, "FA")
 
   adults <- check_required_parameter(
     c("MA", "FA", "FA"), module_filter = "weights", species_short = c("CTL", "PGS", "CTL"),
     input_table_filter = "herd_level_data"
   )
-  expect_equal(nrow(adults), 4L)
-  expect_true(all(adults[cohort_short == "FA", variable] == "live_weight_female_adult"))
-  expect_true(all(adults[cohort_short == "MA", variable] == "live_weight_male_adult"))
+  expect_equal(nrow(adults), 8L)
+  expect_setequal(adults[cohort_short == "FA", variable], c("herd_id", "live_weight_female_adult"))
+  expect_setequal(adults[cohort_short == "MA", variable], c("herd_id", "live_weight_male_adult"))
 })
 
 test_that("optional mitigation is excluded from required columns in every pipeline mode", {
   for (module in c("enteric", "run_gleam")) for (mode in c(FALSE, TRUE)) {
     rules <- check_required_parameter(
-      gleam_cohorts, module_filter = module, has_herd_structure_filter = mode,
+      gleam_cohorts, species_short = gleam_species,
+      module_filter = module, has_herd_structure_filter = mode,
       input_table_filter = "cohort_level_data"
     )[variable == "ch4_mitigation_factor"]
     expect_equal(nrow(rules), 0L)
@@ -60,13 +62,82 @@ test_that("multiple input tables return their combined requirements without dupl
   ))
 })
 
-test_that("run_gleam explicitly selects pipeline requirements in both modes", {
-  for (mode in list(NULL, TRUE, FALSE)) {
-    expect_equal(
-      check_required_parameter(c("FA", "MA"), module_filter = "run_gleam",
-                                     has_herd_structure_filter = mode),
-      check_required_parameter(c("FA", "MA"), has_herd_structure_filter = mode)
+test_that("the printed report groups required variables under their input tables", {
+  rules <- check_required_parameter(
+    cohort_short = "FN", species_short = "CTL", module_filter = "run_weights",
+    input_table_filter = c("cohort_level_data", "herd_level_data"),
+    run_nondemographic = TRUE, run_demographic = FALSE
+  )
+  expect_identical(capture.output(print(rules)), c(
+    "Required cohorts: FN", "Input tables: cohort_level_data, herd_level_data", "",
+    "cohort_level_data", "  herd_id", "  species_short", "  cohort_duration_days", "  cohort_short",
+    "  nondemo_productive_phase_id", "  offtake_rate", "",
+    "herd_level_data", "  herd_id", "  live_weight_female_nondemographic_end",
+    "  live_weight_female_nondemographic_start"
+  ))
+  expect_s3_class(rules, "data.table")
+})
+
+test_that("the report lists identifier columns first within each input table", {
+  rules <- check_required_parameter("FA", species_short = "CTL", has_herd_structure_filter = TRUE)
+  expect_identical(head(rules[input_table == "feed_rations", variable], 3L),
+    c("herd_id", "species_short", "feed_id"))
+  expect_identical(rules[input_table == "feed_params", variable][1L], "feed_id")
+  expect_identical(head(rules[input_table == "herd_level_data", variable], 2L),
+    c("herd_id", "species_short"))
+
+  output <- capture.output(print(rules))
+  heading <- match("feed_rations", output)
+  expect_identical(output[heading + 1:3], c("  herd_id", "  species_short", "  feed_id"))
+})
+
+test_that("standalone weight and feed reports place identifiers in their input tables", {
+  weights <- check_required_parameter("FN", species_short = "CTL", module_filter = "weights")
+  expect_true("herd_id" %in% weights[input_table == "herd_level_data", variable])
+  expect_true("species_short" %in% weights[input_table == "cohort_level_data", variable])
+
+  for (module in c("ration_quality", "feed_emissions")) {
+    report <- check_required_parameter("FA", species_short = "CTL", module_filter = module)
+    feed_table <- if (module == "ration_quality") "feed_params" else "feed_emissions"
+    expect_setequal(report$input_table, c("feed_rations", feed_table))
+    expect_true(all(c("herd_id", "species_short", "feed_id", "cohort_short") %in%
+      report[input_table == "feed_rations", variable]))
+    expect_true("feed_id" %in% report[input_table == feed_table, variable])
+  }
+})
+
+test_that("the printed report shows each variable once per table and labels conditional inputs", {
+  rules <- check_required_parameter(
+    c("FA", "FN"), species_short = "CHK", module_filter = "production",
+    input_table_filter = "herd_level_data"
+  )
+  lines <- capture.output(print(rules))
+  expect_equal(sum(lines == "  carcass_dressing_fraction"), 1L)
+  expect_equal(sum(lines == "  egg_human_consumption_yield (if is_egg_producing is TRUE)"), 1L)
+})
+
+test_that("manure reports exclude defaulted methane density", {
+  for (module in c("manure", "run_gleam")) {
+    rules <- check_required_parameter(
+      "FA", species_short = "CTL", module_filter = module, has_herd_structure_filter = TRUE,
+      input_table_filter = "manure_management_system_factors"
     )
+    expect_true("methane_conversion_factor_mcf" %in% rules$variable)
+    expect_false("ratio_m3CH4_to_kgCH4" %in% rules$variable)
+  }
+})
+
+test_that("the default and NULL module filters select run_gleam requirements", {
+  for (mode in list(NULL, TRUE, FALSE)) {
+    default <- check_required_parameter(
+      gleam_cohorts_demographic, species_short = "CTL", has_herd_structure_filter = mode
+    )
+    for (module in list("run_gleam", NULL)) {
+      expect_equal(default, check_required_parameter(
+        gleam_cohorts_demographic, species_short = "CTL", module_filter = module,
+        has_herd_structure_filter = mode
+      ))
+    }
   }
 })
 
@@ -82,7 +153,8 @@ test_that("a demographic-only pipeline report includes both diversion inputs", {
   expect_false("rest_between_nondemo_cycles_duration" %in% rules$variable)
 
   both_modes <- check_required_parameter(
-    gleam_cohorts, species_short = "CTL", run_nondemographic = FALSE
+    gleam_cohorts, species_short = "CTL", has_herd_structure_filter = NULL,
+    run_nondemographic = FALSE
   )
   expect_setequal(both_modes[cohort_short %in% c("FN", "MN"), has_herd_structure], "TRUE")
 })
@@ -106,6 +178,42 @@ test_that("a partial demographic simulation report names missing cohorts", {
   ))
 })
 
+test_that("a non-demographic-only report warns when neither non-demographic cohort is selected", {
+  expect_warning(
+    rules <- check_required_parameter(
+      c("FA", "MA"), species_short = "CTL", module_filter = "run_gleam", run_demographic = FALSE
+    ),
+    "(?s)Non-demographic-only simulation.*requires.*FN.*MN.*or both", perl = TRUE
+  )
+  expect_equal(nrow(rules), 0L)
+  expect_no_warning(check_required_parameter("FN", species_short = "CTL", run_demographic = FALSE))
+  expect_no_warning(check_required_parameter("MN", species_short = "CTL", run_demographic = FALSE))
+})
+
+test_that("a non-demographic-only report names excluded demographic cohorts", {
+  expect_warning(
+    rules <- check_required_parameter(
+      c("FN", "MA"), species_short = "CTL", module_filter = "run_gleam", run_demographic = FALSE
+    ),
+    "(?s)Ignoring demographic cohorts.*MA.*run_demographic", perl = TRUE
+  )
+  expect_setequal(rules$cohort_short, "FN")
+})
+
+test_that("ALL selects the cohorts applicable to the requested workflow", {
+  combined <- check_required_parameter("ALL", species_short = "CTL")
+  expect_setequal(combined$cohort_short, gleam_cohorts)
+
+  demographic <- check_required_parameter("ALL", species_short = "CTL", run_nondemographic = FALSE)
+  expect_setequal(demographic$cohort_short, gleam_cohorts_demographic)
+
+  expect_no_warning(
+    nondemographic <- check_required_parameter("ALL", species_short = "CTL", run_demographic = FALSE)
+  )
+  expect_setequal(nondemographic$cohort_short, c("FN", "MN"))
+  expect_identical(capture.output(print(nondemographic))[1L], "Required cohorts: FN, MN")
+})
+
 test_that("pipeline reports list cohort timing for non-demographic phases", {
   cohort_codes <- c(gleam_cohorts_demographic, "FN", "MN")
   timing_inputs <- c(
@@ -123,13 +231,29 @@ test_that("pipeline reports list cohort timing for non-demographic phases", {
     expect_false(any(timing_inputs %in% supplied[cohort_short == cohort, variable]))
   }
 
-  nondemographic_only <- check_required_parameter(
-    cohort_codes, has_herd_structure_filter = FALSE, species_short = "CTL",
-    run_demographic = FALSE
+  expect_warning(
+    nondemographic_only <- check_required_parameter(
+      cohort_codes, has_herd_structure_filter = FALSE, species_short = "CTL",
+      run_demographic = FALSE
+    ),
+    "Ignoring demographic cohorts"
   )
   expect_setequal(nondemographic_only$cohort_short, c("FN", "MN"))
   expect_true(all(c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo") %in%
     nondemographic_only$variable))
+
+  start_weights <- c(
+    "live_weight_female_nondemographic_start", "live_weight_male_nondemographic_start"
+  )
+  end_weights <- c(
+    "live_weight_female_nondemographic_end", "live_weight_male_nondemographic_end"
+  )
+  expect_false(any(start_weights %in% simulated$variable))
+  expect_true(all(start_weights %in% supplied$variable))
+  expect_true(all(start_weights %in% nondemographic_only$variable))
+  for (rules in list(simulated, supplied, nondemographic_only)) {
+    expect_true(all(end_weights %in% rules$variable))
+  }
 })
 
 test_that("the pipeline column controls requirements independently of module flags", {
@@ -152,7 +276,7 @@ test_that("species and herd-structure differences remain visible", {
   expect_equal(milk$species_short, "CTL")
   expect_equal(milk$cohort_short, "FA")
 
-  simulated <- check_required_parameter("FA", species_short = "CTL", has_herd_structure_filter = FALSE)
+  simulated <- check_required_parameter(gleam_cohorts_demographic, species_short = "CTL")
   expect_true("herd_size_total" %in% simulated$variable)
   expect_false("cohort_stock_size" %in% simulated$variable)
   expect_true(all(simulated$has_herd_structure %in% c("FALSE", "ANY")))
@@ -164,9 +288,30 @@ test_that("chicken rules distinguish reproductive eggs from conditional food egg
   )
   expect_setequal(rules[variable == "is_egg_producing", cohort_short], c("FA", "FN"))
   expect_setequal(rules[variable == "average_annual_temperature", cohort_short], c("FA", "FN"))
-  expect_equal(rules[variable == "egg_average_weight", cohort_short], "FA")
+  expect_setequal(rules[variable == "egg_average_weight", cohort_short], c("FA", "FN"))
+  expect_true(is.na(rules[variable == "egg_average_weight" & cohort_short == "FA", required_if_true]))
+  expect_equal(
+    rules[variable == "egg_average_weight" & cohort_short == "FN", required_if_true],
+    "is_egg_producing"
+  )
   expect_equal(rules[variable == "reproductive_rate", cohort_short], "FA")
-  expect_false("egg_human_consumption_yield" %in% rules$variable)
+  expect_setequal(rules[variable == "egg_human_consumption_yield", cohort_short], c("FA", "FN"))
+  expect_equal(
+    unique(rules[variable == "egg_human_consumption_yield", required_if_true]),
+    "is_egg_producing"
+  )
+})
+
+test_that("pipeline reports include camel and pig activity shares and input table identifiers", {
+  rules <- check_required_parameter("FA", species_short = c("CML", "PGS"))
+  for (species in c("CML", "PGS")) {
+    reported <- rules[species_short == species & input_table == "cohort_level_data", variable]
+    expect_true(all(c("low_activity_fraction", "high_activity_fraction") %in% reported))
+  }
+  expect_true(all(c("herd_id", "species_short", "cohort_short", "feed_id") %in%
+    rules[input_table == "feed_rations", variable]))
+  expect_true("feed_id" %in% rules[input_table == "feed_params", variable])
+  expect_true("herd_id" %in% rules[input_table == "herd_level_data", variable])
 })
 
 test_that("herd requirements distinguish standalone entrants from combined simulation", {
@@ -242,19 +387,28 @@ test_that("invalid filters are rejected and valid empty results are allowed", {
   for (cohort in list(character(), NULL, 1, list("FA"), NA_character_, "XX")) {
     expect_error(check_required_parameter(cohort), "cohort_short")
   }
-  for (species in list(character(), 1, NA_character_, "DOG")) {
+  expect_error(check_required_parameter("FA"), "species_short")
+  for (species in list(NULL, character(), 1, NA_character_, "DOG")) {
     expect_error(check_required_parameter("FA", species_short = species), "species_short")
   }
-  expect_error(check_required_parameter("FA", module_filter = "weight"), "Unknown module filter")
-  expect_error(check_required_parameter("FA", input_table_filter = "herd_data"), "Unknown input table filter")
-  expect_error(check_required_parameter("FA", input_table_filter = c("herd_level_data", "herd_data")), "Unknown input table filter.*herd_data")
-  for (tables in list(character(), 1, list("herd_level_data"), NA_character_, c("herd_level_data", NA_character_))) {
-    expect_error(check_required_parameter("FA", input_table_filter = tables), "input_table_filter")
+  expect_error(check_required_parameter("FA", species_short = "CTL", module_filter = "weight"), "Unknown module filter")
+  for (tables in list("herd_data", c("herd_level_data", "herd_data"))) {
+    expect_error(
+      check_required_parameter("FA", species_short = "CTL", input_table_filter = tables),
+      "Unknown input table filter.*herd_data"
+    )
   }
-  expect_error(check_required_parameter("FA", has_herd_structure_filter = NA), "TRUE or FALSE")
-  empty <- check_required_parameter("FA", module_filter = "weights", input_table_filter = "feed_params")
+  for (tables in list(character(), 1, list("herd_level_data"), NA_character_, c("herd_level_data", NA_character_))) {
+    expect_error(check_required_parameter("FA", species_short = "CTL", input_table_filter = tables), "input_table_filter")
+  }
+  expect_error(check_required_parameter("FA", species_short = "CTL", has_herd_structure_filter = NA), "TRUE or FALSE")
+  empty <- check_required_parameter(
+    "FA", species_short = "CTL", module_filter = "weights", input_table_filter = "feed_params"
+  )
   expect_equal(nrow(empty), 0L)
-  expect_named(empty, c("input_table", "variable", "species_short", "cohort_short", "has_herd_structure"))
+  expect_named(empty, c(
+    "input_table", "variable", "species_short", "cohort_short", "has_herd_structure", "required_if_true"
+  ))
 })
 
 test_that("inspecting rules does not modify the dependency matrix", {

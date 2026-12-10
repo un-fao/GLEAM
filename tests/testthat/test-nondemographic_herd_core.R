@@ -98,7 +98,7 @@ test_that("herd simulation and weights use the same fractional and long cohort d
   cohorts <- data.table::data.table(
     herd_id = 1L, cohort_short = c("FN", "FN", "MN", "MN"),
     nondemo_productive_phase_id = c(1, 2, 1, 2),
-    cohort_duration_days = c(1.5, 8001, 8002, 1), death_rate = 0.1
+    cohort_duration_days = c(1.5, 8001, 8002, 2), death_rate = 0.1
   )
   herds <- data.table::data.table(
     herd_id = 1L, species_short = "CTL",
@@ -113,13 +113,13 @@ test_that("herd simulation and weights use the same fractional and long cohort d
     result$cohort_level_results, result$herd_level_results, show_indicator = FALSE
   )
   expect_equal(weights$cohort_level_results$daily_weight_gain,
-               rep(100 / c(8002.5, 8003), each = 2))
+               rep(100 / c(8002.5, 8004), each = 2))
 })
 
-test_that("cohort-level phase 1 durations must be finite and at least one day", {
+test_that("cohort-level productive durations must be finite and exceed one day", {
   cohort <- data.table::data.table(
     herd_id = 1L, cohort_short = c("FN", "MN"),
-    nondemo_productive_phase_id = 1, cohort_duration_days = c(1, 8001),
+    nondemo_productive_phase_id = 1, cohort_duration_days = c(2, 8001),
     death_rate = 0
   )
   herd <- data.table::data.table(
@@ -127,17 +127,10 @@ test_that("cohort-level phase 1 durations must be finite and at least one day", 
     cohort_stock_mal_annual_nondemo = 100, rest_between_nondemo_cycles_duration = 0
   )
   result <- run_nondemographic_herd_module(cohort, herd, show_indicator = FALSE)
-  expect_equal(result$cohort_level_results$cohort_duration_days, c(1, 8001))
-
-  sub_day <- data.table::copy(cohort)
-  sub_day[cohort_short == "MN", cohort_duration_days := 0.5]
-  expect_error(
-    run_nondemographic_herd_module(sub_day, herd, show_indicator = FALSE),
-    "phase1_nondemo_duration.*out of range"
-  )
+  expect_equal(result$cohort_level_results$cohort_duration_days, c(2, 8001))
 
   for (cohort_code in c("FN", "MN")) {
-    for (duration in c(0, -1, Inf)) {
+    for (duration in c(0, -1, 0.5, 1, Inf)) {
       invalid <- data.table::copy(cohort)
       invalid[cohort_short == cohort_code, cohort_duration_days := duration]
       expect_error(
@@ -182,7 +175,7 @@ test_that("the herd module resolves herd-level timing into cohort durations", {
   expect_equal(output$cohort_level_results$cohort_duration_days, 30.5)
 })
 
-test_that("a herd-level phase 1 duration must be at least one day", {
+test_that("active herd-level phase durations must exceed one day", {
   cohorts <- data.table::data.table(
     herd_id = 1L, cohort_short = c("FN", "FN", "MN"),
     nondemo_productive_phase_id = c(1, 2, 1),
@@ -194,17 +187,19 @@ test_that("a herd-level phase 1 duration must be at least one day", {
   )
   for (sex in c("fem", "mal")) {
     column <- paste0("phase1_nondemo_", sex, "_duration_days")
-    invalid <- data.table::copy(herd)[, (column) := 0]
-    expect_error(
-      run_nondemographic_herd_module(cohorts, invalid, show_indicator = FALSE),
-      "cohort_duration_days.*out of range"
-    )
-    invalid[, (column) := 0.5]
-    expect_error(
-      run_nondemographic_herd_module(cohorts, invalid, show_indicator = FALSE),
-      "phase1_nondemo_duration.*out of range"
-    )
+    for (duration in c(0, 0.5, 1)) {
+      invalid <- data.table::copy(herd)[, (column) := duration]
+      expect_error(
+        run_nondemographic_herd_module(cohorts, invalid, show_indicator = FALSE),
+        "cohort_duration_days.*out of range"
+      )
+    }
   }
+  herd[, phase2_nondemo_fem_duration_days := 1]
+  expect_error(
+    run_nondemographic_herd_module(cohorts, herd, show_indicator = FALSE),
+    "cohort_duration_days.*out of range"
+  )
 })
 
 test_that("validate_run_nondemographic_herd_module_inputs rejects invalid non-demo cohorts", {
@@ -271,10 +266,12 @@ test_that("calc_nondemo_cycle_geometry returns expected cycle structure", {
   expect_equal(res$total_nondemo_cycle_starts_to_distribute, 4)
 })
 
-test_that("non-demographic rest accepts any non-negative finite duration", {
-  expect_equal(calc_nondemo_cycle_geometry(1, 0, 0)$cycle_length, 1)
+test_that("cycle geometry checks active phases and allows zero rest", {
+  expect_equal(calc_nondemo_cycle_geometry(2, 0, 0)$cycle_length, 2)
   expect_error(calc_nondemo_cycle_geometry(0, 0, 0), "phase1_nondemo_duration.*out of range")
   expect_error(calc_nondemo_cycle_geometry(0.5, 0, 0), "phase1_nondemo_duration.*out of range")
+  expect_error(calc_nondemo_cycle_geometry(1, 0, 0), "phase1_nondemo_duration.*out of range")
+  expect_error(calc_nondemo_cycle_geometry(30, 1, 0), "phase2_nondemo_duration.*out of range")
   expect_equal(calc_nondemo_cycle_geometry(30, 0, 0)$cycle_length, 30)
   expect_equal(calc_nondemo_cycle_geometry(30, 0, 5001)$cycle_length, 5031)
   expect_error(calc_nondemo_cycle_geometry(30, 0, -1), "rest_between_nondemo_cycles_duration.*out of range")

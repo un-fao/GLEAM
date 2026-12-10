@@ -95,7 +95,10 @@ validate_cohort_weight_inputs <- function(
       args[[arg_name]],
       arg_name,
       species_filter = known_species,
-      cohort_filter = cohort_short
+      cohort_filter = cohort_short,
+      input_layout_filter = if (startsWith(arg_name, "phase2_nondemo_") && args[[arg_name]] > 0) {
+        "nondemographic"
+      }
     )
   }
 

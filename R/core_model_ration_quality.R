@@ -59,19 +59,19 @@ calc_feed_digestibility_fraction <- function(
   validate_function_required_parameters("calc_feed_digestibility_fraction", environment())
 
   # Ratios are unitless and vectorized by default
-  # Treat missing numerator inputs as zero before division.
+  # Zero usable energy contributes zero digestibility, including mineral feeds.
   feed_digestibility_fraction_ruminant <- ifelse(
-    is.na(feed_digestible_energy_ruminant),
+    is.na(feed_digestible_energy_ruminant) | feed_digestible_energy_ruminant == 0,
     0,
     feed_digestible_energy_ruminant / feed_gross_energy
   )
   feed_digestibility_fraction_pigs <- ifelse(
-    is.na(feed_digestible_energy_pigs),
+    is.na(feed_digestible_energy_pigs) | feed_digestible_energy_pigs == 0,
     0,
     feed_digestible_energy_pigs / feed_gross_energy
   )
   feed_digestibility_fraction_chicken <- ifelse(
-    is.na(feed_metabolizable_energy_chicken),
+    is.na(feed_metabolizable_energy_chicken) | feed_metabolizable_energy_chicken == 0,
     0,
     feed_metabolizable_energy_chicken / feed_gross_energy
   )
