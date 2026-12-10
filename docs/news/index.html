@@ -34,6 +34,13 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="gleam-development-version">gleam (development version)<a class="anchor" aria-label="anchor" href="#gleam-development-version"></a></h2>
+<ul><li>Added <code>validate_inputs</code> to <code><a href="../reference/run_gleam.html">run_gleam()</a></code> and the run modules. Set it to <code>FALSE</code> to skip input validation when the inputs have already been checked.</li>
+<li>Added <code><a href="../reference/check_required_parameter.html">check_required_parameter()</a></code> to list inputs by module, species, cohort, and herd workflow, including inputs required by a cohort flag.</li>
+<li>Replaced <code>data-raw/parameter_ranges.csv</code> with <code>data-raw/parameter_rules.csv</code>. The new table combines required inputs, numeric bounds, and comparisons.</li>
+<li>Validation now applies species- and cohort-specific limits. For example, cattle pregnancy duration must be at least 260 days, juvenile diversion must be below 100%, and active cohort durations must be more than one day. A positive lactating fraction requires a positive milk yield.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.8.0" id="gleam-080">gleam 0.8.0<a class="anchor" aria-label="anchor" href="#gleam-080"></a></h2><p class="text-muted">CRAN release: 2026-04-16</p>
 <div class="section level3">
 <h3 id="new-features-0-8-0">New Features<a class="anchor" aria-label="anchor" href="#new-features-0-8-0"></a></h3>

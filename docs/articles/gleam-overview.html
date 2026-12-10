@@ -467,26 +467,7 @@ input data (e.g., feed basket composition or nutritional quality).</p>
 <div class="section level2">
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
-<div class="section level3">
-<h3 id="check-required-inputs">Check required inputs<a class="anchor" aria-label="anchor" href="#check-required-inputs"></a>
-</h3>
-<p>Use <code><a href="../reference/check_required_parameter.html">check_required_parameter()</a></code> to list the required
-input columns for the species, cohorts, and workflow you plan to run.
-This example lists the cohort table requirements for the
-non-demographic-only chicken simulation shown below.
-<code><a href="../reference/run_gleam.html">run_gleam()</a></code> validates the supplied data with
-<code>validate_inputs = TRUE</code> by default.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">gleam</span><span class="fu">::</span><span class="fu"><a href="../reference/check_required_parameter.html">check_required_parameter</a></span><span class="op">(</span></span>
-<span>  cohort_short <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"FN"</span>, <span class="st">"MN"</span><span class="op">)</span>,</span>
-<span>  species_short <span class="op">=</span> <span class="st">"CHK"</span>,</span>
-<span>  module_filter <span class="op">=</span> <span class="st">"run_gleam"</span>,</span>
-<span>  has_herd_structure_filter <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  run_demographic <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  input_table_filter <span class="op">=</span> <span class="st">"cohort_level_data"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
+<p>Use <code><a href="../reference/check_required_parameter.html">check_required_parameter()</a></code> to see which input tables and columns are required for your run.</p>
 <div class="section level3">
 <h3 id="run-the-full-pipeline">Run the full pipeline<a class="anchor" aria-label="anchor" href="#run-the-full-pipeline"></a>
 </h3>

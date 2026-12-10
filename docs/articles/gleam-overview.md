@@ -138,28 +138,7 @@ to represent different seasons with distinct variations in input data
 
 ## Quick Start
 
-### Check required inputs
-
-Use
-[`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
-to list the required input columns for the species, cohorts, and
-workflow you plan to run. This example lists the cohort table
-requirements for the non-demographic-only chicken simulation shown
-below.
-[`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
-validates the supplied data with `validate_inputs = TRUE` by default.
-
-``` r
-gleam::check_required_parameter(
-  cohort_short = c("FN", "MN"),
-  species_short = "CHK",
-  module_filter = "run_gleam",
-  has_herd_structure_filter = FALSE,
-  run_demographic = FALSE,
-  run_nondemographic = TRUE,
-  input_table_filter = "cohort_level_data"
-)
-```
+Use [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md) to see which input tables and columns are required for your run.
 
 ### Run the full pipeline
 

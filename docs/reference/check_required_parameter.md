@@ -1,17 +1,17 @@
-# List required matrix inputs for one or more cohorts
+# Check required input parameters
 
-Inspect required columns without supplying input tables or running model
-calculations. Requirements are selected for every combination of the
-requested species and cohorts.
+This function identifies the input tables and variables needed for your
+analysis with the [Global Livestock Environmental Assessment Model (GLEAM) R package](https://un-fao.github.io/GLEAM/).
+Select the species, cohorts, and module or full pipeline you want to run.
 
 ## Usage
 
 ``` r
 check_required_parameter(
   cohort_short,
-  module_filter = NULL,
-  has_herd_structure_filter = NULL,
-  species_short = NULL,
+  module_filter = "run_gleam",
+  has_herd_structure_filter = FALSE,
+  species_short,
   input_table_filter = NULL,
   run_demographic = TRUE,
   run_nondemographic = TRUE
@@ -23,7 +23,8 @@ check_required_parameter(
 - cohort_short:
 
   Character vector of one or more cohort codes: `FA`, `MA`, `FS`, `MS`,
-  `FJ`, `MJ`, `FN`, or `MN`.
+  `FJ`, `MJ`, `FN`, or `MN`. Use `"ALL"` on its own to include all cohorts
+  applicable to the selected workflow.
 
 - module_filter:
 
@@ -33,20 +34,19 @@ check_required_parameter(
   `run_emissions_enteric`, `run_nitrogen_balance`,
   `run_emissions_manure`, `run_emissions_ration`, `run_production`,
   `run_allocation`, or `run_aggregation`. Existing short module names,
-  such as `weights`, are also accepted. `run_gleam` selects the pipeline
-  using the matrix's `run_gleam` column; `NULL` is equivalent.
+  such as `weights`, are also accepted. Defaults to `"run_gleam"` for
+  the full pipeline. `NULL` is equivalent.
 
 - has_herd_structure_filter:
 
-  Logical. Use `TRUE` for a supplied herd structure or `FALSE` for herd
-  simulation. `NULL` includes both modes. Rules marked `ANY` apply to
-  either mode.
+  Logical. Defaults to `FALSE` for herd simulation. Use `TRUE` for a
+  supplied herd structure or `NULL` for both modes. Rules marked `ANY`
+  apply to either mode.
 
 - species_short:
 
-  Optional character vector of species codes: `CTL`, `BFL`, `SHP`,
-  `GTS`, `PGS`, `CML`, or `CHK`. `NULL` includes all supported species,
-  retaining their separate rules.
+  Required character vector of one or more species codes: `CTL`, `BFL`,
+  `SHP`, `GTS`, `PGS`, `CML`, or `CHK`.
 
 - input_table_filter:
 
@@ -63,98 +63,151 @@ check_required_parameter(
 
 ## Value
 
-A `data.table` with `input_table`, `variable`, `species_short`,
-`cohort_short`, and `has_herd_structure`, containing one row per
-required column, input table, species, and cohort. Overlapping
-herd-structure rules are combined: `ANY` covers both `TRUE` and `FALSE`.
-A valid filter with no required inputs returns an empty table with the
-same columns.
+A `data.table` with one row per input table, column, species,
+and cohort.
+
+- `input_table` and `variable` name the input table and column.
+- `species_short` and `cohort_short` give the species and cohort
+  codes, such as `CTL` and `FA`.
+- `has_herd_structure` indicates the workflow. `TRUE` means
+  supplied herd structure, `FALSE` means herd simulation, and
+  `ANY` means both.
+- `required_if_true` names a flag. For example, egg yield is required
+  when `is_egg_producing` is `TRUE` in the applicable cohort.
+  `NA` means the input is required whenever the row applies.
+
+Printing lists the cohorts and groups required columns by input table.
+If no inputs apply, the result has zero rows.
 
 ## Details
 
-Use this report to prepare input tables. The run functions validate the
-supplied data by default with `validate_inputs = TRUE`.
+Use this function to find the input tables and columns you need for a GLEAM
+analysis. It covers the full pipeline (`run_gleam()`) and individual
+modules such as `run_emissions_enteric_module()`.
 
-In `parameter_rules`, `ANY` in `species_short` or `cohort_short` applies
-to every supported species or cohort. This helper reports those shared
-rules using the requested species and cohort codes. Dependency
-requirements and numeric bounds occupy columns on the same rows. Bounds
-use `range_species_short` and `range_cohort_short`, allowing common
-limits to accompany dependencies that apply only to specific cohorts.
-Pipeline reports include the applicable herd simulation rules from the
-matrix. Structural identifiers and calculated inputs retain their
-existing validation. Current pig/camel activity equations also require
-both activity fractions; methane density uses the existing default when
-omitted from the factor table. Conditional requirements use cohort flags
-from the rules table. Timing requirements are reported using
-`cohort_duration_days`. See
-[`run_nondemographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_nondemographic_herd_module.md)
-for the herd-level alternative. Demographic herd execution requires all
-six cohorts and its complete input schema, including when
-`run_gleam(has_herd_structure = FALSE)` is used. For demographic
-simulation, an incomplete cohort selection produces a message listing
-the missing codes. The helper returns the selected requirements.
-
-## See also
-
-[`run_gleam`](https://un-fao.github.io/GLEAM/reference/run_gleam.md),
-[`run_weights_module`](https://un-fao.github.io/GLEAM/reference/run_weights_module.md)
+Select the species and cohorts you plan to analyse. If the workflow
+supports a single-cohort run, request the inputs for that cohort alone.
 
 ## Examples
 
 ``` r
-check_required_parameter(
-  cohort_short = c("FA", "MA"),
+# Check which inputs you need to run GLEAM for adult female cattle.
+required_inputs <- gleam::check_required_parameter(
+  cohort_short = "FA",
+  species_short = "CTL",
   module_filter = "run_gleam",
   has_herd_structure_filter = TRUE
 )
-#>                            input_table                          variable
-#>                                 <char>                            <char>
-#>   1:                 cohort_level_data              cohort_duration_days
-#>   2:                 cohort_level_data              cohort_duration_days
-#>   3:                 cohort_level_data              cohort_duration_days
-#>   4:                 cohort_level_data              cohort_duration_days
-#>   5:                 cohort_level_data              cohort_duration_days
-#>  ---
-#> 612: manure_management_system_fraction manure_management_system_fraction
-#> 613: manure_management_system_fraction manure_management_system_fraction
-#> 614: manure_management_system_fraction manure_management_system_fraction
-#> 615: manure_management_system_fraction manure_management_system_fraction
-#> 616: manure_management_system_fraction manure_management_system_fraction
-#>      species_short cohort_short has_herd_structure
-#>             <char>       <char>             <char>
-#>   1:           BFL           FA                ANY
-#>   2:           BFL           MA                ANY
-#>   3:           CHK           FA                ANY
-#>   4:           CHK           MA                ANY
-#>   5:           CML           FA                ANY
-#>  ---
-#> 612:           GTS           MA                ANY
-#> 613:           PGS           FA                ANY
-#> 614:           PGS           MA                ANY
-#> 615:           SHP           FA                ANY
-#> 616:           SHP           MA                ANY
+required_inputs
+#> Required cohorts: FA
+#> Input tables: cohort_level_data, feed_emissions, feed_params, feed_rations, herd_level_data, manure_management_system_factors, manure_management_system_fraction
+#>
+#> cohort_level_data
+#>   herd_id
+#>   species_short
+#>   cohort_duration_days
+#>   cohort_short
+#>   cohort_stock_size
+#>   high_activity_fraction
+#>   low_activity_fraction
+#>   offtake_heads_assessment
+#>   offtake_rate
+#>
+#> feed_emissions
+#>   feed_id
+#>   ch4_feed_rice
+#>   co2_feed_crop_activities
+#>   co2_feed_fertilizer
+#>   co2_feed_luc_nopeat
+#>   co2_feed_luc_peat
+#>   co2_feed_pesticides
+#>   n2o_feed_crop_residues
+#>   n2o_feed_fertilizer
+#>   n2o_feed_manure_applied
+#>
+#> feed_params
+#>   feed_id
+#>   feed_ash
+#>   feed_digestible_energy_ruminant
+#>   feed_gross_energy
+#>   feed_metabolizable_energy_ruminant
+#>   feed_nitrogen_content
+#>   feed_urinary_energy_ruminant
+#>
+#> feed_rations
+#>   herd_id
+#>   species_short
+#>   feed_id
+#>   cohort_short
+#>   feed_name
+#>   feed_ration_fraction
+#>   nondemo_productive_phase_id
+#>
+#> herd_level_data
+#>   herd_id
+#>   species_short
+#>   bone_free_meat_fraction
+#>   carcass_dressing_fraction
+#>   draught_fraction_female
+#>   draught_work_hours_female
+#>   lactating_females_fraction
+#>   live_weight_at_birth
+#>   live_weight_at_weaning
+#>   live_weight_female_adult
+#>   meat_protein_fraction
+#>   milk_fat_fraction
+#>   milk_fat_fraction_standard
+#>   milk_lactose_fraction
+#>   milk_lactose_fraction_standard
+#>   milk_protein_fraction
+#>   milk_protein_fraction_standard
+#>   milk_yield_day
+#>   pregnancy_duration
+#>   reproductive_rate
+#>
+#> manure_management_system_factors
+#>   herd_id
+#>   ch4_max_producing_capacity_bo
+#>   manure_management_system
+#>   methane_conversion_factor_mcf
+#>   n2o_ef3
+#>   n2o_ef4
+#>   n2o_ef5
+#>   nitrogen_fracgas
+#>   nitrogen_fracleach
+#>
+#> manure_management_system_fraction
+#>   herd_id
+#>   cohort_short
+#>   manure_management_system
+#>   manure_management_system_fraction
 
-check_required_parameter(
-  cohort_short = "FA",
-  species_short = "CTL",
-  module_filter = "run_weights",
-  input_table_filter = c("cohort_level_data", "herd_level_data")
-)
-#>          input_table                 variable species_short cohort_short
-#>               <char>                   <char>        <char>       <char>
-#> 1: cohort_level_data     cohort_duration_days           CTL           FA
-#> 2: cohort_level_data             cohort_short           CTL           FA
-#> 3: cohort_level_data                  herd_id           CTL           FA
-#> 4: cohort_level_data             offtake_rate           CTL           FA
-#> 5: cohort_level_data            species_short           CTL           FA
-#> 6:   herd_level_data live_weight_female_adult           CTL           FA
-#>    has_herd_structure
-#>                <char>
-#> 1:                ANY
-#> 2:                ANY
-#> 3:                ANY
-#> 4:                ANY
-#> 5:                ANY
-#> 6:                ANY
+# \donttest{
+# Create blank CSV templates to fill with your own inputs.
+# Replace tempdir() with your folder path, such as "my folder".
+output_dir <- tempdir()
+# output_dir <- "my folder"
+
+timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M-%S")
+template_dir <- file.path(output_dir, paste0("gleam-input-templates-", timestamp))
+if (!dir.create(template_dir, recursive = TRUE, showWarnings = FALSE)) {
+  stop("Could not create the template folder ", template_dir, ".")
+}
+
+columns_by_table <- split(required_inputs$variable, required_inputs$input_table)
+for (table_name in names(columns_by_table)) {
+  columns <- unique(columns_by_table[[table_name]])
+  empty_columns <- setNames(rep(list(character()), length(columns)), columns)
+  data.table::fwrite(
+    data.table::as.data.table(empty_columns),
+    file.path(template_dir, paste0(table_name, ".csv"))
+  )
+}
+basename(template_dir)
+#> [1] "gleam-input-templates-2026-12-10_17-50-47"
+# }
+
+# Download the seven blank CSVs for this example at the link below.
 ```
+
+[Download all seven CSV templates (ZIP)](../articles/files/gleam-cattle-adult-female-input-templates.zip).

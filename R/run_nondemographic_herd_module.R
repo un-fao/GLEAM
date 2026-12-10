@@ -75,7 +75,7 @@
 #'       over the productive phase for non-demographic cohorts (fraction).}
 #'   }
 #'   Supply \code{cohort_duration_days} for phases without a herd-level duration.
-#'   Phase 1 lasts at least one day. Omit the phase 2 row for a one-phase cycle.
+#'   Each active phase lasts more than one day. Omit the phase 2 row for a one-phase cycle.
 #'
 #' @param herd_level_data A `data.table` with one row per herd, and the following mandatory columns:
 #'   \describe{

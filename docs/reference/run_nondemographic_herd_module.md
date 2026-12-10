@@ -57,8 +57,8 @@ run_nondemographic_herd_module(
       productive phase for non-demographic cohorts (fraction).
 
   Supply `cohort_duration_days` for phases without a herd-level
-  duration. Phase 1 lasts at least one day. Omit the phase 2 row for a
-  one-phase cycle.
+  duration. Each active phase lasts more than one day. Omit the phase 2
+  row for a one-phase cycle.
 
 - herd_level_data:
 

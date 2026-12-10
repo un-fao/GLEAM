@@ -1,3 +1,16 @@
+# gleam (development version)
+
+- Added `validate_inputs` to `run_gleam()` and the run modules. Set it to
+  `FALSE` to skip input validation when the inputs have already been checked.
+- Added `check_required_parameter()` to list inputs by module, species, cohort,
+  and herd workflow, including inputs required by a cohort flag.
+- Replaced `data-raw/parameter_ranges.csv` with `data-raw/parameter_rules.csv`.
+  The new table combines required inputs, numeric bounds, and comparisons.
+- Validation now applies species- and cohort-specific limits. For example,
+  cattle pregnancy duration must be at least 260 days, juvenile diversion must
+  be below 100%, and active cohort durations must be more than one day.
+  A positive lactating fraction requires a positive milk yield.
+
 # gleam 0.8.0
 
 ## New Features

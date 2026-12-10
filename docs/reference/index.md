@@ -6,7 +6,7 @@
   : Run the full Global Livestock Environmental Assessment Model (GLEAM)
   Pipeline
 - [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
-  : List required matrix inputs for one or more cohorts
+  : Check required input parameters
 
 ## Combined herd module
 
