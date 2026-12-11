@@ -223,11 +223,14 @@ calc_transition_probabilities <- function(
 #' @param initial_herd_structure Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 #' to bootstrap the steady-state simulation (# heads).
 #' The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
-#' Defaults to the Dynmod starting population of 100 juveniles, 50
-#' sub-adults, and 30 adults for each sex.
-#' @param cohort_share_tolerance Numeric. Maximum relative daily change in each
-#'   of the six reported cohort shares (fraction), with newborns grouped into juveniles.
-#'   Defaults to `0.001` (0.1%).
+#' Defaults to 100 juveniles and 50 sub-adults of each sex, 30 adult females and no
+#' adult males: the Dynmod starting population without its 30 adult males, which
+#' otherwise take many simulated years to leave a fast-shrinking herd.
+#' @param cohort_share_tolerance Numeric. Maximum absolute change in each of the six
+#'   reported cohort shares between one day and the same day a year earlier (fraction of
+#'   the herd), with newborns grouped into juveniles. Defaults to `0.001` (0.1 percentage points).
+#'   This bounds the change over one year, not the remaining distance to the settled structure,
+#'   which can be several times larger in slowly converging herds.
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)
@@ -240,7 +243,7 @@ calc_transition_probabilities <- function(
 #' 
 #' @return A named list with:
 #' \describe{
-#'   \item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
+#'   \item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share is within the tolerance of its value one year earlier (days). At least 365. A warning is raised when a male cohort cannot reach a fixed share because it empties no faster than the breeding herd shrinks (the simulation then stops once the female cohorts, as shares of the female herd, have settled), or when 100 simulated years are reached.}
 #'   \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 #'   \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.}
 #'   \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
@@ -280,7 +283,7 @@ calc_transition_probabilities <- function(
 #'
 #' @export
 calc_steady_state_structure <- function(
-    initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+    initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 0),
     cohort_share_tolerance = 0.001,
     fecundity_female,
     fecundity_male,
@@ -315,18 +318,47 @@ calc_steady_state_structure <- function(
   fraction_retained_after_diversion <- 1 - proportion_nondemographic[cohorts]
 
   days_simulated <- 0
-  previous_cohort_shares <- NULL
+  # Shares are compared with those of one year earlier, so a slow drift is not mistaken for convergence.
+  comparison_lag_days <- 365L
+  maximum_days_simulated <- 100L * 365L
+  female_cohorts <- c("FJ", "FS", "FA")
+  male_cohorts <- c("MJ", "MS", "MA")
+  cohort_share_history <- matrix(NA_real_, nrow = comparison_lag_days, ncol = length(cohorts))
+  female_share_history <- matrix(NA_real_, nrow = comparison_lag_days, ncol = length(female_cohorts))
+  daily_male_retention <- daily_survival_factor[male_cohorts] * (1 - daily_ageing_probability[male_cohorts])
+  daily_herd_growth_factor <- NA_real_
+  daily_female_growth_factor <- NA_real_
+  structure_settles <- TRUE
+  reached_time_limit <- FALSE
 
   repeat {
     current_cohort_shares <- cohort_shares_newborns_separate[cohorts]
     current_cohort_shares[c("FJ", "MJ")] <- current_cohort_shares[c("FJ", "MJ")] + cohort_shares_newborns_separate[c("FB", "MB")]
 
-    if (days_simulated > 0) {
-      relative_change_cohort_share <- abs((current_cohort_shares - previous_cohort_shares) / previous_cohort_shares)
-      relative_change_cohort_share[current_cohort_shares == 0 & previous_cohort_shares == 0] <- 0
-      if (all(relative_change_cohort_share <= cohort_share_tolerance)) break
+    female_share_total <- sum(current_cohort_shares[female_cohorts])
+    current_female_shares <- if (female_share_total > 0) current_cohort_shares[female_cohorts] / female_share_total else current_cohort_shares[female_cohorts]
+    history_slot <- days_simulated %% comparison_lag_days + 1L
+    if (days_simulated >= comparison_lag_days) {
+      # A male cohort that empties no faster than the breeding herd shrinks never reaches a fixed share.
+      # Empty male cohorts are ignored; without females there is no breeding herd to compare with.
+      males_cannot_settle <- is.finite(daily_female_growth_factor) &&
+        any(daily_male_retention >= daily_female_growth_factor & current_cohort_shares[male_cohorts] > 0)
+      if (all(abs(current_cohort_shares - cohort_share_history[history_slot, ]) <= cohort_share_tolerance)) {
+        structure_settles <- !males_cannot_settle
+        break
+      }
+      females_settled <- all(abs(current_female_shares - female_share_history[history_slot, ]) <= cohort_share_tolerance)
+      if (females_settled && males_cannot_settle) {
+        structure_settles <- FALSE
+        break
+      }
+      if (days_simulated >= maximum_days_simulated) {
+        reached_time_limit <- TRUE
+        break
+      }
     }
-    previous_cohort_shares <- current_cohort_shares
+    cohort_share_history[history_slot, ] <- current_cohort_shares
+    female_share_history[history_slot, ] <- current_female_shares
 
     # Apply mortality and offtake, then age the survivors and retain the demographic flow.
     survivors <- cohort_shares_newborns_separate * daily_survival_factor
@@ -347,9 +379,30 @@ calc_steady_state_structure <- function(
 
     # Keep shares separate from total stock so very small or large herds remain comparable.
     daily_herd_growth_factor <- sum(stock_per_starting_animal_next_day)
+    female_stock_today <- sum(cohort_shares_newborns_separate[c("FB", female_cohorts)])
+    daily_female_growth_factor <- if (female_stock_today > 0) {
+      sum(stock_per_starting_animal_next_day[c("FB", female_cohorts)]) / female_stock_today
+    } else {
+      NA_real_
+    }
     cohort_shares_newborns_separate <- stock_per_starting_animal_next_day / daily_herd_growth_factor
     simulated_herd_size <- simulated_herd_size * daily_herd_growth_factor
     days_simulated <- days_simulated + 1
+  }
+
+  if (reached_time_limit) {
+    cli::cli_warn(c(
+      "The cohort structure had not settled after {maximum_days_simulated / 365} simulated years.",
+      "i" = "The shares returned are those at the time limit.",
+      "i" = "Consider supplying cohort stocks, or check the offtake, death and duration inputs."
+    ))
+  }
+  if (!structure_settles) {
+    cli::cli_warn(c(
+      "The cohort structure does not settle with these rates.",
+      "i" = "The male shares returned are a snapshot taken once the female cohorts had settled.",
+      "i" = "Consider supplying cohort stocks, or check the offtake, death and duration inputs."
+    ))
   }
 
   list(

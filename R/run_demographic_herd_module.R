@@ -101,9 +101,11 @@
 #' ## Steady state
 #'
 #' This function advances the demographic system one day at a time using the
-#' Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
-#' adults for each sex. It stops when every cohort share changes by at most 0.1%
-#' relative to its previous daily value.
+#' Dynmod starting population of 100 juveniles and 50 sub-adults of each sex and
+#' 30 adult females, without adult males. It stops when every cohort share is
+#' within 0.1 percentage points of its value one year earlier. If a male cohort
+#' cannot reach a fixed share (it empties no faster than the breeding herd
+#' shrinks), it stops once the female cohorts have settled and warns, naming the herd.
 #' See \code{\link{calc_steady_state_structure}} for these defaults.
 #'
 #' ## Projection of population size
@@ -306,14 +308,21 @@ run_demographic_herd_module <- function(
     )
 
     # Simulate steady-state population structure
-    # Advance day by day until the changes in cohort shares are within the tolerance.
-    structure_result <- calc_steady_state_structure(
-      fecundity_female = fecundity_female,
-      fecundity_male = fecundity_male,
-      probability_death = transition_result$probability_death,
-      probability_offtake = transition_result$probability_offtake,
-      probability_growth = transition_result$probability_growth,
-      proportion_nondemographic = proportion_nondemographic
+    # Advance day by day until cohort shares are within the tolerance of their values a year earlier.
+    # Warnings are re-raised with the herd they refer to.
+    structure_result <- withCallingHandlers(
+      calc_steady_state_structure(
+        fecundity_female = fecundity_female,
+        fecundity_male = fecundity_male,
+        probability_death = transition_result$probability_death,
+        probability_offtake = transition_result$probability_offtake,
+        probability_growth = transition_result$probability_growth,
+        proportion_nondemographic = proportion_nondemographic
+      ),
+      warning = function(condition) {
+        warning(paste0("Herd ", current_herd_id, ": ", conditionMessage(condition)), call. = FALSE)
+        invokeRestart("muffleWarning")
+      }
     )
 
     # Project one year of population dynamics

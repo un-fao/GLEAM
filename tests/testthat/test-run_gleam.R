@@ -762,9 +762,13 @@ test_that("sheep herds can carry MN cohorts", {
     phase2_nondemo_mal_duration_days = 60,
     rest_between_nondemo_cycles_duration = 14
   )]
-  result <- suppressMessages(run_gleam_no_structure(data,
-    run_demographic = TRUE, run_nondemographic = TRUE
-  ))
+  # Herd 3's adult males leave more slowly than its breeding herd shrinks.
+  expect_warning(
+    result <- suppressMessages(run_gleam_no_structure(data,
+      run_demographic = TRUE, run_nondemographic = TRUE
+    )),
+    "Herd 3: .*does not settle"
+  )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 2L)
   expect_true(all(mn$offtake_rate == 1))
