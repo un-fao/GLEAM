@@ -10,15 +10,17 @@ run_gleam(
   run_nondemographic = TRUE,
   cohort_level_data,
   herd_level_data,
-  feed_rations,
-  feed_params,
-  feed_emissions,
+  feed_rations = NULL,
+  feed_params = NULL,
+  feed_emissions = NULL,
   manure_management_system_fraction,
   manure_management_system_factors,
   simulation_duration = 365,
   global_warming_potential_set = "AR6",
   show_indicator = TRUE,
-  validate_inputs = TRUE
+  validate_inputs = TRUE,
+  emissions_scope = "all",
+  emission_factors_only = FALSE
 )
 }
 \arguments{
@@ -198,9 +200,10 @@ phase 2 for the male non-demographic cohort (\code{MN}) (days).}
 During herd simulation, optional herd-level phase durations take precedence over the corresponding
 \code{cohort_duration_days} and are assigned to the matching cohort rows.}
 
-\item{feed_rations}{data.table. Cohort-level feed ration shares, also used by
-\code{\link{run_ration_quality_module}} and
-\code{\link{run_emissions_ration_module}}. Required columns:
+\item{feed_rations}{data.table. Cohort-level feed ration shares.
+For direct emissions, omit both \code{feed_rations} and \code{feed_params}
+if \code{cohort_level_data} already contains ration quality (see Details).
+Required columns:
 \describe{
 \item{herd_id}{Character. Unique identifier for the herd,
 repeated for each cohort belonging to the same herd.}
@@ -226,7 +229,8 @@ the total ration as a fraction of diet dry matter intake (fraction).
 Must sum to 1 within each herd_id \eqn{\times}{x} cohort combination.}
 }}
 
-\item{feed_params}{data.table. Feed nutritional parameters. Required columns:
+\item{feed_params}{data.table. Feed nutritional parameters. Supply with
+\code{feed_rations}. Required columns:
 \describe{
 \item{feed_id}{Character. Unique identifier for the feed component, used
 to join feed ration data with feed parameter tables.}
@@ -260,8 +264,8 @@ consistently with \code{feed_id}.}
 match \code{feed_id} uniquely if provided.}
 }}
 
-\item{feed_emissions}{data.table. Emission factors of individual feed components with the
-following data requirement:
+\item{feed_emissions}{data.table. Feed production emission factors.
+Required only when \code{emissions_scope = "all"}. Required columns:
 \describe{
 \item{feed_id}{Character. Unique identifier for the feed component, used
 to join feed ration data with feed parameter tables.}
@@ -370,9 +374,25 @@ Set to \code{FALSE} to skip input validation. This is not recommended,
 except for large datasets or repeated runs using inputs that have already
 been validated. A warning is issued when validation is disabled. Invalid
 inputs may lead to incorrect results or calculation errors.}
+
+\item{emissions_scope}{Character. Both options include methane (CH4) from
+enteric fermentation and manure management, as well as direct and indirect
+nitrous oxide (N2O) emissions from manure management.
+\itemize{
+\item \code{"all"} (default) also includes feed production emissions
+and requires the \code{feed_emissions} table.
+\item \code{"direct"} excludes feed production emissions. You can omit
+the \code{feed_emissions} table.
+}}
+
+\item{emission_factors_only}{Logical. Set to \code{TRUE} to stop after
+calculating emission factors for the selected scope. The default
+(\code{FALSE}) also runs production, allocation and aggregation.}
 }
 \value{
-A named list with four elements:
+A named list with four elements. When \code{emission_factors_only = TRUE},
+read the factors from \code{cohort_level_results}. Both \code{allocation_long}
+and \code{aggregation_results} are \code{NULL}.
 \describe{
 \item{cohort_level_results}{A cohort-level \code{data.table} containing the
 original input columns plus all variables generated across the pipeline.
@@ -549,9 +569,13 @@ balance, all scaled to the assessment duration.}
 }
 }
 \description{
-Runs the full GLEAM pipeline from master herd and cohort inputs through all
-modules: herd (optional), weights, ration quality, energy requirements,
-manure emissions, enteric fermentation, nitrogren balance, feed emissions, allocation, and aggregation.
+Runs the full GLEAM pipeline from master herd and cohort inputs through
+optional herd simulation, live weights, ration quality, energy requirements,
+enteric methane, nitrogen balance, manure and feed emissions, production,
+allocation and aggregation. By default (\code{emissions_scope = "all"}),
+GLEAM includes emissions from enteric fermentation, manure management and
+feed production. Set \code{emissions_scope = "direct"} to estimate emissions
+from enteric fermentation and manure management only.
 \if{html}{\out{<br>}}
 \if{html}{\out{<br>}}
 \strong{Common identifiers}:
@@ -601,8 +625,12 @@ The assessment period is specified in days via \code{simulation_duration}
 the cohort workflow and scaled to cohort and herd totals in the final
 aggregation step.
 
-Every cohort and productive phase must have a matching feed ration. The
-pipeline stops and lists any missing combinations before merging rations.
+When using feed tables, supply a matching ration for each cohort and
+productive phase. For \code{emissions_scope = "direct"}, you can instead
+supply six columns in \code{cohort_level_data} and omit both feed tables.
+These columns are \code{ration_gross_energy}, \code{ration_metabolizable_energy},
+\code{ration_nitrogen}, \code{ration_digestibility_fraction},
+\code{ration_urinary_energy_fraction} and \code{ration_ash}.
 
 \subsection{Pipeline sequence}{
 \enumerate{
@@ -611,8 +639,8 @@ pipeline stops and lists any missing combinations before merging rations.
 \code{run_demographic} and \code{run_nondemographic} switches; otherwise
 use supplied tables directly.
 \item Compute cohort weights (\code{\link{run_weights_module}}).
-\item Summarise ration quality (\code{\link{run_ration_quality_module}})
-and merge into the cohort table.
+\item Use the supplied ration quality or calculate it with
+\code{\link{run_ration_quality_module}}.
 \item Compute energy requirements and dry matter intake
 (\code{\link{run_metabolic_energy_req_module}}).
 \item Compute enteric CH4
@@ -621,10 +649,10 @@ and merge into the cohort table.
 (\code{\link{run_nitrogen_balance_module}}).
 \item Compute manure emissions
 (\code{\link{run_emissions_manure_module}}).
-\item Summarise feed production emissions
+\item For \code{emissions_scope = "all"}, summarise feed production emissions
 (\code{\link{run_emissions_ration_module}}) and merge into the cohort
 table.
-\item Compute production outputs
+\item Unless \code{emission_factors_only = TRUE}, compute production outputs
 (\code{\link{run_production_module}}).
 \item Compute allocation (\code{\link{run_allocation_module}}).
 \item Aggregate to herd-level results and CO2-eq
@@ -637,10 +665,12 @@ Use \code{\link{check_required_parameter}} to list required columns before
 preparing inputs for the selected species, cohorts, and herd workflow.
 }
 \examples{
-# Example 1: You do NOT have herd structure — use combined demographic and
+# Example 1: You do NOT have herd structure - use combined demographic and
 # non-demographic cohort input for herd simulation. Pipeline runs herd
 # simulation first, then the rest of the pipeline.
-# The demographic module estimates diverted FN/MN to the non-demographic block.
+# The demographic module supplies juveniles to the FN and MN cohorts.
+
+# Example 1a. Simulate mixed herds and calculate all emissions (the default).
 \dontrun{
 path_run_gleam_examples <- system.file("extdata/run_gleam_examples", package = "gleam")
 
@@ -682,6 +712,19 @@ results <- run_gleam(
   simulation_duration = 365
 )
 names(results)
+
+# Example 1b. Simulate mixed herds and calculate direct emissions only.
+# Keep the feed rations and nutritional parameters. Omit feed_emissions.
+direct <- run_gleam(
+  cohort_level_data = master_chrt_lvl_no_structure_dt,
+  herd_level_data = master_hrd_lvl_dt,
+  feed_rations = feed_rations_chrt_dt,
+  feed_params = feed_params_dt,
+  manure_management_system_fraction = manure_management_system_fraction_dt,
+  manure_management_system_factors = manure_management_system_factors_dt,
+  emissions_scope = "direct"
+)
+head(direct$aggregation_results$results_emissions)
 }
 
 # Example 2: Non-demographic-only simulation of CHK layers and broilers.
@@ -728,7 +771,7 @@ results <- run_gleam(
 names(results)
 }
 
-# Example 3: You already HAVE herd structure — use cohort table and skip herd simulation.
+# Example 3: You already HAVE herd structure - use cohort table and skip herd simulation.
 # Pipeline skips herd simulation and uses this as the starting cohort table.
 # The cohort file already supplies cohort_stock_size and offtake_heads_assessment.
 \dontrun{
@@ -771,6 +814,35 @@ results <- run_gleam(
   show_indicator = TRUE
 )
 names(results)
+}
+
+# Example 4. Calculate direct emissions with supplied herd structure and
+# ration quality. The cohort table already contains all six ration quality
+# columns, so no feed tables are needed.
+\dontrun{
+path_run_modules_examples <- system.file("extdata/run_modules_examples", package = "gleam")
+cohort_dt <- data.table::fread(file.path(
+  path_run_modules_examples, "emissions_direct_input_chrt_structure_ration_quality_data.csv"
+))
+herd_dt <- data.table::fread(file.path(
+  path_run_modules_examples, "emissions_direct_input_hrd_data.csv"
+))
+mms_fraction_dt <- data.table::fread(file.path(
+  path_run_modules_examples, "manure_management_system_fraction.csv"
+))[herd_id \%in\% herd_dt$herd_id]
+mms_factors_dt <- data.table::fread(file.path(
+  path_run_modules_examples, "manure_management_system_factors.csv"
+))[herd_id \%in\% herd_dt$herd_id]
+
+direct <- run_gleam(
+  has_herd_structure = TRUE,
+  cohort_level_data = cohort_dt,
+  herd_level_data = herd_dt,
+  manure_management_system_fraction = mms_fraction_dt,
+  manure_management_system_factors = mms_factors_dt,
+  emissions_scope = "direct"
+)
+head(direct$aggregation_results$results_emissions)
 }
 }
 \seealso{

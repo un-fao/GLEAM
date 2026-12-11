@@ -2,6 +2,13 @@
 
 ## gleam (development version)
 
+- [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
+  now accepts `emissions_scope = "direct"` to estimate emissions from
+  enteric fermentation and manure management only. The default (`"all"`)
+  also includes feed production.
+- Set `emission_factors_only = TRUE` to return emission factors in
+  `cohort_level_results` and skip production, allocation and
+  aggregation.
 - Added `validate_inputs` to
   [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
   and the run modules. Set it to `FALSE` to skip input validation when
@@ -24,19 +31,20 @@
   [`run_emissions_ration_module()`](https://un-fao.github.io/GLEAM/reference/run_emissions_ration_module.md).
   Both functions match rations to emission factors by `feed_id`. If both
   tables supply a name for the same ID, the names must match.
-- A feed with a positive ration share can have zero gross, digestible, or
-  metabolizable energy. Validation warns once per run, listing the
+- A feed with a positive ration share can have zero gross, digestible,
+  or metabolizable energy. Validation warns once per run, listing the
   affected feeds, the zero values used by each species, and each feed’s
   largest share.
 - Ration intake requires positive gross energy and digestibility for
   ruminants and positive metabolizable energy for pigs, camels, and
   chickens. If a required value is zero, the error identifies the herd,
   cohort, and phase when applicable.
-- Validation errors in [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
+- Validation errors in
+  [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
   and individual modules now identify the affected herd by `herd_id`
-  whenever the input can be linked to a herd. Messages include the cohort,
-  phase, or feed where relevant. Feed table checks use the rations to
-  identify the herds using a shared feed.
+  whenever the input can be linked to a herd. Messages include the
+  cohort, phase, or feed where relevant. Feed table checks use the
+  rations to identify the herds using a shared feed.
 - [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
   no longer lists weaning weight for chickens. Chicks diverted to
   fattening start at hatch weight (`live_weight_at_birth`).

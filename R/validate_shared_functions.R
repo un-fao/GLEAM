@@ -1358,10 +1358,10 @@ check_module_input_columns <- function(
     data, required_cols, arg_name, module_filter, cohort_level_data,
     herd_level_data = NULL, input_table_filter = arg_name,
     has_herd_structure_filter = NULL, always_required = character(),
-    function_filter = NULL
+    function_filter = NULL, dependencies = parameter_rules
 ) {
   data <- data.table::as.data.table(data)
-  flags <- unique(parameter_rules$required_if_true)
+  flags <- unique(dependencies$required_if_true)
   context <- get_parameter_context(
     cohort_level_data, herd_level_data,
     c("nondemo_productive_phase_id", flags[nzchar(flags, keepNA = TRUE) %in% TRUE])
@@ -1371,6 +1371,7 @@ check_module_input_columns <- function(
     module_filter = module_filter,
     input_table_filter = input_table_filter,
     has_herd_structure_filter = has_herd_structure_filter,
+    dependencies = dependencies,
     include_conditional = TRUE
   )
   conditional_context <- get_conditional_parameter_context(context, rules)
