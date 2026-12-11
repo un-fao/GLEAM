@@ -274,7 +274,7 @@ Species currently covered in GLEAM
 <span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"devtools"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Install the gleam package from GitHub</span></span>
-<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://devtools.r-lib.org/reference/install-deprecated.html" class="external-link">install_git</a></span><span class="op">(</span><span class="st">"https://github.com/un-fao/GLEAM.git"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/devtools/man/install-deprecated.html" class="external-link">install_git</a></span><span class="op">(</span><span class="st">"https://github.com/un-fao/GLEAM.git"</span><span class="op">)</span></span></code></pre></div>
 <p>The package depends on <code>data.table</code> for all data
 manipulation. All input and output datasets are <code>data.table</code>
 objects throughout the pipeline.</p>
@@ -467,17 +467,20 @@ input data (e.g., feed basket composition or nutritional quality).</p>
 <div class="section level2">
 <h2 id="quick-start">Quick Start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
-<p>The following example runs the full pipeline using the shipped
-<strong>mixed-herd</strong> inputs. Both herd modules are enabled: the
-demographic module simulates the breeding population and calculates
-juvenile diversion into the FN/MN production phases. The non-demographic
-module then simulates those phases. The combined average stock and
-offtake are rescaled to the supplied <code>herd_size_total</code>.</p>
-<p>This example includes all 15 herds. Herd 14 has FN laying hens
-alongside a demographic component; herd 15 has FN/MN meat chickens
-alongside a demographic component. The non-demographic-only example
-below represents these same herd IDs as separate production operations
-without a breeding population.</p>
+<p>This example runs the full GLEAM pipeline for all 15 herds in the
+<strong>mixed-herd</strong> dataset. By default,
+<code><a href="../reference/run_gleam.html">run_gleam()</a></code> includes emissions from enteric fermentation,
+manure management and feed production
+(<code>emissions_scope = "all"</code>).</p>
+<p>The demographic module simulates the breeding population and
+calculates how many juveniles enter the FN and MN cohorts. The
+non-demographic module then simulates their production phases. GLEAM
+rescales the combined average stock and offtake to the supplied
+<code>herd_size_total</code>.</p>
+<p>Herd 14 includes FN laying hens and herd 15 includes FN and MN meat
+chickens. Both herds also have a breeding population. The
+non-demographic-only example below uses the same herd IDs for production
+operations without a breeding population.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://un-fao.github.io/GLEAM/">gleam</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-datatable.com" class="external-link">data.table</a></span><span class="op">)</span></span>
@@ -606,15 +609,41 @@ and <code>run_nondemographic</code> switches have no effect in this
 mode; set both to <code>FALSE</code> to make the example’s intent
 explicit. See <code><a href="../reference/run_gleam.html">?run_gleam</a></code> for the complete call.</p>
 </div>
+<div class="section level4">
+<h4 id="direct-emissions-only">Direct emissions only<a class="anchor" aria-label="anchor" href="#direct-emissions-only"></a>
+</h4>
+<p>Set <code>emissions_scope = "direct"</code> to exclude feed
+production emissions. GLEAM still calculates CH₄ from enteric
+fermentation and manure management, as well as direct and indirect N₂O
+from manure management.</p>
+<p>Reuse the Quick Start inputs and omit <code>feed_emissions</code>.
+Keep <code>feed_rations</code> and <code>feed_params</code> so GLEAM can
+calculate ration quality.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">direct</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/run_gleam.html">run_gleam</a></span><span class="op">(</span></span>
+<span>  cohort_level_data <span class="op">=</span> <span class="va">cohort_dt</span>,</span>
+<span>  herd_level_data <span class="op">=</span> <span class="va">herd_dt</span>,</span>
+<span>  feed_rations <span class="op">=</span> <span class="va">rations_dt</span>,</span>
+<span>  feed_params <span class="op">=</span> <span class="va">feed_params_dt</span>,</span>
+<span>  manure_management_system_fraction <span class="op">=</span> <span class="va">mms_frac_dt</span>,</span>
+<span>  manure_management_system_factors <span class="op">=</span> <span class="va">mms_fact_dt</span>,</span>
+<span>  emissions_scope <span class="op">=</span> <span class="st">"direct"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">direct</span><span class="op">$</span><span class="va">aggregation_results</span><span class="op">$</span><span class="va">results_emissions</span><span class="op">)</span></span></code></pre></div>
+<p>If you only need daily emission factors per animal, add
+<code>emission_factors_only = TRUE</code> and read
+<code>direct$cohort_level_results</code>. See <a href="../reference/run_gleam.html#ref-examples">the run_gleam()
+examples</a> for a chicken simulation and a case with ration quality
+supplied in the cohort table.</p>
+</div>
 </div>
 </div>
 <div class="section level2">
 <h2 id="pipeline-overview">Pipeline Overview<a class="anchor" aria-label="anchor" href="#pipeline-overview"></a>
 </h2>
-<p>The <code><a href="../reference/run_gleam.html">run_gleam()</a></code> function orchestrates the full modelling
-pipeline by calling individual modules in sequence. Each module can also
-be run independently for custom workflows. The pipeline consists of the
-following steps:</p>
+<p>Starting from the master herd and cohort tables, <a href="../reference/run_gleam.html"><code>run_gleam()</code></a> runs the
+modules below in sequence. You can also run each module
+independently.</p>
 <table class="table">
 <colgroup>
 <col width="8%">
@@ -700,6 +729,10 @@ commodity</td>
 </tr>
 </tbody>
 </table>
+<p>With <code>emissions_scope = "direct"</code>, GLEAM skips feed
+production emissions (step 8). You can also skip step 3 by <a href="#input-data">supplying ration quality in the cohort table</a>.</p>
+<p>For either scope, <code>emission_factors_only = TRUE</code> skips
+steps 9 to 11.</p>
 <p>Each module validates its inputs before execution, checking for
 required columns, valid value ranges, and consistency across data
 tables. This ensures that errors are caught early and do not propagate
@@ -710,10 +743,15 @@ before any computation. Constants are centralized in
 <pre><code>run_*_module()          # orchestrator: validates, calls core functions, assembles output
     └─ core_model_*.R     # scientific functions: one exported function per quantity
          └─ validate_*.R  # input guards: called first in every function</code></pre>
-<details open><summary><strong>Overview of the GLEAM pipeline wih the different
-modules:</strong>
-</summary><div style="position:relative; overflow:visible; margin:1em 0;">
-<img src="images/gleamx_package_module_pipeline.png" alt="Overview of the GLEAM pipeline with the different modules" class="module-figure-zoom"><div class="module-figure-hint">
+<details open><summary><strong>Default GLEAM pipeline with all emission sources</strong>
+</summary><p>The diagram shows <code>emissions_scope = "all"</code> and
+<code>emission_factors_only = FALSE</code>. In <code><a href="../reference/run_gleam.html">run_gleam()</a></code>,
+use <code>feed_rations</code> for the table labelled
+<code>rations_share</code> and
+<code>manure_management_system_fraction</code> for the manure system
+fractions.</p>
+<div style="position:relative; overflow:visible; margin:1em 0;">
+<img src="images/gleamx_package_module_pipeline.png" alt="Default GLEAM workflow from herd and cohort inputs to production, allocation and herd-level results" class="module-figure-zoom"><div class="module-figure-hint">
 
 </div>
 </div>
@@ -723,7 +761,7 @@ modules:</strong>
 <p>For custom workflows, research applications, or step-by-step
 debugging, each module can be called independently.</p>
 <p>For example, to compute only metabolic energy requirements:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Load metabolic energy requirements inputs (cohort and herd-level)</span></span>
 <span><span class="va">metabolic_energy_req_chrt_dt</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">fread</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span></span>
 <span>  <span class="st">"extdata/run_modules_examples/metabolic_energy_req_input_chrt_data.csv"</span>,</span>
@@ -750,7 +788,7 @@ vignette</a>.</p>
 scientific functions. These can be called directly for research or
 testing purposes. For example, to compute maintenance energy
 requirements for a single cohort:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">e_maint</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calc_metabolic_energy_req_maintenance.html">calc_metabolic_energy_req_maintenance</a></span><span class="op">(</span></span>
 <span>  species_short              <span class="op">=</span> <span class="st">"CTL"</span>,</span>
 <span>  cohort_short               <span class="op">=</span> <span class="st">"FA"</span>,</span>
@@ -768,6 +806,16 @@ requirements for a single cohort:</p>
 tables. Sample files for all tables are provided in
 <code>inst/extdata/run_gleam_examples/</code> and can be loaded with
 <code><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">data.table::fread()</a></code> as shown in the <a href="#quick-start">Quick Start example</a>.</p>
+<p>With <code>emissions_scope = "direct"</code>, you can omit
+<code>feed_emissions</code>. You can also omit both
+<code>feed_rations</code> and <code>feed_params</code> if
+<code>cohort_level_data</code> contains all six ration quality columns
+for each cohort and productive phase. These are
+<code>ration_gross_energy</code>,
+<code>ration_metabolizable_energy</code>, <code>ration_nitrogen</code>,
+<code>ration_digestibility_fraction</code>,
+<code>ration_urinary_energy_fraction</code> and
+<code>ration_ash</code>.</p>
 <div class="section level3">
 <h3 id="cohort_level_data">cohort_level_data<a class="anchor" aria-label="anchor" href="#cohort_level_data"></a>
 </h3>
@@ -946,7 +994,11 @@ EF4, EF5), and nitrogen volatilisation and leaching fractions.</p>
 <div class="section level2">
 <h2 id="output-structure">Output Structure<a class="anchor" aria-label="anchor" href="#output-structure"></a>
 </h2>
-<p><code><a href="../reference/run_gleam.html">run_gleam()</a></code> returns a named list with four elements:</p>
+<p><code><a href="../reference/run_gleam.html">run_gleam()</a></code> returns a named list with four elements.
+With <code>emission_factors_only = TRUE</code>, the emission factors are
+in <code>cohort_level_results</code>, and both
+<code>allocation_long</code> and <code>aggregation_results</code> are
+<code>NULL</code>.</p>
 <ul>
 <li><p><strong><code>cohort_level_results</code></strong>: A
 cohort-level <code>data.table</code> containing all original input

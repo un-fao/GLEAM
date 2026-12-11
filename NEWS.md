@@ -1,3 +1,11 @@
+# gleam (development version)
+
+- `run_gleam()` now accepts `emissions_scope = "direct"` to estimate emissions
+  from enteric fermentation and manure management only. The default
+  (`"all"`) also includes feed production.
+- Set `emission_factors_only = TRUE` to return emission factors in
+  `cohort_level_results` and skip production, allocation and aggregation.
+
 # gleam 0.8.0
 
 ## New Features

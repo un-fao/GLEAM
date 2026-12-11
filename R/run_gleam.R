@@ -1,8 +1,12 @@
 #' Run the full Global Livestock Environmental Assessment Model (GLEAM) Pipeline
 #'
-#' Runs the full GLEAM pipeline from master herd and cohort inputs through all
-#' modules: herd (optional), weights, ration quality, energy requirements,
-#' manure emissions, enteric fermentation, nitrogren balance, feed emissions, allocation, and aggregation.
+#' Runs the full GLEAM pipeline from master herd and cohort inputs through
+#' optional herd simulation, live weights, ration quality, energy requirements,
+#' enteric methane, nitrogen balance, manure and feed emissions, production,
+#' allocation and aggregation. By default (\code{emissions_scope = "all"}),
+#' GLEAM includes emissions from enteric fermentation, manure management and
+#' feed production. Set \code{emissions_scope = "direct"} to estimate emissions
+#' from enteric fermentation and manure management only.
 #' <br>
 #' <br>
 #' \strong{Common identifiers}:
@@ -208,9 +212,10 @@
 #'       phase 2 for the male non-demographic cohort (`MN`) (days).}
 #'   }
 #'
-#' @param feed_rations data.table. Cohort-level feed ration shares, also used by
-#'   \code{\link{run_ration_quality_module}} and
-#'   \code{\link{run_emissions_ration_module}}. Required columns:
+#' @param feed_rations data.table. Cohort-level feed ration shares.
+#'   For direct emissions, omit both \code{feed_rations} and \code{feed_params}
+#'   if \code{cohort_level_data} already contains ration quality (see Details).
+#'   Required columns:
 #'   \describe{
 #'     \item{herd_id}{Character. Unique identifier for the herd,
 #'       repeated for each cohort belonging to the same herd.}
@@ -236,7 +241,8 @@
 #'       Must sum to 1 within each herd_id \eqn{\times}{x} cohort combination.}
 #'   }
 #'
-#' @param feed_params data.table. Feed nutritional parameters. Required columns:
+#' @param feed_params data.table. Feed nutritional parameters. Supply with
+#'   \code{feed_rations}. Required columns:
 #'   \describe{
 #'     \item{feed_id}{Character. Unique identifier for the feed component, used
 #'       to join feed ration data with feed parameter tables.}
@@ -270,8 +276,8 @@
 #'       match \code{feed_id} uniquely if provided.}
 #'   }
 #'
-#' @param feed_emissions data.table. Emission factors of individual feed components with the
-#'   following data requirement:
+#' @param feed_emissions data.table. Feed production emission factors.
+#'   Required only when \code{emissions_scope = "all"}. Required columns:
 #'   \describe{
 #'     \item{feed_id}{Character. Unique identifier for the feed component, used
 #'       to join feed ration data with feed parameter tables.}
@@ -375,7 +381,23 @@
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
 #'   Defaults to \code{TRUE}.
 #'
-#' @return A named list with four elements:
+#' @param emissions_scope Character. Both options include methane (CH4) from
+#'   enteric fermentation and manure management, as well as direct and indirect
+#'   nitrous oxide (N2O) emissions from manure management.
+#'   \itemize{
+#'     \item \code{"all"} (default) also includes feed production emissions
+#'       and requires the \code{feed_emissions} table.
+#'     \item \code{"direct"} excludes feed production emissions. You can omit
+#'       the \code{feed_emissions} table.
+#'   }
+#'
+#' @param emission_factors_only Logical. Set to \code{TRUE} to stop after
+#'   calculating emission factors for the selected scope. The default
+#'   (\code{FALSE}) also runs production, allocation and aggregation.
+#'
+#' @return A named list with four elements. When \code{emission_factors_only = TRUE},
+#'   read the factors from \code{cohort_level_results}. Both \code{allocation_long}
+#'   and \code{aggregation_results} are \code{NULL}.
 #' \describe{
 #'   \item{cohort_level_results}{A cohort-level \code{data.table} containing the
 #'     original input columns plus all variables generated across the pipeline.
@@ -568,8 +590,12 @@
 #' the cohort workflow and scaled to cohort and herd totals in the final
 #' aggregation step.
 #'
-#' Every cohort and productive phase must have a matching feed ration. The
-#' pipeline stops and lists any missing combinations before merging rations.
+#' When using feed tables, supply a matching ration for each cohort and
+#' productive phase. For \code{emissions_scope = "direct"}, you can instead
+#' supply six columns in \code{cohort_level_data} and omit both feed tables.
+#' These columns are \code{ration_gross_energy}, \code{ration_metabolizable_energy},
+#' \code{ration_nitrogen}, \code{ration_digestibility_fraction},
+#' \code{ration_urinary_energy_fraction} and \code{ration_ash}.
 #'
 #' \subsection{Pipeline sequence}{
 #' \enumerate{
@@ -578,8 +604,8 @@
 #'     \code{run_demographic} and \code{run_nondemographic} switches; otherwise
 #'     use supplied tables directly.
 #'   \item Compute cohort weights (\code{\link{run_weights_module}}).
-#'   \item Summarise ration quality (\code{\link{run_ration_quality_module}})
-#'     and merge into the cohort table.
+#'   \item Use the supplied ration quality or calculate it with
+#'     \code{\link{run_ration_quality_module}}.
 #'   \item Compute energy requirements and dry matter intake
 #'     (\code{\link{run_metabolic_energy_req_module}}).
 #'   \item Compute enteric CH4
@@ -588,10 +614,10 @@
 #'     (\code{\link{run_nitrogen_balance_module}}).
 #'   \item Compute manure emissions
 #'     (\code{\link{run_emissions_manure_module}}).
-#'   \item Summarise feed production emissions
+#'   \item For \code{emissions_scope = "all"}, summarise feed production emissions
 #'     (\code{\link{run_emissions_ration_module}}) and merge into the cohort
 #'     table.
-#'   \item Compute production outputs
+#'   \item Unless \code{emission_factors_only = TRUE}, compute production outputs
 #'     (\code{\link{run_production_module}}).
 #'   \item Compute allocation (\code{\link{run_allocation_module}}).
 #'   \item Aggregate to herd-level results and CO2-eq
@@ -616,10 +642,12 @@
 #' \code{\link{run_aggregation_module}}
 #'
 #' @examples
-#' # Example 1: You do NOT have herd structure — use combined demographic and
+#' # Example 1: You do NOT have herd structure - use combined demographic and
 #' # non-demographic cohort input for herd simulation. Pipeline runs herd
 #' # simulation first, then the rest of the pipeline.
-#' # The demographic module estimates diverted FN/MN to the non-demographic block.
+#' # The demographic module supplies juveniles to the FN and MN cohorts.
+#'
+#' # Example 1a. Simulate mixed herds and calculate all emissions (the default).
 #' \dontrun{
 #' path_run_gleam_examples <- system.file("extdata/run_gleam_examples", package = "gleam")
 #'
@@ -661,6 +689,19 @@
 #'   simulation_duration = 365
 #' )
 #' names(results)
+#'
+#' # Example 1b. Simulate mixed herds and calculate direct emissions only.
+#' # Keep the feed rations and nutritional parameters. Omit feed_emissions.
+#' direct <- run_gleam(
+#'   cohort_level_data = master_chrt_lvl_no_structure_dt,
+#'   herd_level_data = master_hrd_lvl_dt,
+#'   feed_rations = feed_rations_chrt_dt,
+#'   feed_params = feed_params_dt,
+#'   manure_management_system_fraction = manure_management_system_fraction_dt,
+#'   manure_management_system_factors = manure_management_system_factors_dt,
+#'   emissions_scope = "direct"
+#' )
+#' head(direct$aggregation_results$results_emissions)
 #' }
 #'
 #' # Example 2: Non-demographic-only simulation of CHK layers and broilers.
@@ -707,7 +748,7 @@
 #' names(results)
 #' }
 #'
-#' # Example 3: You already HAVE herd structure — use cohort table and skip herd simulation.
+#' # Example 3: You already HAVE herd structure - use cohort table and skip herd simulation.
 #' # Pipeline skips herd simulation and uses this as the starting cohort table.
 #' # The cohort file already supplies cohort_stock_size and offtake_heads_assessment.
 #' \dontrun{
@@ -751,6 +792,35 @@
 #' )
 #' names(results)
 #' }
+#'
+#' # Example 4. Calculate direct emissions with supplied herd structure and
+#' # ration quality. The cohort table already contains all six ration quality
+#' # columns, so no feed tables are needed.
+#' \dontrun{
+#' path_run_modules_examples <- system.file("extdata/run_modules_examples", package = "gleam")
+#' cohort_dt <- data.table::fread(file.path(
+#'   path_run_modules_examples, "emissions_direct_input_chrt_structure_ration_quality_data.csv"
+#' ))
+#' herd_dt <- data.table::fread(file.path(
+#'   path_run_modules_examples, "emissions_direct_input_hrd_data.csv"
+#' ))
+#' mms_fraction_dt <- data.table::fread(file.path(
+#'   path_run_modules_examples, "manure_management_system_fraction.csv"
+#' ))[herd_id %in% herd_dt$herd_id]
+#' mms_factors_dt <- data.table::fread(file.path(
+#'   path_run_modules_examples, "manure_management_system_factors.csv"
+#' ))[herd_id %in% herd_dt$herd_id]
+#'
+#' direct <- run_gleam(
+#'   has_herd_structure = TRUE,
+#'   cohort_level_data = cohort_dt,
+#'   herd_level_data = herd_dt,
+#'   manure_management_system_fraction = mms_fraction_dt,
+#'   manure_management_system_factors = mms_factors_dt,
+#'   emissions_scope = "direct"
+#' )
+#' head(direct$aggregation_results$results_emissions)
+#' }
 #' @export
 run_gleam <- function(
     has_herd_structure = FALSE,
@@ -758,16 +828,18 @@ run_gleam <- function(
     run_nondemographic = TRUE,
     cohort_level_data,
     herd_level_data,
-    feed_rations,
-    feed_params,
-    feed_emissions,
+    feed_rations = NULL,
+    feed_params = NULL,
+    feed_emissions = NULL,
     manure_management_system_fraction,
     manure_management_system_factors,
     simulation_duration = 365,
     global_warming_potential_set = "AR6",
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    emissions_scope = "all",
+    emission_factors_only = FALSE
 ) {
-  nondemographic_cohorts <- setdiff(gleam_cohorts, gleam_cohorts_demographic)
+  emissions_scope <- match.arg(emissions_scope, c("all", "direct"))
 
   # --- Step 1: Validate inputs ------------------------------------------------
   validate_run_gleam_inputs(
@@ -780,7 +852,9 @@ run_gleam <- function(
     manure_management_system_fraction = manure_management_system_fraction,
     manure_management_system_factors = manure_management_system_factors,
     simulation_duration = simulation_duration,
-    global_warming_potential_set = global_warming_potential_set
+    global_warming_potential_set = global_warming_potential_set,
+    emissions_scope = emissions_scope,
+    emission_factors_only = emission_factors_only
   )
 
   # Show progress indicator if requested
@@ -883,32 +957,37 @@ run_gleam <- function(
 
   gleam_chrt_data <- weights_results$cohort_level_results
 
-  # --- Step 4: Summarize feed rations and merge -------------------------------
-  feed_rations_summary <- run_ration_quality_module(
-    rations_share = feed_rations,
-    feed_params = feed_params,
-    show_indicator = show_indicator
-  )
-
+  # --- Step 4: Summarize feed rations or use the supplied ration quality -----
   ration_join_cols <- c("herd_id", "species_short", "cohort_short", "nondemo_productive_phase_id")
-  missing_rations <- gleam_chrt_data[
-    !feed_rations_summary, on = ration_join_cols, ration_join_cols, with = FALSE
-  ]
-  if (nrow(missing_rations) > 0L) {
-    missing_keys <- do.call(paste, c(missing_rations, sep = " / "))
-    cli::cli_abort(
-      "Missing feed rations for cohort rows
-      (herd_id / species_short / cohort_short / nondemo_productive_phase_id):
-      {.val {missing_keys}}. Supply rations for every cohort before running GLEAM."
+  if (!is.null(feed_rations)) {
+    feed_rations_summary <- run_ration_quality_module(
+      rations_share = feed_rations,
+      feed_params = feed_params,
+      show_indicator = show_indicator
+    )
+
+    if (!"nondemo_productive_phase_id" %in% names(feed_rations_summary)) {
+      feed_rations_summary[, nondemo_productive_phase_id := NA_real_]
+    }
+    missing_rations <- gleam_chrt_data[
+      !feed_rations_summary, on = ration_join_cols, ration_join_cols, with = FALSE
+    ]
+    if (nrow(missing_rations) > 0L) {
+      missing_keys <- do.call(paste, c(missing_rations, sep = " / "))
+      cli::cli_abort(
+        "Missing feed rations for cohort rows
+        (herd_id / species_short / cohort_short / nondemo_productive_phase_id):
+        {.val {missing_keys}}. Supply rations for every cohort before running GLEAM."
+      )
+    }
+
+    gleam_chrt_data <- merge(
+      gleam_chrt_data,
+      feed_rations_summary,
+      by = ration_join_cols,
+      all.x = TRUE
     )
   }
-
-  gleam_chrt_data <- merge(
-    gleam_chrt_data,
-    feed_rations_summary,
-    by = ration_join_cols,
-    all.x = TRUE
-  )
 
   # --- Step 5: Run energy requirements and DMI --------------------------------
   gleam_chrt_data <- run_metabolic_energy_req_module(
@@ -940,42 +1019,53 @@ run_gleam <- function(
   )
 
   # --- Step 9: Run feed emissions (diet-level emission factors) ---------------
-  feed_emissions_summary <- run_emissions_ration_module(
-    rations_share = feed_rations,
-    feed_emissions = feed_emissions,
-    show_indicator = show_indicator
-  )
-  gleam_chrt_data <- merge(
-    gleam_chrt_data,
-    feed_emissions_summary,
-    by = c("herd_id", "species_short", "cohort_short", "nondemo_productive_phase_id")
-  )
+  if (emissions_scope == "all") {
+    feed_emissions_summary <- run_emissions_ration_module(
+      rations_share = feed_rations,
+      feed_emissions = feed_emissions,
+      show_indicator = show_indicator
+    )
+    gleam_chrt_data <- merge(
+      gleam_chrt_data,
+      feed_emissions_summary,
+      by = ration_join_cols
+    )
+  }
 
-  # --- Step 10: Run production (milk, fibre, meat) at cohort level ------------
-  gleam_chrt_data <- run_production_module(
-    cohort_level_data = gleam_chrt_data,
-    herd_level_data = gleam_hrd_data,
-    simulation_duration = simulation_duration,
-    show_indicator = show_indicator
-  )
+  allocation_long <- NULL
+  aggregation_results <- NULL
+  if (!emission_factors_only) {
+    # --- Step 10: Run production (milk, fibre, meat) at cohort level ------------
+    gleam_chrt_data <- run_production_module(
+      cohort_level_data = gleam_chrt_data,
+      herd_level_data = gleam_hrd_data,
+      simulation_duration = simulation_duration,
+      show_indicator = show_indicator
+    )
 
-  # --- Step 11: Run allocation (energy allocation terms and commodity shares) ------------
-  allocation_results <- run_allocation_module(
-    cohort_level_data = gleam_chrt_data,
-    herd_level_data = gleam_hrd_data,
-    simulation_duration = simulation_duration,
-    show_indicator = show_indicator
-  )
-  gleam_chrt_data <- allocation_results$cohort_allocation_inputs
+    # --- Step 11: Run allocation (energy allocation terms and commodity shares) ------------
+    allocation_results <- run_allocation_module(
+      cohort_level_data = gleam_chrt_data,
+      herd_level_data = gleam_hrd_data,
+      simulation_duration = simulation_duration,
+      show_indicator = show_indicator
+    )
+    gleam_chrt_data <- allocation_results$cohort_allocation_inputs
+    allocation_long <- allocation_results$allocation_long
+    if (emissions_scope == "direct") {
+      feed_sources <- sapply(gleam_feed_emissions_meta, `[[`, "emissions_source")
+      allocation_long <- allocation_long[!variable_name %in% feed_sources]
+    }
 
-  # --- Step 12: Run aggregation (herd-level totals, allocated emissions in CO2eq) ----
-  aggregation_results <- run_aggregation_module(
-    cohort_level_data = gleam_chrt_data,
-    allocation_herd_long = allocation_results$allocation_long,
-    simulation_duration = simulation_duration,
-    global_warming_potential_set = global_warming_potential_set,
-    show_indicator = show_indicator
-  )
+    # --- Step 12: Run aggregation (herd-level totals, allocated emissions in CO2eq) ----
+    aggregation_results <- run_aggregation_module(
+      cohort_level_data = gleam_chrt_data,
+      allocation_herd_long = allocation_long,
+      simulation_duration = simulation_duration,
+      global_warming_potential_set = global_warming_potential_set,
+      show_indicator = show_indicator
+    )
+  }
 
   # Clear progress indicator if it was shown
   if (show_indicator) {
@@ -988,13 +1078,8 @@ run_gleam <- function(
     list(
       cohort_level_results = gleam_chrt_data,
       herd_level_results = gleam_hrd_data,
-      allocation_long = allocation_results$allocation_long,
-      aggregation_results = list(
-        results_emissions = aggregation_results$results_emissions,
-        results_feed = aggregation_results$results_feed,
-        results_production = aggregation_results$results_production,
-        results_nitrogen = aggregation_results$results_nitrogen
-      )
+      allocation_long = allocation_long,
+      aggregation_results = aggregation_results
     )
   )
 }

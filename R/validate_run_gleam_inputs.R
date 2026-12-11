@@ -26,14 +26,22 @@ validate_run_gleam_inputs <- function(
     has_herd_structure,
     cohort_level_data,
     herd_level_data,
-    feed_rations,
-    feed_params,
-    feed_emissions,
+    feed_rations = NULL,
+    feed_params = NULL,
+    feed_emissions = NULL,
     manure_management_system_fraction,
     manure_management_system_factors,
-    simulation_duration,
-    global_warming_potential_set
+    simulation_duration = 365,
+    global_warming_potential_set = "AR6",
+    emissions_scope = "all",
+    emission_factors_only = FALSE
 ) {
+  if (!is.logical(emission_factors_only) || length(emission_factors_only) != 1L ||
+      is.na(emission_factors_only)) {
+    cli::cli_abort(
+      "{.arg emission_factors_only} must be a single logical value (TRUE or FALSE)."
+    )
+  }
 
   # --- simulation_duration: must be a single positive numeric ------------------
   if (
@@ -80,13 +88,22 @@ validate_run_gleam_inputs <- function(
   if (is.null(herd_level_data) || !is.data.frame(herd_level_data)) {
     cli::cli_abort("{.arg herd_level_data} must be a data frame (e.g. data.table).")
   }
-  if (is.null(feed_rations) || !is.data.frame(feed_rations)) {
+  # Direct emissions can use either feed tables or precomputed ration quality.
+  direct_only <- emissions_scope == "direct"
+  if (direct_only && xor(is.null(feed_rations), is.null(feed_params))) {
+    cli::cli_abort(
+      "Provide {.arg feed_rations} and {.arg feed_params} together, or omit both
+      and supply primary nutritional quality in {.arg cohort_level_data}."
+    )
+  }
+  use_primary_ration_quality <- direct_only && is.null(feed_rations)
+  if (!use_primary_ration_quality && !is.data.frame(feed_rations)) {
     cli::cli_abort("{.arg feed_rations} must be a data frame (e.g. data.table).")
   }
-  if (is.null(feed_params) || !is.data.frame(feed_params)) {
+  if (!use_primary_ration_quality && !is.data.frame(feed_params)) {
     cli::cli_abort("{.arg feed_params} must be a data frame (e.g. data.table).")
   }
-  if (is.null(feed_emissions) || !is.data.frame(feed_emissions)) {
+  if (!direct_only && !is.data.frame(feed_emissions)) {
     cli::cli_abort("{.arg feed_emissions} must be a data frame (e.g. data.table).")
   }
   if (is.null(manure_management_system_fraction) || !is.data.frame(manure_management_system_fraction)) {
@@ -104,6 +121,28 @@ validate_run_gleam_inputs <- function(
       "Missing required columns in {.arg cohort_level_data}: {.val {missing_cohort_cols}}.
       {.var species_short} (e.g. CTL, BFL, SHP) must be present for each cohort."
     )
+  }
+
+  if (direct_only) {
+    if (nrow(cohort_level_data) == 0L) {
+      cli::cli_abort("{.arg cohort_level_data} must contain at least one row.")
+    }
+    validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+    demographic_rows <- cohort_level_data$cohort_short %in% gleam_cohorts_demographic
+    if (any(!is.na(cohort_level_data[["nondemo_productive_phase_id"]][demographic_rows]))) {
+      cli::cli_abort(
+        "{.var nondemo_productive_phase_id} must be missing for demographic cohorts."
+      )
+    }
+    if (!use_primary_ration_quality) {
+      check_required_columns(feed_rations, required_cohort_cols, "feed_rations")
+      demographic_rations <- feed_rations$cohort_short %in% gleam_cohorts_demographic
+      if (any(!is.na(feed_rations[["nondemo_productive_phase_id"]][demographic_rations]))) {
+        cli::cli_abort(
+          "{.var nondemo_productive_phase_id} must be missing for demographic feed rations."
+        )
+      }
+    }
   }
 
   # --- Non-demographic cohort presence must match positive diversion props ----
@@ -141,6 +180,11 @@ validate_run_gleam_inputs <- function(
   }
 
   # --- Block calculated (intermediate) variables in input tables ---------------
+  ration_quality_cols <- c(
+    "ration_gross_energy", "ration_metabolizable_energy", "ration_nitrogen",
+    "ration_digestibility_fraction", "ration_urinary_energy_fraction", "ration_ash"
+  )
+
   # Columns that GLEAM computes; users must not provide them as inputs.
   gleam_calculated_columns <- c(
     # Herd simulation (cohort and herd)
@@ -155,8 +199,7 @@ validate_run_gleam_inputs <- function(
     "meat_production_live_weight_cohort", "meat_production_carcass_weight_cohort",
     "meat_production_bone_free_meat_cohort", "meat_production_protein_cohort",
     # Feed rations (cohort-level outputs merged into pipeline)
-    "ration_gross_energy", "ration_metabolizable_energy", "ration_nitrogen",
-    "ration_digestibility_fraction", "ration_urinary_energy_fraction", "ration_ash",
+    ration_quality_cols,
     # Allocation (cohort-level energy allocation terms)
     "milk_allocation_energy", "meat_allocation_energy", "fibre_allocation_energy",
     "work_allocation_energy", "egg_allocation_energy",
@@ -197,6 +240,20 @@ validate_run_gleam_inputs <- function(
   } else {
     gleam_calculated_columns
   }
+  if (use_primary_ration_quality) {
+    cohort_blocklist <- setdiff(cohort_blocklist, ration_quality_cols)
+    missing_quality_cols <- setdiff(ration_quality_cols, names(cohort_level_data))
+    if (length(missing_quality_cols) > 0L) {
+      cli::cli_abort(
+        "When {.arg feed_rations} and {.arg feed_params} are omitted, supply primary
+        nutritional quality in {.arg cohort_level_data}.
+        Missing required columns: {.val {missing_quality_cols}}."
+      )
+    }
+    for (col in ration_quality_cols) {
+      validate_param_range(cohort_level_data[[col]], arg_name = col)
+    }
+  }
 
   check_no_calculated_columns <- function(data, source_name, blocklist = gleam_calculated_columns) {
     if (is.null(data) || !is.data.frame(data)) return(invisible(NULL))
@@ -212,7 +269,7 @@ validate_run_gleam_inputs <- function(
   check_no_calculated_columns(cohort_level_data, "cohort_level_data", blocklist = cohort_blocklist)
   check_no_calculated_columns(herd_level_data, "herd_level_data")
   check_no_calculated_columns(feed_rations, "feed_rations")
-  check_no_calculated_columns(feed_emissions, "feed_emissions")
+  if (!direct_only) check_no_calculated_columns(feed_emissions, "feed_emissions")
   check_no_calculated_columns(manure_management_system_fraction, "manure_management_system_fraction")
   check_no_calculated_columns(manure_management_system_factors, "manure_management_system_factors")
 
@@ -270,4 +327,6 @@ validate_run_gleam_inputs <- function(
       )
     }
   }
+
+  invisible(NULL)
 }
