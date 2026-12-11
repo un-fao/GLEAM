@@ -22,9 +22,11 @@ The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, an
 Defaults to the Dynmod starting population of 100 juveniles, 50
 sub-adults, and 30 adults for each sex.}
 
-\item{cohort_share_tolerance}{Numeric. Maximum relative daily change in each
-of the six reported cohort shares (fraction), with newborns grouped into juveniles.
-Defaults to \code{0.001} (0.1\%).}
+\item{cohort_share_tolerance}{Numeric. Maximum absolute change in each of the six
+reported cohort shares between one day and the same day a year earlier (fraction of
+the herd), with newborns grouped into juveniles. Defaults to \code{0.001} (0.1 percentage points).
+This bounds the change over one year, not the remaining distance to the settled structure,
+which can be several times larger in slowly converging herds.}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
@@ -44,7 +46,7 @@ Defaults to \code{0.001} (0.1\%).}
 \value{
 A named list with:
 \describe{
-\item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share meets the tolerance (days).}
+\item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share is within the tolerance of its value one year earlier (days). At least 365. A warning is raised when a male cohort cannot reach a fixed share because it empties no faster than the breeding herd shrinks (the simulation then stops once the female cohorts, as shares of the female herd, have settled), or when 100 simulated years are reached.}
 \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where \code{FJ = FB + FJ} and \code{MJ = MB + MJ}) (fraction). Shares should sum to 1.}
 \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}

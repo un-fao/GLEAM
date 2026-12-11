@@ -191,8 +191,10 @@ Internally, the model:
 
 This function advances the demographic system one day at a time using the
 Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
-adults for each sex. It stops when every cohort share changes by at most 0.1\%
-relative to its previous daily value.
+adults for each sex. It stops when every cohort share is
+within 0.1 percentage points of its value one year earlier. If a male cohort
+cannot reach a fixed share (it empties no faster than the breeding herd
+shrinks), it stops once the female cohorts have settled and warns, naming the herd.
 See \code{\link{calc_steady_state_structure}} for these defaults.
 }
 
