@@ -8,7 +8,8 @@ run_production_module(
   cohort_level_data,
   herd_level_data,
   simulation_duration = 365,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -41,7 +42,7 @@ cohort over the assessment period (# heads/assessment period).}
 }}
 
 \item{herd_level_data}{data.table. Herd-level input table (one row per \code{herd_id}) with the following data
-requirement. Milk-related columns and \code{fibre_yield_year} may be omitted
+requirements. Milk-related columns may be omitted
 when the cohort table contains only \code{FN} and \code{MN}:
 \describe{
 \item{herd_id}{Character. Unique identifier for the herd, repeated for each cohort belonging to the same herd.}
@@ -79,7 +80,8 @@ Fat-protein-corrected milk (FPCM), (kg lactose/kg milk). Suggested value = 0.048
 \item{egg_human_consumption_yield}{Numeric. Number of eggs produced for human consumption in one year by hen (eggs/year/animal). Used for \code{CHK}.}
 \item{egg_average_weight}{Numeric. Average egg weight (kg/egg).}
 \item{fibre_yield_year}{Numeric. Annual production yield of fibre, such as wool, cashmere, mohair (kg/head/year).
-Required only for species = CML, SHP, and GTS.}
+Required for CML, SHP, and GTS cohorts FA, FN, FS, MA, MN, and MS.
+For FN and MN, supply a finite nonnegative value.}
 \item{carcass_dressing_fraction}{Numeric. Ratio of a slaughtered animal's carcass weight to its live weight
 (fraction).}
 \item{bone_free_meat_fraction}{Numeric. Ratio of bone-free-meat to carcass weight (fraction).}
@@ -90,6 +92,12 @@ Required only for species = CML, SHP, and GTS.}
 
 \item{show_indicator}{Logical. Whether to display progress indicators during simulation.
 Defaults to \code{TRUE}.}
+
+\item{validate_inputs}{Controls input validation (default \code{TRUE}).
+Set to \code{FALSE} to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.}
 }
 \value{
 A \code{data.table} with the original cohort-level input columns plus the

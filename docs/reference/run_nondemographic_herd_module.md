@@ -19,7 +19,8 @@ run_nondemographic_herd_module(
   cohort_level_data,
   herd_level_data,
   simulation_duration = 365,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -55,8 +56,9 @@ run_nondemographic_herd_module(
   :   Numeric. Fraction of animals dying in the assessed cohort over the
       productive phase for non-demographic cohorts (fraction).
 
-  `cohort_duration_days` is not required for `FN` and `MN` when phase
-  durations are supplied in the herd table.
+  Supply `cohort_duration_days` for phases without a herd-level
+  duration. Each active phase lasts more than one day. Omit the phase 2
+  row for a one-phase cycle.
 
 - herd_level_data:
 
@@ -84,6 +86,10 @@ run_nondemographic_herd_module(
   :   Numeric. Duration of the resting or empty phase between
       non-demographic cycles (days). Use `0` when there is no rest
       between cycles.
+
+  Optional herd-level phase durations take precedence over the
+  corresponding `cohort_duration_days`. The resolved durations are
+  returned on the cohort rows.
 
   `phase1_nondemo_fem_duration_days`
 
@@ -114,6 +120,11 @@ run_nondemographic_herd_module(
   Logical. Whether to display progress indicators during simulation.
   Defaults to `TRUE`.
 
+- validate_inputs:
+
+  Logical. Whether to validate inputs. Defaults to `TRUE`. Setting this
+  to `FALSE` skips input validation and issues a warning.
+
 ## Value
 
 A named list with two elements:
@@ -123,14 +134,6 @@ A named list with two elements:
   A `data.table` with one row per retained herd, non-demographic cohort
   block, and productive phase, containing the original
   `cohort_level_data` columns plus:
-
-  `cohort_duration_days`
-
-  :   Numeric. Amount of time that each animal spends in a specific
-      cohort and production phase (days). For `CHK`, suggested value for
-      `FJ` and `MJ` cohorts: 3 days. Not required for `FN` and `MN` when
-      phase durations are supplied in the herd table; the code fills it
-      from the herd values, which override any cohort values.
 
   `cohort_stock_size_unscaled`
 
@@ -219,9 +222,7 @@ Non-demographic herd dynamics result from:
 
 - mortality during each productive phase (`death_rate`)
 
-- phase duration (`cohort_duration_days`), either supplied directly in
-  the cohort table or derived later from herd-level phase-duration
-  inputs
+- each productive phase duration
 
 - the duration of the resting period between cycles
 
@@ -246,6 +247,7 @@ For each herd and cohort block, the function:
 
 ## See also
 
+[`check_required_parameter`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md),
 [`calc_nondemo_cycle_geometry`](https://un-fao.github.io/GLEAM/reference/calc_nondemo_cycle_geometry.md),
 [`calc_nondemo_start_sizes`](https://un-fao.github.io/GLEAM/reference/calc_nondemo_start_sizes.md),
 [`calc_nondemo_phase`](https://un-fao.github.io/GLEAM/reference/calc_nondemo_phase.md),

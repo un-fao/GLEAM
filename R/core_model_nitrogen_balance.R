@@ -37,7 +37,7 @@ calc_nitrogen_intake <- function(ration_intake, ration_nitrogen) {
   validate_nitrogen_intake_inputs(ration_intake, ration_nitrogen)
 
   nitrogen_intake <- ration_intake * ration_nitrogen
-
+  validate_param_range(nitrogen_intake)
   return(nitrogen_intake)
 }
 
@@ -256,6 +256,7 @@ calc_nitrogen_retention <- function(
     egg_human_consumption_yield, egg_average_weight,
     nondemo_productive_phase_id, is_egg_producing
   )
+  validate_function_required_parameters("calc_nitrogen_retention", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
   if (species_short %in% gleam_species_milk_producers) {
     tissue_n <- ifelse(species_short %in% c("CTL", "BFL"), 0.0326, 0.026)

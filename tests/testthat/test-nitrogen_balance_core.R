@@ -7,6 +7,11 @@ test_that("calc_nitrogen_intake produces expected results", {
   expect_equal(calc_nitrogen_intake(8, 0.1), 0.8) # upper bound
 })
 
+test_that("nitrogen calculations reject infinite intake", {
+  expect_error(calc_nitrogen_intake(Inf, 0), "ration_intake.*out of range")
+  expect_error(calc_nitrogen_excretion("CTL", Inf, 0), "nitrogen_intake.*out of range")
+})
+
 # ---- test calc_nitrogen_retention (cattle) ----
 test_that("retention for cattle: milk + growth add up correctly", {
   # milk_protein_fraction is kg protein/kg milk (0-1); 0.032 = 3.2%
@@ -38,13 +43,13 @@ test_that("retention for cattle: milk + growth add up correctly", {
 test_that("retention for goats includes fibre component", {
   base <- calc_nitrogen_retention(
     "GTS", "FA",
-    milk_protein_fraction = NA_real_, milk_yield_day = NA_real_,
+    milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = 0, fibre_yield_year = 0,
     offspring_per_reproductive_event = 1, reproductive_rate = 1
   )
   with_fibre <- calc_nitrogen_retention(
     "GTS", "FA",
-    milk_protein_fraction = NA_real_, milk_yield_day = NA_real_,
+    milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = 0, fibre_yield_year = 10,
     offspring_per_reproductive_event = 1, reproductive_rate = 1
   )
@@ -55,7 +60,7 @@ test_that("retention for goats includes fibre component", {
 test_that("retention for sheep with only fibre is positive", {
   val <- calc_nitrogen_retention(
     "SHP", "FA",
-    milk_protein_fraction = NA_real_, milk_yield_day = NA_real_,
+    milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = NA_real_, fibre_yield_year = 20,
     offspring_per_reproductive_event = 1, reproductive_rate = 1
   )

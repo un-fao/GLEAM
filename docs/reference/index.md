@@ -5,6 +5,8 @@
 - [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
   : Run the full Global Livestock Environmental Assessment Model (GLEAM)
   Pipeline
+- [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
+  : Check required input parameters
 
 ## Combined herd module
 

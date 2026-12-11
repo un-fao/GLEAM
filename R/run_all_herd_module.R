@@ -31,9 +31,8 @@
 #'         }}
 #'       \item{`cohort_duration_days`}{Numeric. Amount of time that each animal spends
 #'         in a specific cohort and production phase (days). For \code{CHK}, suggested
-#'         value for \code{FJ} and \code{MJ} cohorts: 3 days. Not required for \code{FN}
-#'         and \code{MN} when phase durations are supplied in the herd table; the code
-#'         fills it from the herd values, which override any cohort values.}
+#'         value for \code{FJ} and \code{MJ} cohorts: 3 days. For \code{FN} and
+#'         \code{MN}, supply this value for phases without a herd-level duration.}
 #'       \item{`offtake_rate`}{Numeric. Annual proportion of animals removed
 #'       from the herd for each demographic cohort (fraction).}
 #'       \item{`death_rate`}{Numeric. Fraction of animals dying in the assessed
@@ -117,14 +116,6 @@
 #'       \item{`rest_between_nondemo_cycles_duration`}{Numeric. Duration of the resting
 #'       or empty phase between non-demographic cycles (days). Use \code{0} when there
 #'       is no rest between cycles.}
-#'       \item{`phase1_nondemo_fem_duration_days`}{Numeric. Duration of
-#'       productive phase 1 for the female non-demographic cohort (`FN`) (days).}
-#'       \item{`phase2_nondemo_fem_duration_days`}{Numeric. Duration of
-#'       productive phase 2 for the female non-demographic cohort (`FN`) (days).}
-#'       \item{`phase1_nondemo_mal_duration_days`}{Numeric. Duration of productive phase
-#'       1 for the male nondemographic cohort (\code{MN}) (days).}
-#'       \item{`phase2_nondemo_mal_duration_days`}{Numeric. Duration of
-#'       productive phase 2 for the male non-demographic cohort (`MN`) (days).}
 #'     }
 #'     \item \strong{Case 3 - when `run_demographic = TRUE` and `run_nondemographic = TRUE`:}
 #'     `herd_level_data` must contain the demographic herd inputs required by
@@ -154,20 +145,24 @@
 #'       \item{`rest_between_nondemo_cycles_duration`}{Numeric. Duration of the resting
 #'       or empty phase between non-demographic cycles (days). Use \code{0} when there
 #'       is no rest between cycles.}
-#'       \item{`phase1_nondemo_fem_duration_days`}{Numeric. Duration of
-#'       productive phase 1 for the female non-demographic cohort (`FN`) (days).}
-#'       \item{`phase2_nondemo_fem_duration_days`}{Numeric. Duration of
-#'       productive phase 2 for the female non-demographic cohort (`FN`) (days).}
-#'       \item{`phase1_nondemo_mal_duration_days`}{Numeric. Duration of productive phase
-#'       1 for the male nondemographic cohort (\code{MN}) (days).}
-#'       \item{`phase2_nondemo_mal_duration_days`}{Numeric. Duration of
-#'       productive phase 2 for the male non-demographic cohort (`MN`) (days).}
 #'     }
 #'     In this combined mode, `cohort_stock_fem_annual_nondemo` and
 #'     `cohort_stock_mal_annual_nondemo` are omitted because derived internally from the
 #'     demographic output and therefore do not need to be supplied as primary
 #'     herd-level inputs.
 #'     }
+#'   Optional columns for non-demographic simulation. Supplied values take
+#'   precedence over the corresponding `cohort_duration_days`.
+#'   \describe{
+#'     \item{`phase1_nondemo_fem_duration_days`}{Numeric. Duration of
+#'     productive phase 1 for the female non-demographic cohort (`FN`) (days).}
+#'     \item{`phase2_nondemo_fem_duration_days`}{Numeric. Duration of
+#'     productive phase 2 for the female non-demographic cohort (`FN`) (days).}
+#'     \item{`phase1_nondemo_mal_duration_days`}{Numeric. Duration of productive phase
+#'     1 for the male nondemographic cohort (\code{MN}) (days).}
+#'     \item{`phase2_nondemo_mal_duration_days`}{Numeric. Duration of
+#'     productive phase 2 for the male non-demographic cohort (`MN`) (days).}
+#'   }
 #'
 #' @param simulation_duration Numeric. Length of the assessment period (days).
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
@@ -178,6 +173,9 @@
 #'
 #' @param run_nondemographic Logical. If `TRUE`, run
 #'   [run_nondemographic_herd_module()].
+#'
+#' @param validate_inputs Logical. Whether to validate inputs. Defaults to `TRUE`.
+#'   Setting this to `FALSE` skips input validation and issues a warning.
 #'
 #' @details
 #' The function supports three execution modes:
@@ -204,16 +202,6 @@
 #'     `cohort_stock_fem_annual_nondemo = cohort_stock_annual_nondemographic`
 #'   \item male entrants to `MN` are taken from demographic cohort `MJ` as
 #'     `cohort_stock_mal_annual_nondemo = cohort_stock_annual_nondemographic`
-#' }
-#'
-#' These entrant counts are merged with herd-level non-demographic timing inputs
-#' such as:
-#' \itemize{
-#'   \item `rest_between_nondemo_cycles_duration`
-#'   \item `phase1_nondemo_fem_duration_days`
-#'   \item `phase2_nondemo_fem_duration_days`
-#'   \item `phase1_nondemo_mal_duration_days`
-#'   \item `phase2_nondemo_mal_duration_days`
 #' }
 #'
 #' After the selected modules run, the function combines their cohort-level
@@ -324,6 +312,7 @@
 #' }
 #'
 #' @seealso
+#' [check_required_parameter()],
 #' [run_gleam()],
 #' [run_demographic_herd_module()],
 #' [run_nondemographic_herd_module()],
@@ -413,8 +402,11 @@ run_all_herd_module <- function(
     simulation_duration = 365,
     show_indicator = TRUE,
     run_demographic = TRUE,
-    run_nondemographic = TRUE
+    run_nondemographic = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   
   # --- Step 1: Standardize Input Tables ---------------------------------------
   # Convert supplied inputs to data.table objects
@@ -455,7 +447,8 @@ run_all_herd_module <- function(
       cohort_level_data = cohort_level_data_demographic,
       herd_level_data = herd_level_data,
       simulation_duration = simulation_duration,
-      show_indicator = show_indicator
+      show_indicator = show_indicator,
+      validate_inputs = validate_inputs
     )
     
     # Extract available non-demographic cycle-duration inputs
@@ -514,7 +507,8 @@ run_all_herd_module <- function(
         cohort_level_data = cohort_level_data_nondemographic,
         herd_level_data = herd_level_data_nondemo,
         simulation_duration = simulation_duration,
-        show_indicator = show_indicator
+        show_indicator = show_indicator,
+        validate_inputs = validate_inputs
       )
       
     }

@@ -13,6 +13,7 @@ validate_run_emissions_manure_module_inputs <- function(
     manure_management_system_fraction,
     manure_management_system_factors
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
   # Ensure all inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")
@@ -34,9 +35,12 @@ validate_run_emissions_manure_module_inputs <- function(
     "n2o_ef3", "n2o_ef4", "n2o_ef5", "nitrogen_fracgas", "nitrogen_fracleach"
   )
 
-  check_required_columns(cohort_level_data, required_input_cols, "cohort_level_data")
-  check_required_columns(manure_management_system_fraction, required_fraction_cols, "manure_management_system_fraction")
-  check_required_columns(manure_management_system_factors, required_factors_cols, "manure_management_system_factors")
+  check_module_input_columns(cohort_level_data, required_input_cols, "cohort_level_data", "manure", cohort_level_data)
+  check_module_input_columns(manure_management_system_fraction, required_fraction_cols, "manure_management_system_fraction", "manure", cohort_level_data)
+  check_module_input_columns(
+    manure_management_system_factors, required_factors_cols,
+    "manure_management_system_factors", "manure", cohort_level_data
+  )
 
   # --- Missing key values -----------------------------------------------------
   if (any(is.na(cohort_level_data$herd_id)) ||
@@ -230,14 +234,11 @@ validate_run_emissions_manure_module_inputs <- function(
   }
   missing_pairs <- data.table::fsetdiff(input_pairs, fraction_pairs)
   if (nrow(missing_pairs) > 0) {
-    missing_info <- missing_pairs[
-      ,
-      do.call(paste, c(.SD, sep = " / ")),
-      .SDcols = manure_group_cols
-    ][[1]]
-    cli::cli_abort(
-      "Missing herd/cohort combinations in {.arg manure_management_system_fraction}: {.val {missing_info}}"
-    )
+    missing_keys <- format_missing_row_keys(missing_pairs)
+    cli::cli_abort(c(
+      "Missing herd/cohort combinations in {.arg manure_management_system_fraction}.",
+      "i" = "Missing combinations are {.val {missing_keys}}."
+    ))
   }
 
   missing_in_fraction <- setdiff(input_herd_ids, fraction_herd_ids)

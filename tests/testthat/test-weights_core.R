@@ -86,6 +86,30 @@ test_that("calc_cohort_weights interpolates non-demo female weights across two p
   expect_equal(phase2$live_weight_cohort_potential_final, 100)
 })
 
+test_that("non-demographic weights must be non-negative and strictly increasing", {
+  weights <- function(cohort, start, end) calc_cohort_weights(
+    cohort_short = cohort, nondemo_productive_phase_id = 1,
+    live_weight_female_nondemographic_start = start,
+    live_weight_female_nondemographic_end = end,
+    phase1_nondemo_fem_duration_days = 30, phase2_nondemo_fem_duration_days = 0,
+    live_weight_male_nondemographic_start = start,
+    live_weight_male_nondemographic_end = end,
+    phase1_nondemo_mal_duration_days = 30, phase2_nondemo_mal_duration_days = 0
+  )
+  for (cohort in c("FN", "MN")) {
+    result <- weights(cohort, 0, 20)
+    expect_equal(result$live_weight_cohort_initial, 0)
+    expect_equal(result$live_weight_cohort_potential_final, 20)
+    for (end in c(0, 10, 20)) {
+      expect_error(weights(cohort, 20, end), "nondemographic_end.*must be greater than.*nondemographic_start")
+    }
+    for (invalid in c(-1, Inf)) {
+      expect_error(weights(cohort, invalid, 20), "nondemographic_start.*out of range")
+      expect_error(weights(cohort, 20, invalid), "nondemographic_end.*out of range")
+    }
+  }
+})
+
 test_that("calc_cohort_weights uses full non-demo range when only phase 1 is present", {
   phase1 <- calc_cohort_weights(
     cohort_short = "MN",
@@ -172,11 +196,7 @@ test_that("demographic weights allow missing non-demographic herd columns, inclu
     "live_weight_female_nondemographic_start",
     "live_weight_male_nondemographic_start",
     "live_weight_female_nondemographic_end",
-    "live_weight_male_nondemographic_end",
-    "phase1_nondemo_fem_duration_days",
-    "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days",
-    "phase2_nondemo_mal_duration_days"
+    "live_weight_male_nondemographic_end"
   )
   herd[, (optional_cols) := NULL]
   cohort[, nondemo_productive_phase_id := NULL]
@@ -189,7 +209,7 @@ test_that("demographic weights allow missing non-demographic herd columns, inclu
   expect_false("nondemo_productive_phase_id" %in% names(cohort))
 })
 
-test_that("weights require species_short in the herd table and allow its absence in cohorts", {
+test_that("weights use species_short from either input table", {
   example_path <- system.file("extdata/run_modules_examples", package = "gleam")
   cohort <- data.table::fread(file.path(example_path, "weights_input_chrt_data.csv"))[
     herd_id %in% c(2L, 13L)
@@ -202,12 +222,8 @@ test_that("weights require species_short in the herd table and allow its absence
 
   missing_species <- data.table::copy(herd)
   missing_species[, species_short := NULL]
-  error <- expect_error(
-    run_weights_module(cohort, missing_species, show_indicator = FALSE),
-    "Missing required columns"
-  )
-  expect_match(conditionMessage(error), "herd_level_data", fixed = TRUE)
-  expect_match(conditionMessage(error), "species_short", fixed = TRUE)
+  alternative <- run_weights_module(cohort, missing_species, show_indicator = FALSE)
+  expect_equal(alternative$cohort_level_results, expected$cohort_level_results)
 
   cohort[, species_short := NULL]
   actual <- run_weights_module(cohort, herd, show_indicator = FALSE)
@@ -254,6 +270,35 @@ test_that("calc_avg_weights allows offtake_rate equal to 1 for FN and MN", {
 test_that("calc_daily_weight_gain computes correct value", {
   gain <- calc_daily_weight_gain(300, 100, 100)
   expect_equal(gain, 2)
+})
+
+test_that("non-demographic weights require more than one day in each active phase", {
+  for (cohort in c("FN", "MN")) {
+    expect_error(
+      calc_cohort_weights(
+        cohort_short = cohort, nondemo_productive_phase_id = 1,
+        live_weight_female_nondemographic_start = 20, live_weight_female_nondemographic_end = 30,
+        live_weight_male_nondemographic_start = 20, live_weight_male_nondemographic_end = 30,
+        phase1_nondemo_fem_duration_days = 0, phase2_nondemo_fem_duration_days = 0,
+        phase1_nondemo_mal_duration_days = 0, phase2_nondemo_mal_duration_days = 0
+      ),
+      "phase1_nondemo_.*duration_days.*out of range"
+    )
+    expect_error(
+      calc_cohort_weights(
+        cohort_short = cohort, nondemo_productive_phase_id = 2,
+        live_weight_female_nondemographic_start = 20, live_weight_female_nondemographic_end = 30,
+        live_weight_male_nondemographic_start = 20, live_weight_male_nondemographic_end = 30,
+        phase1_nondemo_fem_duration_days = 20, phase2_nondemo_fem_duration_days = 1,
+        phase1_nondemo_mal_duration_days = 20, phase2_nondemo_mal_duration_days = 1
+      ),
+      "phase2_nondemo_.*duration_days.*out of range"
+    )
+  }
+})
+
+test_that("calc_daily_weight_gain rejects zero duration", {
+  expect_error(calc_daily_weight_gain(20, 20, 0), "cohort_duration_days.*out of range")
 })
 
 test_that("calc_daily_weight_gain returns 0 when weights are equal", {
@@ -308,4 +353,10 @@ test_that("calc_cohort_weights rejects missing live_weight_male_adult for MA", {
     ),
     "Missing required weight inputs"
   )
+})
+
+test_that("invalid scalar weights get validation errors", {
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = c(500, 600)), "single numeric")
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = numeric()), "single numeric")
+  expect_error(calc_cohort_weights(cohort_short = "FA", live_weight_female_adult = "500"), "single numeric")
 })

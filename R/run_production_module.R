@@ -82,6 +82,12 @@
 #' @param show_indicator Logical. Whether to display progress indicators during simulation.
 #'   Defaults to `TRUE`.
 #'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
+#'
 #' @return A `data.table` with the original cohort-level input columns plus the
 #'   following new variables. If \code{nondemo_productive_phase_id} is present in
 #'   the input, the returned table preserves phase-specific rows for \code{FN} and
@@ -164,15 +170,18 @@ run_production_module <- function(
     cohort_level_data,
     herd_level_data,
     simulation_duration = 365,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   cohort_level_data <- data.table::as.data.table(cohort_level_data)
   herd_level_data <- data.table::as.data.table(herd_level_data)
 
   # --- Step 1: Validate inputs ------------------------------------------------
   validate_run_production_module_inputs(cohort_level_data, herd_level_data)
   validate_scalar_numeric(simulation_duration, "simulation_duration")
-  if (simulation_duration <= 0) {
+  if (validation_enabled() && simulation_duration <= 0) {
     cli::cli_abort("{.arg simulation_duration} must be positive.")
   }
 
@@ -185,16 +194,23 @@ run_production_module <- function(
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
 
-  optional_herd_cols <- c(
-    "milk_yield_day", "lactating_females_fraction",
-    "milk_protein_fraction", "milk_fat_fraction", "milk_lactose_fraction",
-    "milk_protein_fraction_standard", "milk_fat_fraction_standard", "milk_lactose_fraction_standard",
-    "fibre_yield_year"
+  cohort_parameters <- get_optional_parameters(
+    cohort_level_data, c("nondemo_productive_phase_id", "is_egg_producing")
   )
-  missing_herd_cols <- setdiff(optional_herd_cols, names(herd_level_data))
-  if (length(missing_herd_cols) > 0) {
-    herd_level_data[, (missing_herd_cols) := NA_real_]
-  }
+
+  # Resolve herd rows and unused inputs once for all requested cohorts.
+  herd_parameters <- get_optional_parameters(
+    herd_level_data, c(
+      "species_short", "milk_yield_day",
+      "lactating_females_fraction", "milk_protein_fraction",
+      "milk_fat_fraction", "milk_lactose_fraction",
+      "milk_protein_fraction_standard", "milk_fat_fraction_standard",
+      "milk_lactose_fraction_standard", "fibre_yield_year",
+      "egg_human_consumption_yield", "egg_average_weight",
+      "carcass_dressing_fraction", "bone_free_meat_fraction",
+      "meat_protein_fraction"
+    ), cohort_level_data
+  )
 
   # --- Step 3: Compute milk production outputs --------------------------------
   milk_output_cols <- c(
@@ -206,18 +222,18 @@ run_production_module <- function(
   cohort_level_data[
     ,
     (milk_output_cols) := calc_milk_production(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      milk_yield_day = herd_level_data[.SD, on = "herd_id", x.milk_yield_day],
+      milk_yield_day = herd_parameters$milk_yield_day[.I],
       simulation_duration = simulation_duration,
       cohort_stock_size = cohort_stock_size,
-      lactating_females_fraction = herd_level_data[.SD, on = "herd_id", x.lactating_females_fraction],
-      milk_protein_fraction = herd_level_data[.SD, on = "herd_id", x.milk_protein_fraction],
-      milk_fat_fraction = herd_level_data[.SD, on = "herd_id", x.milk_fat_fraction],
-      milk_lactose_fraction = herd_level_data[.SD, on = "herd_id", x.milk_lactose_fraction],
-      milk_protein_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_protein_fraction_standard],
-      milk_fat_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_fat_fraction_standard],
-      milk_lactose_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_lactose_fraction_standard]
+      lactating_females_fraction = herd_parameters$lactating_females_fraction[.I],
+      milk_protein_fraction = herd_parameters$milk_protein_fraction[.I],
+      milk_fat_fraction = herd_parameters$milk_fat_fraction[.I],
+      milk_lactose_fraction = herd_parameters$milk_lactose_fraction[.I],
+      milk_protein_fraction_standard = herd_parameters$milk_protein_fraction_standard[.I],
+      milk_fat_fraction_standard = herd_parameters$milk_fat_fraction_standard[.I],
+      milk_lactose_fraction_standard = herd_parameters$milk_lactose_fraction_standard[.I]
     ),
     by = .I
   ]
@@ -233,11 +249,11 @@ run_production_module <- function(
     (egg_output_cols) := calc_egg_production(
       species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      is_egg_producing = is_egg_producing,
-      egg_human_consumption_yield = herd_level_data[.SD, on = "herd_id", x.egg_human_consumption_yield],
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
+      is_egg_producing = cohort_parameters$is_egg_producing[.I],
+      egg_human_consumption_yield = herd_parameters$egg_human_consumption_yield[.I],
       cohort_stock_size = cohort_stock_size,
-      egg_average_weight = herd_level_data[.SD, on = "herd_id", x.egg_average_weight],
+      egg_average_weight = herd_parameters$egg_average_weight[.I],
       simulation_duration = simulation_duration
     ),
     by = .I
@@ -248,9 +264,9 @@ run_production_module <- function(
   cohort_level_data[
     ,
     fibre_production_cohort := calc_fibre_production(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      fibre_yield_year = herd_level_data[.SD, on = "herd_id", x.fibre_yield_year],
+      fibre_yield_year = herd_parameters$fibre_yield_year[.I],
       simulation_duration = simulation_duration,
       cohort_stock_size = cohort_stock_size
     ),
@@ -270,9 +286,9 @@ run_production_module <- function(
     (meat_output_cols) := calc_meat_production(
       offtake_heads_assessment = offtake_heads_assessment,
       live_weight_cohort_at_slaughter = live_weight_cohort_at_slaughter,
-      carcass_dressing_fraction = herd_level_data[.SD, on = "herd_id", x.carcass_dressing_fraction],
-      bone_free_meat_fraction = herd_level_data[.SD, on = "herd_id", x.bone_free_meat_fraction],
-      meat_protein_fraction = herd_level_data[.SD, on = "herd_id", x.meat_protein_fraction]
+      carcass_dressing_fraction = herd_parameters$carcass_dressing_fraction[.I],
+      bone_free_meat_fraction = herd_parameters$bone_free_meat_fraction[.I],
+      meat_protein_fraction = herd_parameters$meat_protein_fraction[.I]
     ),
     by = .I
   ]

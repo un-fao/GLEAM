@@ -11,11 +11,14 @@ validate_run_production_module_inputs <- function(
     cohort_level_data,
     herd_level_data
 ) {
+  if (!validation_enabled()) {
+    normalize_optional_is_egg_producing_column(cohort_level_data)
+    return(invisible(NULL))
+  }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")
   check_data_table(herd_level_data, "herd_level_data")
-  normalize_optional_is_egg_producing_column(cohort_level_data, herd_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -27,28 +30,21 @@ validate_run_production_module_inputs <- function(
     "herd_id", "species_short",
     "carcass_dressing_fraction", "bone_free_meat_fraction", "meat_protein_fraction"
   )
-  if (any(cohort_level_data$cohort_short %in% gleam_cohorts_demographic)) {
-    required_herd_cols <- c(
-      required_herd_cols,
-      "milk_yield_day", "lactating_females_fraction",
-      "milk_protein_fraction", "milk_fat_fraction", "milk_lactose_fraction",
-      "milk_protein_fraction_standard", "milk_fat_fraction_standard", "milk_lactose_fraction_standard",
-      "fibre_yield_year"
-    )
-  }
-  if (any(herd_level_data$species_short == "CHK") &&
-      any(cohort_level_data$is_egg_producing %in% TRUE, na.rm = TRUE)) {
-    required_herd_cols <- c(
-      required_herd_cols, "egg_human_consumption_yield", "egg_average_weight"
-    )
-  }
-  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
-  check_required_columns(herd_level_data, required_herd_cols, "herd_level_data")
+  check_module_input_columns(
+    cohort_level_data, required_cohort_cols, "cohort_level_data",
+    "production", cohort_level_data, herd_level_data
+  )
+  normalize_optional_is_egg_producing_column(cohort_level_data)
+  check_module_input_columns(
+    herd_level_data, required_herd_cols, "herd_level_data",
+    "production", cohort_level_data, herd_level_data,
+    function_filter = "run_production_module"
+  )
 
-  # --- Cohort: valid cohort_short, exactly 6 rows per herd_id -----------------
-  # Must use valid GLEAM cohort codes; each herd must have all 6 cohorts
+  # --- Cohort: valid, unique requested cohorts -----------------
+  # Must use valid GLEAM cohort codes; each requested herd/cohort must be unique
   validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
-  check_cohort_completeness(cohort_level_data, "cohort_level_data")
+  check_cohort_uniqueness(cohort_level_data, "cohort_level_data")
 
   # --- Herd: one row per herd_id -----------------------------------------------
   check_herd_id_unique(herd_level_data, "herd_level_data")

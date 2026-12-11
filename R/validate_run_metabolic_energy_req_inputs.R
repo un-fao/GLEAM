@@ -11,11 +11,14 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     cohort_level_data,
     herd_level_data
 ) {
+  if (!validation_enabled()) {
+    normalize_optional_is_egg_producing_column(cohort_level_data)
+    return(invisible(NULL))
+  }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
   check_data_table(cohort_level_data, "cohort_level_data")
   check_data_table(herd_level_data, "herd_level_data")
-  normalize_optional_is_egg_producing_column(cohort_level_data, herd_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -27,55 +30,33 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     "daily_weight_gain", "cohort_duration_days",
     "ration_digestibility_fraction", "ration_gross_energy", "ration_metabolizable_energy"
   )
-  required_herd_cols <- c(
-    "herd_id", "species_short",
-    required_weaning_weight_column(cohort_level_data, herd_level_data)
-  )
-  cohort_codes_present <- unique(cohort_level_data$cohort_short)
-
-  if (any(cohort_codes_present %in% gleam_cohorts_demographic)) {
+  required_herd_cols <- c("herd_id", "species_short")
+  if (any(cohort_level_data$cohort_short %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
       "age_first_parturition", "lactating_females_fraction", "milk_yield_day", "milk_fat_fraction",
       "non_productive_duration", "pregnancy_duration", "offspring_per_reproductive_event", "death_rate_juvenile",
-      "live_weight_at_birth",
+      "live_weight_at_birth", "live_weight_at_weaning",
       "lactation_duration", "reproductive_rate",
       "draught_work_hours_female", "draught_work_hours_male",
-      "draught_fraction_female", "draught_fraction_male",
-      "fibre_yield_year"
+      "draught_fraction_female", "draught_fraction_male", "fibre_yield_year"
     )
   }
 
-  if (any(herd_level_data$species_short == "CHK")) {
-    required_herd_cols <- c(required_herd_cols, "average_annual_temperature")
-    chicken_rows <- cohort_level_data$herd_id %in%
-      herd_level_data$herd_id[herd_level_data$species_short == "CHK"]
-    if (any(chicken_rows & cohort_level_data$cohort_short == "FA")) {
-      required_herd_cols <- c(
-        required_herd_cols, "egg_average_weight", "reproductive_rate"
-      )
-    }
-
-    if (any(chicken_rows & cohort_level_data$is_egg_producing %in% TRUE)) {
-      required_herd_cols <- c(
-        required_herd_cols,
-        "egg_average_weight",
-        "egg_human_consumption_yield"
-      )
-    }
-  }
-
-  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
-  check_required_columns(
-    herd_level_data,
-    unique(required_herd_cols),
-    "herd_level_data"
+  check_module_input_columns(
+    cohort_level_data, required_cohort_cols, "cohort_level_data",
+    "metabolic_energy", cohort_level_data, herd_level_data
+  )
+  normalize_optional_is_egg_producing_column(cohort_level_data)
+  check_module_input_columns(
+    herd_level_data, required_herd_cols, "herd_level_data",
+    "metabolic_energy", cohort_level_data, herd_level_data
   )
 
-  # --- Cohort: valid cohort_short, exactly 6 rows per herd_id -----------------
-  # Must use valid GLEAM cohort codes; each herd must have all 6 cohorts
+  # --- Cohort: valid, unique requested cohorts -----------------
+  # Must use valid GLEAM cohort codes; each requested herd/cohort must be unique
   validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
-  check_cohort_completeness(cohort_level_data, "cohort_level_data")
+  check_cohort_uniqueness(cohort_level_data, "cohort_level_data")
 
   # --- Herd: one row per herd_id, valid species_short -------------------------
   check_herd_id_unique(herd_level_data, "herd_level_data")
@@ -110,35 +91,11 @@ validate_run_metabolic_energy_req_module_inputs <- function(
     )
   }
 
-  # live_weight_cohort_initial <= live_weight_cohort_average <= live_weight_cohort_final (skip if any NA)
-  inconsistent_weights <- cohort_level_data[
-    !is.na(live_weight_cohort_initial) & !is.na(live_weight_cohort_average) & !is.na(live_weight_cohort_final) &
-      (live_weight_cohort_initial > live_weight_cohort_average | live_weight_cohort_average > live_weight_cohort_final),
-    .(herd_id, cohort_short)
+  # Preserve the existing complete-case condition for the three weight inputs.
+  context <- get_parameter_context(cohort_level_data, herd_level_data)
+  complete_weights <- cohort_level_data[
+    !is.na(live_weight_cohort_initial) & !is.na(live_weight_cohort_average) & !is.na(live_weight_cohort_final)
   ]
-  if (nrow(inconsistent_weights) > 0) {
-    bad_info <- inconsistent_weights[, paste0(herd_id, " / ", cohort_short)]
-    cli::cli_abort(
-      "For each row, {.field live_weight_cohort_initial} <= {.field live_weight_cohort_average} <= {.field live_weight_cohort_final} must hold.
-      Violation(s): {.val {bad_info}}"
-    )
-  }
-
-  # --- Numeric consistency (herd-level) ----------------------------------------
-  # live_weight_at_birth < live_weight_at_weaning where both present (strict)
-  if (all(c("live_weight_at_birth", "live_weight_at_weaning") %in% names(herd_level_data))) {
-    bad_birth_weaning <- herd_level_data[
-      !is.na(live_weight_at_birth) &
-        !is.na(live_weight_at_weaning) &
-        live_weight_at_birth >= live_weight_at_weaning &
-        species_short != "CHK",
-      herd_id
-    ]
-    if (length(bad_birth_weaning) > 0) {
-      cli::cli_abort(
-        "For each herd, {.field live_weight_at_birth} must be strictly less than {.field live_weight_at_weaning}.
-        Violation(s) for herd_id: {.val {bad_birth_weaning}}"
-      )
-    }
-  }
+  check_contextual_parameter_ranges(complete_weights, context, "run_metabolic_energy_req_module")
+  check_contextual_parameter_ranges(herd_level_data, context, "run_metabolic_energy_req_module")
 }

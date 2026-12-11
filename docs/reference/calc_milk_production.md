@@ -12,16 +12,16 @@ mass, milk protein, and fat-protein-corrected milk (FPCM)
 calc_milk_production(
   species_short,
   cohort_short,
-  milk_yield_day,
+  milk_yield_day = NA_real_,
   simulation_duration,
-  cohort_stock_size,
-  lactating_females_fraction,
-  milk_protein_fraction,
-  milk_fat_fraction,
-  milk_lactose_fraction,
-  milk_protein_fraction_standard,
-  milk_fat_fraction_standard,
-  milk_lactose_fraction_standard
+  cohort_stock_size = NA_real_,
+  lactating_females_fraction = NA_real_,
+  milk_protein_fraction = NA_real_,
+  milk_fat_fraction = NA_real_,
+  milk_lactose_fraction = NA_real_,
+  milk_protein_fraction_standard = NA_real_,
+  milk_fat_fraction_standard = NA_real_,
+  milk_lactose_fraction_standard = NA_real_
 )
 ```
 
@@ -73,7 +73,8 @@ calc_milk_production(
   milk-producing animals during the assessment period, divided by the
   number of milk-producing animals, and the length of the assessment
   period (days). Required only for species = CML, CTL, BFL, SHP, and
-  GTS.
+  GTS. For adult females, must be greater than zero when
+  `lactating_females_fraction` is greater than zero.
 
 - simulation_duration:
 
@@ -92,12 +93,14 @@ calc_milk_production(
 - milk_protein_fraction:
 
   Numeric. Milk protein fraction (kg protein/kg milk). Required only for
-  species = CML, CTL, BFL, SHP, and GTS.
+  species = CML, CTL, BFL, SHP, and GTS. For adult females, must be
+  greater than zero when `milk_yield_day` is greater than zero.
 
 - milk_fat_fraction:
 
   Numeric. Milk fat fraction (kg fat/kg milk). Required only for species
-  = CML, CTL, BFL, SHP, and GTS.
+  = CML, CTL, BFL, SHP, and GTS. For adult females, must be greater than
+  zero when `milk_yield_day` is greater than zero.
 
 - milk_lactose_fraction:
 

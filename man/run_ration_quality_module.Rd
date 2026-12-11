@@ -4,7 +4,12 @@
 \alias{run_ration_quality_module}
 \title{Run Ration Quality Module Pipeline}
 \usage{
-run_ration_quality_module(rations_share, feed_params, show_indicator = TRUE)
+run_ration_quality_module(
+  rations_share,
+  feed_params,
+  show_indicator = TRUE,
+  validate_inputs = TRUE
+)
 }
 \arguments{
 \item{rations_share}{data.table. Cohort-level feed ration composition shares with the
@@ -53,7 +58,7 @@ minimum data requirement:
 to join feed ration data with feed parameter tables.}
 \item{feed_gross_energy}{Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).}
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.}
 \item{feed_digestible_energy_ruminant}{Numeric. Digestible energy content of
 a feed component for ruminants, representing the energy absorbed by the animal
 after fecal losses (MJ/kg DM).}
@@ -84,6 +89,12 @@ reporting). If provided, it should uniquely identify the same feed component as 
 
 \item{show_indicator}{Logical. Whether to display progress indicators during calculations.
 Defaults to \code{TRUE}.}
+
+\item{validate_inputs}{Controls input validation (default \code{TRUE}).
+Set to \code{FALSE} to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.}
 }
 \value{
 data.table. Cohort-level nutritional metrics summarized by \code{herd_id},

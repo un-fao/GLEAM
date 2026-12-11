@@ -20,7 +20,8 @@ calc_nondemo_cycle_geometry(
 - phase1_nondemo_duration:
 
   Numeric. Duration of productive phase 1 for the assessed
-  nondemographic cohort (`FN` or `MN`) (days). Must be at least `1` day.
+  nondemographic cohort (`FN` or `MN`) (days). Must be finite and at
+  least 1 day.
 
 - phase2_nondemo_duration:
 

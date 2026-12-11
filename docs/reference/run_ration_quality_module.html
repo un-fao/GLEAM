@@ -49,7 +49,12 @@ parameters.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">run_ration_quality_module</span><span class="op">(</span><span class="va">rations_share</span>, <span class="va">feed_params</span>, show_indicator <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">run_ration_quality_module</span><span class="op">(</span></span>
+<span>  <span class="va">rations_share</span>,</span>
+<span>  <span class="va">feed_params</span>,</span>
+<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -115,7 +120,7 @@ to join feed ration data with feed parameter tables.</p></dd>
 <dt>feed_gross_energy</dt>
 <dd><p>Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).</p></dd>
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.</p></dd>
 
 <dt>feed_digestible_energy_ruminant</dt>
 <dd><p>Numeric. Digestible energy content of
@@ -172,6 +177,14 @@ reporting). If provided, it should uniquely identify the same feed component as 
 <dt id="arg-show-indicator">show_indicator<a class="anchor" aria-label="anchor" href="#arg-show-indicator"></a></dt>
 <dd><p>Logical. Whether to display progress indicators during calculations.
 Defaults to <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Controls input validation (default <code>TRUE</code>).
+Set to <code>FALSE</code> to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -11,6 +11,7 @@ validate_run_ration_quality_module_inputs <- function(
     rations_share,
     feed_params
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
   if (!data.table::is.data.table(rations_share)) {
     cli::cli_abort("{.arg rations_share} must be a data.table.")
@@ -40,19 +41,19 @@ validate_run_ration_quality_module_inputs <- function(
     "feed_ash"
   )
 
-  missing_rations_cols <- setdiff(required_rations_cols, names(rations_share))
-  if (length(missing_rations_cols) > 0) {
-    cli::cli_abort(
-      "Missing required columns in {.arg rations_share}: {.val {missing_rations_cols}}"
-    )
-  }
-
-  missing_feed_cols <- setdiff(required_feed_cols, names(feed_params))
-  if (length(missing_feed_cols) > 0) {
-    cli::cli_abort(
-      "Missing required columns in {.arg feed_params}: {.val {missing_feed_cols}}"
-    )
-  }
+  check_module_input_columns(
+    rations_share, required_rations_cols, "rations_share", "ration_quality",
+    rations_share, input_table_filter = "feed_rations"
+  )
+  check_module_input_columns(
+    feed_params, required_feed_cols, "feed_params", "ration_quality", rations_share
+  )
+  used_feed_params <- feed_params[feed_id %in% rations_share$feed_id]
+  validate_param_range(
+    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
+    "feed_gross_energy"
+  )
+  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
 
   # --- Ration share consistency ------------------------------------------------
   ration_group_cols <- c("herd_id", "species_short", "cohort_short")

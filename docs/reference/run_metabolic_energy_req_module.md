@@ -10,7 +10,8 @@ energy partitioning functions.
 run_metabolic_energy_req_module(
   cohort_level_data,
   herd_level_data,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -187,7 +188,7 @@ run_metabolic_energy_req_module(
 
   :   Numeric. Period during which the animal is not performing any
       productive physiological function such as pregnancy or lactation
-      (days). Required only for PGS.
+      (days). Required only for `PGS` `FA`.
 
   pregnancy_duration
 
@@ -217,7 +218,7 @@ run_metabolic_energy_req_module(
 
   :   Numeric. Duration of the lactation period, defined as the number
       of days during which the animal is lactating (days). Required only
-      for PGS.
+      for `PGS` `FA`.
 
   reproductive_rate
 
@@ -270,6 +271,14 @@ run_metabolic_energy_req_module(
 
   Logical. Whether to display progress indicators during simulation.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

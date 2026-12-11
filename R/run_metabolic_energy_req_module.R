@@ -82,6 +82,12 @@
 #' @param show_indicator Logical. Whether to display progress indicators during simulation.
 #'   Defaults to `TRUE`.
 #'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
+#'
 #' @return A `data.table` with the original cohort-level input columns plus the following
 #'   new variables. If \code{nondemo_productive_phase_id} is present in the input,
 #'   the returned table preserves phase-specific rows for \code{FN} and \code{MN}:
@@ -183,8 +189,11 @@
 run_metabolic_energy_req_module <- function(
     cohort_level_data,
     herd_level_data,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   cohort_level_data <- data.table::as.data.table(cohort_level_data)
   herd_level_data <- data.table::as.data.table(herd_level_data)
 
@@ -202,24 +211,47 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
 
+  # Resolve herd rows and unused inputs once for all requested cohorts.
+  herd_parameters <- get_optional_parameters(
+    herd_level_data, c(
+      "species_short", "lactating_females_fraction",
+      "age_first_parturition", "milk_yield_day",
+      "milk_fat_fraction", "non_productive_duration",
+      "pregnancy_duration", "offspring_per_reproductive_event",
+      "death_rate_juvenile", "live_weight_at_birth",
+      "live_weight_at_weaning", "lactation_duration",
+      "reproductive_rate", "draught_work_hours_female",
+      "draught_work_hours_male", "draught_fraction_female",
+      "draught_fraction_male", "fibre_yield_year",
+      "average_annual_temperature", "egg_average_weight", "egg_human_consumption_yield"
+    ), cohort_level_data
+  )
+  cohort_parameters <- get_optional_parameters(
+    cohort_level_data, c(
+      "offtake_rate", "low_activity_fraction",
+      "high_activity_fraction", "cohort_duration_days",
+      "nondemo_productive_phase_id", "is_egg_producing"
+    )
+  )
+
   # --- Step 3: Maintenance energy (MJ/day) ------------------------------------
   cohort_level_data[
     ,
     metabolic_energy_req_maintenance := calc_metabolic_energy_req_maintenance(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       live_weight_cohort_average = live_weight_cohort_average,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      lactating_females_fraction = herd_level_data[.SD, on = "herd_id", x.lactating_females_fraction],
-      offtake_rate = offtake_rate,
-      age_first_parturition = herd_level_data[.SD, on = "herd_id", x.age_first_parturition],
-      average_annual_temperature = herd_level_data[.SD, on = "herd_id", x.average_annual_temperature],
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
+      lactating_females_fraction = herd_parameters$lactating_females_fraction[.I],
+      offtake_rate = cohort_parameters$offtake_rate[.I],
+      age_first_parturition = herd_parameters$age_first_parturition[.I],
+      average_annual_temperature = herd_parameters$average_annual_temperature[.I],
       lower_critical_temperature = ifelse(
-        herd_level_data[.SD, on = "herd_id", x.species_short] == "CHK",
+        herd_parameters$species_short[.I] == "CHK",
         18.89,
         NA_real_
       ),
-      is_egg_producing = is_egg_producing
+      is_egg_producing = cohort_parameters$is_egg_producing[.I]
     ),
     by = .I
   ]
@@ -228,12 +260,12 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_activity := calc_metabolic_energy_req_activity(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
       live_weight_cohort_average = live_weight_cohort_average,
-      low_activity_fraction = low_activity_fraction,
-      high_activity_fraction = high_activity_fraction
+      low_activity_fraction = cohort_parameters$low_activity_fraction[.I],
+      high_activity_fraction = cohort_parameters$high_activity_fraction[.I]
     ),
     by = .I
   ]
@@ -242,17 +274,17 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_growth := calc_metabolic_energy_req_growth(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
       live_weight_cohort_average = live_weight_cohort_average,
       live_weight_cohort_final = live_weight_cohort_final,
       live_weight_cohort_initial = live_weight_cohort_initial,
       live_weight_mature_stage = live_weight_mature_stage,
       daily_weight_gain = daily_weight_gain,
-      offtake_rate = offtake_rate,
-      cohort_duration_days = cohort_duration_days,
-      is_egg_producing = is_egg_producing
+      offtake_rate = cohort_parameters$offtake_rate[.I],
+      cohort_duration_days = cohort_parameters$cohort_duration_days[.I],
+      is_egg_producing = cohort_parameters$is_egg_producing[.I]
     ),
     by = .I
   ]
@@ -261,19 +293,19 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_lactation := calc_metabolic_energy_req_lactation(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      lactating_females_fraction = herd_level_data[.SD, on = "herd_id", x.lactating_females_fraction],
-      milk_yield_day = herd_level_data[.SD, on = "herd_id", x.milk_yield_day],
-      milk_fat_fraction = herd_level_data[.SD, on = "herd_id", x.milk_fat_fraction],
-      non_productive_duration = herd_level_data[.SD, on = "herd_id", x.non_productive_duration],
-      pregnancy_duration = herd_level_data[.SD, on = "herd_id", x.pregnancy_duration],
-      offspring_per_reproductive_event = herd_level_data[.SD, on = "herd_id", x.offspring_per_reproductive_event],
-      death_rate_juvenile = herd_level_data[.SD, on = "herd_id", x.death_rate_juvenile],
-      live_weight_at_birth = herd_level_data[.SD, on = "herd_id", x.live_weight_at_birth],
-      live_weight_at_weaning = herd_level_data[.SD, on = "herd_id", x.live_weight_at_weaning],
-      lactation_duration = herd_level_data[.SD, on = "herd_id", x.lactation_duration],
-      reproductive_rate = herd_level_data[.SD, on = "herd_id", x.reproductive_rate]
+      lactating_females_fraction = herd_parameters$lactating_females_fraction[.I],
+      milk_yield_day = herd_parameters$milk_yield_day[.I],
+      milk_fat_fraction = herd_parameters$milk_fat_fraction[.I],
+      non_productive_duration = herd_parameters$non_productive_duration[.I],
+      pregnancy_duration = herd_parameters$pregnancy_duration[.I],
+      offspring_per_reproductive_event = herd_parameters$offspring_per_reproductive_event[.I],
+      death_rate_juvenile = herd_parameters$death_rate_juvenile[.I],
+      live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
+      live_weight_at_weaning = herd_parameters$live_weight_at_weaning[.I],
+      lactation_duration = herd_parameters$lactation_duration[.I],
+      reproductive_rate = herd_parameters$reproductive_rate[.I]
     ),
     by = .I
   ]
@@ -282,13 +314,13 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_work := calc_metabolic_energy_req_work(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
-      draught_work_hours_female = herd_level_data[.SD, on = "herd_id", x.draught_work_hours_female],
-      draught_work_hours_male = herd_level_data[.SD, on = "herd_id", x.draught_work_hours_male],
-      draught_fraction_female = herd_level_data[.SD, on = "herd_id", x.draught_fraction_female],
-      draught_fraction_male = herd_level_data[.SD, on = "herd_id", x.draught_fraction_male]
+      draught_work_hours_female = herd_parameters$draught_work_hours_female[.I],
+      draught_work_hours_male = herd_parameters$draught_work_hours_male[.I],
+      draught_fraction_female = herd_parameters$draught_fraction_female[.I],
+      draught_fraction_male = herd_parameters$draught_fraction_male[.I]
     ),
     by = .I
   ]
@@ -297,9 +329,9 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_fibre_production := calc_metabolic_energy_req_fibre(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      fibre_yield_year = herd_level_data[.SD, on = "herd_id", x.fibre_yield_year]
+      fibre_yield_year = herd_parameters$fibre_yield_year[.I]
     ),
     by = .I
   ]
@@ -308,13 +340,13 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_egg_deposition := calc_metabolic_energy_req_eggs(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      egg_human_consumption_yield = herd_level_data[.SD, on = "herd_id", x.egg_human_consumption_yield],
-      egg_average_weight = herd_level_data[.SD, on = "herd_id", x.egg_average_weight],
-      reproductive_rate = herd_level_data[.SD, on = "herd_id", x.reproductive_rate],
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      is_egg_producing = is_egg_producing
+      egg_human_consumption_yield = herd_parameters$egg_human_consumption_yield[.I],
+      egg_average_weight = herd_parameters$egg_average_weight[.I],
+      reproductive_rate = herd_parameters$reproductive_rate[.I],
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
+      is_egg_producing = cohort_parameters$is_egg_producing[.I]
     ),
     by = .I
   ]
@@ -323,16 +355,16 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_pregnancy := calc_metabolic_energy_req_pregnancy(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
-      reproductive_rate = herd_level_data[.SD, on = "herd_id", x.reproductive_rate],
-      offspring_per_reproductive_event = herd_level_data[.SD, on = "herd_id", x.offspring_per_reproductive_event],
-      pregnancy_duration = herd_level_data[.SD, on = "herd_id", x.pregnancy_duration],
-      non_productive_duration = herd_level_data[.SD, on = "herd_id", x.non_productive_duration],
-      lactation_duration = herd_level_data[.SD, on = "herd_id", x.lactation_duration],
-      cohort_duration_days = cohort_duration_days,
-      offtake_rate = offtake_rate
+      reproductive_rate = herd_parameters$reproductive_rate[.I],
+      offspring_per_reproductive_event = herd_parameters$offspring_per_reproductive_event[.I],
+      pregnancy_duration = herd_parameters$pregnancy_duration[.I],
+      non_productive_duration = herd_parameters$non_productive_duration[.I],
+      lactation_duration = herd_parameters$lactation_duration[.I],
+      cohort_duration_days = cohort_parameters$cohort_duration_days[.I],
+      offtake_rate = cohort_parameters$offtake_rate[.I]
     ),
     by = .I
   ]
@@ -341,7 +373,7 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     net_energy_maintenance_digestible_energy_ratio := calc_rem_maintenance(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       ration_digestibility_fraction = ration_digestibility_fraction
     ),
     by = .I
@@ -350,7 +382,7 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     net_energy_growth_digestible_energy_ratio := calc_reg_growth(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       ration_digestibility_fraction = ration_digestibility_fraction
     ),
     by = .I
@@ -360,7 +392,7 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     metabolic_energy_req_total := calc_total_metabolic_energy_req(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
       metabolic_energy_req_activity = metabolic_energy_req_activity,
       metabolic_energy_req_lactation = metabolic_energy_req_lactation,
@@ -380,7 +412,7 @@ run_metabolic_energy_req_module <- function(
   cohort_level_data[
     ,
     ration_intake := calc_ration_intake(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       metabolic_energy_req_total = metabolic_energy_req_total,
       ration_gross_energy = ration_gross_energy,
       ration_metabolizable_energy = ration_metabolizable_energy

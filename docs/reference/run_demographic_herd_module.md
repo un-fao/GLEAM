@@ -20,7 +20,8 @@ run_demographic_herd_module(
   max_simulation_years = 100,
   min_lambda_change = 1e-09,
   show_indicator = TRUE,
-  simulation_duration = 365
+  simulation_duration = 365,
+  validate_inputs = TRUE
 )
 ```
 
@@ -146,6 +147,14 @@ run_demographic_herd_module(
 - simulation_duration:
 
   Numeric. Length of the assessment period (days).
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

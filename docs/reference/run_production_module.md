@@ -12,7 +12,8 @@ run_production_module(
   cohort_level_data,
   herd_level_data,
   simulation_duration = 365,
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -79,9 +80,8 @@ run_production_module(
 - herd_level_data:
 
   data.table. Herd-level input table (one row per `herd_id`) with the
-  following data requirement. Milk-related columns and
-  `fibre_yield_year` may be omitted when the cohort table contains only
-  `FN` and `MN`:
+  following data requirements. Milk-related columns may be omitted when
+  the cohort table contains only `FN` and `MN`:
 
   herd_id
 
@@ -168,8 +168,9 @@ run_production_module(
   fibre_yield_year
 
   :   Numeric. Annual production yield of fibre, such as wool, cashmere,
-      mohair (kg/head/year). Required only for species = CML, SHP, and
-      GTS.
+      mohair (kg/head/year). Required for CML, SHP, and GTS cohorts FA,
+      FN, FS, MA, MN, and MS. For FN and MN, supply a finite nonnegative
+      value.
 
   carcass_dressing_fraction
 
@@ -193,6 +194,14 @@ run_production_module(
 
   Logical. Whether to display progress indicators during simulation.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

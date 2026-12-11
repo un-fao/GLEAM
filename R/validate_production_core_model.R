@@ -18,6 +18,7 @@ validate_milk_outputs_inputs <- function(
     milk_fat_fraction_standard,
     milk_lactose_fraction_standard
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
   validate_cohort_code(cohort_short)
   
@@ -27,23 +28,28 @@ validate_milk_outputs_inputs <- function(
     validate_scalar_numeric(simulation_duration)
     validate_scalar_numeric(cohort_stock_size)
 
-    # Range checks via parameter_ranges
-    validate_param_range(milk_yield_day)
-    validate_param_range(lactating_females_fraction)
-    validate_param_range(milk_protein_fraction)
-    validate_param_range(milk_fat_fraction)
-    validate_param_range(milk_lactose_fraction)
-    validate_param_range(milk_protein_fraction_standard)
-    validate_param_range(milk_fat_fraction_standard)
-    validate_param_range(milk_lactose_fraction_standard)
+    # Range checks via parameter_rules
+    validate_param_range(milk_yield_day, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(lactating_females_fraction, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_protein_fraction, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_fat_fraction, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_lactose_fraction, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_protein_fraction_standard, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_fat_fraction_standard, species_filter = species_short, cohort_filter = cohort_short)
+    validate_param_range(milk_lactose_fraction_standard, species_filter = species_short, cohort_filter = cohort_short)
+    validate_parameter_relations(list(
+      lactating_females_fraction = lactating_females_fraction,
+      milk_yield_day = milk_yield_day,
+      milk_fat_fraction = milk_fat_fraction,
+      milk_protein_fraction = milk_protein_fraction
+    ), "calc_milk_production", species_short, cohort_short)
     }
   }
 }
 
 #' Validate inputs for calc_fibre_production
 #'
-#' Fibre calculations are only used for cohorts FA, FS, MA, MS. Validation of
-#' fibre-related parameters and ranges is performed only for those cohorts.
+#' Validate inputs for fibre-producing species and cohorts FA, FN, FS, MA, MN, MS.
 #'
 #' @noRd
 validate_fibre_output_inputs <- function(
@@ -53,19 +59,16 @@ validate_fibre_output_inputs <- function(
     simulation_duration,
     cohort_stock_size
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
 
   validate_cohort_code(cohort_short)
-  
-  if (species_short %in% c("GTS", "SHP", "CML")) {
-    if (cohort_short %in% c("FA", "FS", "MA", "MS")) {
-    # Scalar numeric inputs (only used for fibre-producing cohorts)
+
+  if (species_short %in% c("GTS", "SHP", "CML") &&
+      cohort_short %in% c("FA", "FN", "FS", "MA", "MN", "MS")) {
     validate_scalar_numeric(simulation_duration)
     validate_scalar_numeric(cohort_stock_size)
-
-    # Range checks via parameter_ranges
-    validate_param_range(fibre_yield_year)
-    }
-    }
+    validate_param_range(fibre_yield_year, species_filter = species_short, cohort_filter = cohort_short)
+  }
 }
 
 #' Validate inputs for calc_egg_production
@@ -82,6 +85,7 @@ validate_egg_output_inputs <- function(
     nondemo_productive_phase_id = NA_real_,
     is_egg_producing = FALSE
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
   validate_cohort_code(cohort_short)
   validate_is_egg_producing_flag(
@@ -95,13 +99,12 @@ validate_egg_output_inputs <- function(
 
   validate_scalar_numeric(egg_human_consumption_yield)
   validate_param_range(cohort_stock_size)
-  validate_positive_numeric(egg_average_weight)
+  validate_scalar_numeric(egg_average_weight)
+  validate_param_range(egg_average_weight)
   validate_scalar_numeric(simulation_duration)
   validate_scalar_numeric(egg_protein_fraction)
 
-  if (egg_human_consumption_yield < 0) {
-    cli::cli_abort("{.arg egg_human_consumption_yield} must be greater than or equal to 0.")
-  }
+  validate_param_range(egg_human_consumption_yield)
   if (egg_protein_fraction < 0 || egg_protein_fraction > 1) {
     cli::cli_abort("{.arg egg_protein_fraction} must be between 0 and 1.")
   }
@@ -117,8 +120,9 @@ validate_meat_outputs_inputs <- function(
     bone_free_meat_fraction,
     meat_protein_fraction
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
 
-  # Range checks via parameter_ranges
+  # Range checks via parameter_rules
   validate_param_range(offtake_heads_assessment)
   validate_param_range(live_weight_cohort_at_slaughter)
   validate_param_range(carcass_dressing_fraction)

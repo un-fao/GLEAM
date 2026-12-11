@@ -52,16 +52,16 @@ multiple production metrics: total milk mass, milk protein, and fat-protein-corr
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">calc_milk_production</span><span class="op">(</span></span>
 <span>  <span class="va">species_short</span>,</span>
 <span>  <span class="va">cohort_short</span>,</span>
-<span>  <span class="va">milk_yield_day</span>,</span>
+<span>  milk_yield_day <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
 <span>  <span class="va">simulation_duration</span>,</span>
-<span>  <span class="va">cohort_stock_size</span>,</span>
-<span>  <span class="va">lactating_females_fraction</span>,</span>
-<span>  <span class="va">milk_protein_fraction</span>,</span>
-<span>  <span class="va">milk_fat_fraction</span>,</span>
-<span>  <span class="va">milk_lactose_fraction</span>,</span>
-<span>  <span class="va">milk_protein_fraction_standard</span>,</span>
-<span>  <span class="va">milk_fat_fraction_standard</span>,</span>
-<span>  <span class="va">milk_lactose_fraction_standard</span></span>
+<span>  cohort_stock_size <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  lactating_females_fraction <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_protein_fraction <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_fat_fraction <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_lactose_fraction <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_protein_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_fat_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  milk_lactose_fraction_standard <span class="op">=</span> <span class="cn">NA_real_</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -99,7 +99,8 @@ production stage of the animals. Supported values include:</p><ul><li><p><code>F
 This value is calculated as the total quantity of milk produced for human consumption by milk-producing animals
 during the assessment period,
 divided by the number of milk-producing animals, and the length of the assessment period (days). Required only for
-species = CML, CTL, BFL, SHP, and GTS.</p></dd>
+species = CML, CTL, BFL, SHP, and GTS. For adult females, must be greater than
+zero when <code>lactating_females_fraction</code> is greater than zero.</p></dd>
 
 
 <dt id="arg-simulation-duration">simulation_duration<a class="anchor" aria-label="anchor" href="#arg-simulation-duration"></a></dt>
@@ -117,12 +118,14 @@ period (fraction). Required only for species: CML, CTL, BFL, SHP, and GTS.</p></
 
 <dt id="arg-milk-protein-fraction">milk_protein_fraction<a class="anchor" aria-label="anchor" href="#arg-milk-protein-fraction"></a></dt>
 <dd><p>Numeric. Milk protein fraction (kg protein/kg milk). Required only for species = CML,
-CTL, BFL, SHP, and GTS.</p></dd>
+CTL, BFL, SHP, and GTS. For adult females, must be greater than zero when
+<code>milk_yield_day</code> is greater than zero.</p></dd>
 
 
 <dt id="arg-milk-fat-fraction">milk_fat_fraction<a class="anchor" aria-label="anchor" href="#arg-milk-fat-fraction"></a></dt>
 <dd><p>Numeric. Milk fat fraction (kg fat/kg milk). Required only for species = CML, CTL, BFL, SHP,
-and GTS.</p></dd>
+and GTS. For adult females, must be greater than zero when <code>milk_yield_day</code>
+is greater than zero.</p></dd>
 
 
 <dt id="arg-milk-lactose-fraction">milk_lactose_fraction<a class="anchor" aria-label="anchor" href="#arg-milk-lactose-fraction"></a></dt>

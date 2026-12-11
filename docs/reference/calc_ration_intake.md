@@ -45,15 +45,18 @@ calc_ration_intake(
 
 - ration_gross_energy:
 
-  Numeric. Average gross energy content of the diet (MJ/kg DM).
+  Numeric. Average gross energy content of the diet (MJ/kg DM). Must be
+  positive for CTL, BFL, SHP, and GTS.
 
 - ration_metabolizable_energy:
 
   Numeric. Average metabolizable energy content of the diet (MJ/kg DM).
+  Must be positive for CML, PGS, and CHK.
 
 ## Value
 
-Numeric. Average daily dry matter intake of feed (kg DM/head/day).
+Numeric. Finite, nonnegative daily dry matter intake of feed (kg
+DM/head/day).
 
 ## Details
 

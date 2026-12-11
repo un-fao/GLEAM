@@ -10,7 +10,8 @@ run_all_herd_module(
   simulation_duration = 365,
   show_indicator = TRUE,
   run_demographic = TRUE,
-  run_nondemographic = TRUE
+  run_nondemographic = TRUE,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -38,9 +39,8 @@ and/or the production stage of the animals. Supported values include:
 }}
 \item{\code{cohort_duration_days}}{Numeric. Amount of time that each animal spends
 in a specific cohort and production phase (days). For \code{CHK}, suggested
-value for \code{FJ} and \code{MJ} cohorts: 3 days. Not required for \code{FN}
-and \code{MN} when phase durations are supplied in the herd table; the code
-fills it from the herd values, which override any cohort values.}
+value for \code{FJ} and \code{MJ} cohorts: 3 days. For \code{FN} and
+\code{MN}, supply this value for phases without a herd-level duration.}
 \item{\code{offtake_rate}}{Numeric. Annual proportion of animals removed
 from the herd for each demographic cohort (fraction).}
 \item{\code{death_rate}}{Numeric. Fraction of animals dying in the assessed
@@ -124,14 +124,6 @@ calculations.}
 \item{\code{rest_between_nondemo_cycles_duration}}{Numeric. Duration of the resting
 or empty phase between non-demographic cycles (days). Use \code{0} when there
 is no rest between cycles.}
-\item{\code{phase1_nondemo_fem_duration_days}}{Numeric. Duration of
-productive phase 1 for the female non-demographic cohort (\code{FN}) (days).}
-\item{\code{phase2_nondemo_fem_duration_days}}{Numeric. Duration of
-productive phase 2 for the female non-demographic cohort (\code{FN}) (days).}
-\item{\code{phase1_nondemo_mal_duration_days}}{Numeric. Duration of productive phase
-1 for the male nondemographic cohort (\code{MN}) (days).}
-\item{\code{phase2_nondemo_mal_duration_days}}{Numeric. Duration of
-productive phase 2 for the male non-demographic cohort (\code{MN}) (days).}
 }
 \item \strong{Case 3 - when \code{run_demographic = TRUE} and \code{run_nondemographic = TRUE}:}
 \code{herd_level_data} must contain the demographic herd inputs required by
@@ -161,6 +153,15 @@ to the next age class (fraction).}
 \item{\code{rest_between_nondemo_cycles_duration}}{Numeric. Duration of the resting
 or empty phase between non-demographic cycles (days). Use \code{0} when there
 is no rest between cycles.}
+}
+In this combined mode, \code{cohort_stock_fem_annual_nondemo} and
+\code{cohort_stock_mal_annual_nondemo} are omitted because derived internally from the
+demographic output and therefore do not need to be supplied as primary
+herd-level inputs.
+}
+Optional columns for non-demographic simulation. Supplied values take
+precedence over the corresponding \code{cohort_duration_days}.
+\describe{
 \item{\code{phase1_nondemo_fem_duration_days}}{Numeric. Duration of
 productive phase 1 for the female non-demographic cohort (\code{FN}) (days).}
 \item{\code{phase2_nondemo_fem_duration_days}}{Numeric. Duration of
@@ -169,11 +170,6 @@ productive phase 2 for the female non-demographic cohort (\code{FN}) (days).}
 1 for the male nondemographic cohort (\code{MN}) (days).}
 \item{\code{phase2_nondemo_mal_duration_days}}{Numeric. Duration of
 productive phase 2 for the male non-demographic cohort (\code{MN}) (days).}
-}
-In this combined mode, \code{cohort_stock_fem_annual_nondemo} and
-\code{cohort_stock_mal_annual_nondemo} are omitted because derived internally from the
-demographic output and therefore do not need to be supplied as primary
-herd-level inputs.
 }}
 
 \item{simulation_duration}{Numeric. Length of the assessment period (days).}
@@ -186,6 +182,9 @@ Defaults to \code{TRUE}.}
 
 \item{run_nondemographic}{Logical. If \code{TRUE}, run
 \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}}.}
+
+\item{validate_inputs}{Logical. Whether to validate inputs. Defaults to \code{TRUE}.
+Setting this to \code{FALSE} skips input validation and issues a warning.}
 }
 \value{
 A named list with two elements:
@@ -278,16 +277,6 @@ are derived from the demographic output:
 \code{cohort_stock_fem_annual_nondemo = cohort_stock_annual_nondemographic}
 \item male entrants to \code{MN} are taken from demographic cohort \code{MJ} as
 \code{cohort_stock_mal_annual_nondemo = cohort_stock_annual_nondemographic}
-}
-
-These entrant counts are merged with herd-level non-demographic timing inputs
-such as:
-\itemize{
-\item \code{rest_between_nondemo_cycles_duration}
-\item \code{phase1_nondemo_fem_duration_days}
-\item \code{phase2_nondemo_fem_duration_days}
-\item \code{phase1_nondemo_mal_duration_days}
-\item \code{phase2_nondemo_mal_duration_days}
 }
 
 After the selected modules run, the function combines their cohort-level
@@ -412,6 +401,7 @@ results <- run_all_herd_module(
 }
 
 \seealso{
+\code{\link[=check_required_parameter]{check_required_parameter()}},
 \code{\link[=run_gleam]{run_gleam()}},
 \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}},
 \code{\link[=run_nondemographic_herd_module]{run_nondemographic_herd_module()}},

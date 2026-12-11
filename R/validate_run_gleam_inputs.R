@@ -6,7 +6,8 @@
 #' \code{manure_management_system_factors}), and ensures all inputs share the same
 #' \code{herd_id} set. Ensures input tables do not contain columns that GLEAM
 #' calculates internally (e.g. \code{cohort_stock_size}, \code{daily_weight_gain}).
-#' Schema checks for cohort/herd data are done in the respective run_* functions.
+#' Matrix requirements are checked for every input table and herd-structure mode;
+#' module-specific structural and calculated-input checks remain in run_* functions.
 #'
 #' @param has_herd_structure Logical. If TRUE, use \code{cohort_level_data} as
 #'   cohort-level input for the weights step; if FALSE, run herd simulation first.
@@ -34,6 +35,7 @@ validate_run_gleam_inputs <- function(
     simulation_duration,
     global_warming_potential_set
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
 
   # --- simulation_duration: must be a single positive numeric ------------------
   if (
@@ -107,7 +109,8 @@ validate_run_gleam_inputs <- function(
   }
 
   # --- Non-demographic cohort presence must match positive diversion props ----
-  if (all(c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv") %in% names(herd_level_data))) {
+  if (!has_herd_structure &&
+      all(c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv") %in% names(herd_level_data))) {
     cohort_lookup <- unique(
       data.table::as.data.table(cohort_level_data)[, .(herd_id, cohort_short)]
     )
@@ -220,9 +223,7 @@ validate_run_gleam_inputs <- function(
   # Helper: extract sorted unique herd_id from a table, or NULL if missing/empty.
   unique_herd_ids <- function(x) {
     if (is.null(x) || !"herd_id" %in% names(x)) return(NULL)
-    ids <- sort(unique(x$herd_id))
-    if (length(ids) == 0L) return(NULL)
-    ids
+    sort(unique(x$herd_id))
   }
 
   # Build a named list of herd_id sets from every pipeline input that has herd_id.
@@ -250,7 +251,8 @@ validate_run_gleam_inputs <- function(
   }
 
   # At least one input must supply a non-empty herd_id set.
-  if (length(herd_id_sets) == 0L) {
+  nonempty_sources <- names(herd_id_sets)[lengths(herd_id_sets) > 0L]
+  if (!length(nonempty_sources)) {
     cli::cli_abort(
       "No pipeline input with {.var herd_id} found. Input tables must
       contain a non-empty {.var herd_id} column."
@@ -258,16 +260,53 @@ validate_run_gleam_inputs <- function(
   }
 
   # Ensure every source has exactly the same set of herd_ids (length and content).
-  reference_herd_ids <- herd_id_sets[[1L]]
-  for (src_name in names(herd_id_sets)) {
+  reference_arg <- nonempty_sources[1L]
+  reference_herd_ids <- herd_id_sets[[reference_arg]]
+  for (src_name in setdiff(names(herd_id_sets), reference_arg)) {
     current_herd_ids <- herd_id_sets[[src_name]]
-    same_length <- length(current_herd_ids) == length(reference_herd_ids)
-    same_content <- setequal(current_herd_ids, reference_herd_ids)
-    if (!same_length || !same_content) {
-      cli::cli_abort(
-        "All pipeline inputs must have the same {.var herd_id} set (same length and content).
-        Reference has {.val {reference_herd_ids}}. Mismatch in {.var {src_name}}: {.val {current_herd_ids}}."
-      )
+    missing_ids <- setdiff(reference_herd_ids, current_herd_ids)
+    unexpected_ids <- setdiff(current_herd_ids, reference_herd_ids)
+    if (length(missing_ids) || length(unexpected_ids)) {
+      cli::cli_abort(c(
+        "All pipeline inputs must have the same {.var herd_id} set.",
+        if (length(missing_ids)) {
+          c("i" = "Herd IDs from {.arg {reference_arg}} missing in {.arg {src_name}} are {.val {missing_ids}}.")
+        },
+        if (length(unexpected_ids)) {
+          c("i" = "Unexpected herd IDs in {.arg {src_name}} are {.val {unexpected_ids}}.")
+        }
+      ))
     }
   }
+
+  # The ration module validates ration values and the pipeline checks coverage
+  # against the simulated herd, including each productive phase.
+  inputs <- list(
+    cohort_level_data = cohort_level_data, herd_level_data = herd_level_data,
+    feed_params = feed_params,
+    feed_emissions = feed_emissions,
+    manure_management_system_fraction = manure_management_system_fraction,
+    manure_management_system_factors = manure_management_system_factors
+  )
+  context <- get_parameter_context(cohort_level_data, herd_level_data)
+  for (table_name in names(inputs)) {
+    # Feed context includes feed_id so requirements apply only to feeds used
+    # by the requested species/cohorts.
+    table_context <- if (table_name %in% c("feed_params", "feed_emissions")) {
+      merge(context, data.table::as.data.table(feed_rations),
+            by = c("herd_id", "species_short", "cohort_short"))
+    } else cohort_level_data
+    check_module_input_columns(
+      inputs[[table_name]], character(), table_name, "run_gleam", table_context,
+      herd_level_data = herd_level_data,
+      has_herd_structure_filter = has_herd_structure,
+      function_filter = if (table_name == "herd_level_data") "run_gleam" else NULL
+    )
+  }
+  used_feed_params <- data.table::as.data.table(feed_params)[feed_id %in% feed_rations$feed_id]
+  validate_param_range(
+    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
+    "feed_gross_energy"
+  )
+  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
 }
