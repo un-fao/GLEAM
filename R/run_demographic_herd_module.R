@@ -101,8 +101,8 @@
 #' ## Steady state
 #'
 #' This function advances the demographic system one day at a time using the
-#' Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
-#' adults for each sex. It stops when every cohort share is
+#' Dynmod starting population of 100 juveniles and 50 sub-adults of each sex and
+#' 30 adult females, without adult males. It stops when every cohort share is
 #' within 0.1 percentage points of its value one year earlier. If a male cohort
 #' cannot reach a fixed share (it empties no faster than the breeding herd
 #' shrinks), it stops once the female cohorts have settled and warns, naming the herd.

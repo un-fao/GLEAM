@@ -5,7 +5,7 @@
 \title{Calculate steady-state population structure}
 \usage{
 calc_steady_state_structure(
-  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 0),
   cohort_share_tolerance = 0.001,
   fecundity_female,
   fecundity_male,
@@ -19,8 +19,9 @@ calc_steady_state_structure(
 \item{initial_herd_structure}{Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 to bootstrap the steady-state simulation (# heads).
 The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
-Defaults to the Dynmod starting population of 100 juveniles, 50
-sub-adults, and 30 adults for each sex.}
+Defaults to 100 juveniles and 50 sub-adults of each sex, 30 adult females and no
+adult males: the Dynmod starting population without its 30 adult males, which
+otherwise take many simulated years to leave a fast-shrinking herd.}
 
 \item{cohort_share_tolerance}{Numeric. Maximum absolute change in each of the six
 reported cohort shares between one day and the same day a year earlier (fraction of
