@@ -791,8 +791,9 @@ test_that("run_gleam requires ration coverage for each non-demographic phase", {
   }
 })
 
-test_that("shipped mixed chicken examples retain every cohort and total herd stock", {
-  result <- suppressMessages(run_gleam_no_structure(d_gleam_mixed_chickens))
+test_that("shipped mixed chickens retain all cohorts and stock without weaning weights", {
+  herd <- d_gleam_mixed_chickens$herd[, !"live_weight_at_weaning"]
+  result <- suppressMessages(run_gleam_no_structure(d_gleam_mixed_chickens, herd_level_data = herd))
   output <- result$cohort_level_results
   key_cols <- c("herd_id", "species_short", "cohort_short", "nondemo_productive_phase_id")
   actual_keys <- output[, ..key_cols]
@@ -800,6 +801,12 @@ test_that("shipped mixed chicken examples retain every cohort and total herd sto
   data.table::setorderv(actual_keys, key_cols)
   data.table::setorderv(expected_keys, key_cols)
   expect_equal(as.data.frame(actual_keys), as.data.frame(expected_keys))
+
+  phase1_chicks <- output[cohort_short %in% c("FN", "MN") & nondemo_productive_phase_id == 1]
+  expect_equal(
+    phase1_chicks$live_weight_cohort_initial,
+    herd$live_weight_at_birth[match(phase1_chicks$herd_id, herd$herd_id)]
+  )
 
   for (id in c(14, 15)) {
     expect_equal(
@@ -813,6 +820,10 @@ test_that("shipped mixed chicken examples retain every cohort and total herd sto
     sum(result$aggregation_results$results_feed[variable_name == "ration_intake", value_total]),
     sum(output$ration_intake * output$cohort_stock_size) * 365
   )
+
+  herd[, live_weight_at_weaning := 0.08]
+  legacy <- suppressMessages(run_gleam_no_structure(d_gleam_mixed_chickens, herd_level_data = herd))
+  expect_equal(legacy$cohort_level_results, output)
 })
 
 test_that("non-demographic fraction examples match the cohort phases", {
@@ -947,6 +958,10 @@ test_that("the full pipeline simulates diversion and retains both non-demographi
   expect_equal(as.data.frame(actual_keys), as.data.frame(expected_keys))
   expect_equal(nrow(nondemo), 4L)
   expect_true(all(nondemo$cohort_stock_size > 0))
+  expect_equal(
+    nondemo[nondemo_productive_phase_id == 1, live_weight_cohort_initial],
+    rep(data$herd$live_weight_at_weaning, 2)
+  )
   expect_equal(sum(output$cohort_stock_size), data$herd$herd_size_total)
   expect_equal(
     result$herd_level_results$cohort_stock_fem_annual_nondemo,
@@ -1002,6 +1017,26 @@ subset_gleam_herds <- function(data, herds) {
     if ("herd_id" %in% names(table)) table[herd_id %in% herds] else data.table::copy(table)
   })
 }
+
+test_that("herds with zero production still report emissions", {
+  data <- subset_gleam_herds(d_gleam, c(1L, 9L))
+  data$cohort_structure[, offtake_heads_assessment := 0]
+  data$herd[herd_id == 1L, `:=`(milk_yield_day = 0, lactating_females_fraction = 0)]
+
+  result <- run_gleam_with_structure(data)
+  results <- result$aggregation_results
+  expect_true(all(results$results_production$value_total == 0))
+  expect_true(all(results$results_emissions$commodity_name == "Other"))
+  expect_equal(results$results_emissions$allocation_share, rep(1, nrow(results$results_emissions)))
+  enteric_co2eq <- result$cohort_level_results[
+    , .(value = sum(ch4_enteric * cohort_stock_size) * 365 * 27), by = herd_id
+  ]
+  expect_equal(
+    results$results_emissions[variable_name == "ch4_enteric", value_total_allocated_co2eq],
+    enteric_co2eq[order(herd_id), value]
+  )
+  expect_true(all(results$results_emissions[variable_name == "ch4_manure_other", value_total_allocated_co2eq] > 0))
+})
 
 test_that("sheep herds can carry MN cohorts", {
   data <- subset_gleam_herds(d_gleam_mixed, 3)

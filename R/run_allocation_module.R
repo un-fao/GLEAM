@@ -458,6 +458,18 @@ run_allocation_module <- function(
     commodity_col = "commodity_name",
     allocation_col = "allocation_share"
   )
+
+  # Emissions from herds without products or animal work stay under Other.
+  herds_with_production <- cohort_level_data[
+    milk_production_fpcm_cohort > 0 | meat_production_live_weight_cohort > 0 |
+      egg_production_mass_cohort > 0 | fibre_allocation_energy > 0 | work_allocation_energy > 0,
+    unique(herd_id)
+  ]
+  allocation_herd_long[
+    !herd_id %in% herds_with_production,
+    allocation_share := as.numeric(commodity_name == "Other")
+  ]
+
   # Remove rows with allocation_share == 0
   allocation_herd_long <- allocation_herd_long[allocation_share != 0]
 

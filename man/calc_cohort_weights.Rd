@@ -60,7 +60,8 @@ production stage of the animals. Supported values include:
 
 \item{live_weight_male_at_slaughter}{Numeric. Slaughter weight of male sub-adult animals (kg).}
 
-\item{live_weight_at_weaning}{Numeric. Live weight of the animal at weaning (kg)}
+\item{live_weight_at_weaning}{Numeric. Live weight of the animal at weaning (kg).
+This input is unused for \code{CHK}.}
 
 \item{nondemo_productive_phase_id}{Numeric. Productive phase identifier for
 non-demographic cohorts (\code{FN}, \code{MN}). Takes value \code{1} for phase 1
@@ -149,10 +150,8 @@ phase-specific potential final weight
 }
 
 For chickens, the juvenile stage is represented as a very short hatch-to-day-3
-period. Accordingly, this implementation sets \code{live_weight_at_weaning =
-live_weight_at_birth} whenever \code{species_short = "CHK"}, so that
-demographic juvenile cohorts do not introduce artificial early growth before
-the subsequent subadult phase.
+period. Hatch weight (\code{live_weight_at_birth}) is used throughout the
+juvenile stage and as the initial subadult weight.
 
 This function is part of the \code{\link[=run_weights_module]{run_weights_module()}}.
 }

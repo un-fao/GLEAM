@@ -116,7 +116,7 @@
 #'     \item{live_weight_female_adult}{Numeric. Adult female live weight (kg).}
 #'     \item{live_weight_male_adult}{Numeric. Adult male live weight (kg).}
 #'     \item{live_weight_at_birth}{Numeric. Live weight at birth (kg).}
-#'     \item{live_weight_at_weaning}{Numeric. Live weight at weaning (kg).}
+#'     \item{live_weight_at_weaning}{Numeric. Live weight at weaning (kg). This input is unused for \code{CHK}.}
 #'     \item{live_weight_female_at_slaughter}{Numeric. Female sub-adult
 #'       slaughter weight (kg).}
 #'     \item{live_weight_male_at_slaughter}{Numeric. Male sub-adult slaughter
@@ -834,9 +834,12 @@ run_gleam <- function(
   }
 
   if (!has_herd_structure && isTRUE(run_demographic) && isTRUE(run_nondemographic)) {
+    # Diverted chicks enter fattening at hatch weight. Other animals enter at weaning weight.
     gleam_hrd_data[
       !is.na(prop_nondemo_mal_juv) & prop_nondemo_mal_juv > 0,
-      live_weight_male_nondemographic_start := live_weight_at_weaning
+      live_weight_male_nondemographic_start := ifelse(
+        species_short == "CHK", live_weight_at_birth, live_weight_at_weaning
+      )
     ]
     gleam_hrd_data[
       is.na(prop_nondemo_mal_juv) | prop_nondemo_mal_juv <= 0,
@@ -845,7 +848,9 @@ run_gleam <- function(
 
     gleam_hrd_data[
       !is.na(prop_nondemo_fem_juv) & prop_nondemo_fem_juv > 0,
-      live_weight_female_nondemographic_start := live_weight_at_weaning
+      live_weight_female_nondemographic_start := ifelse(
+        species_short == "CHK", live_weight_at_birth, live_weight_at_weaning
+      )
     ]
     gleam_hrd_data[
       is.na(prop_nondemo_fem_juv) | prop_nondemo_fem_juv <= 0,

@@ -34,7 +34,7 @@ validate_cohort_weight_inputs <- function(
     live_weight_at_birth = live_weight_at_birth,
     live_weight_female_at_slaughter = live_weight_female_at_slaughter,
     live_weight_male_at_slaughter = live_weight_male_at_slaughter,
-    live_weight_at_weaning = live_weight_at_weaning,
+    live_weight_at_weaning = if (identical(species_short, "CHK")) NA_real_ else live_weight_at_weaning,
     nondemo_productive_phase_id = nondemo_productive_phase_id,
     live_weight_female_nondemographic_start = live_weight_female_nondemographic_start,
     live_weight_female_nondemographic_end = live_weight_female_nondemographic_end,
@@ -106,7 +106,6 @@ validate_cohort_weight_inputs <- function(
     cli::cli_abort("{.arg nondemo_productive_phase_id} must be 1 or 2.")
   }
 
-  if (identical(species_short, "CHK")) args$live_weight_at_weaning <- live_weight_at_birth
   validate_parameter_relations(args, "calc_cohort_weights", known_species %||% "CTL", cohort_short)
 }
 
