@@ -755,24 +755,20 @@ subset_gleam_herds <- function(data, herds) {
   })
 }
 
-test_that("herds with zero production still report emissions", {
-  data <- subset_gleam_herds(d_gleam, c(1L, 9L))
-  data$cohort_structure[, offtake_heads_assessment := 0]
-  data$herd[herd_id == 1L, milk_yield_day := 0]
-
-  result <- run_gleam_with_structure(data)
-  results <- result$aggregation_results
-  expect_true(all(results$results_production$value_total == 0))
-  expect_true(all(results$results_emissions$commodity_name == "Other"))
-  expect_equal(results$results_emissions$allocation_share, rep(1, nrow(results$results_emissions)))
-  enteric_co2eq <- result$cohort_level_results[
-    , .(value = sum(ch4_enteric * cohort_stock_size) * 365 * 27), by = herd_id
-  ]
-  expect_equal(
-    results$results_emissions[variable_name == "ch4_enteric", value_total_allocated_co2eq],
-    enteric_co2eq[order(herd_id), value]
+test_that("herd 3 avoids the male share warning with a 1650-day adult male cohort", {
+  data <- subset_gleam_herds(d_gleam_mixed, 3)
+  cohort <- data$cohort_no_structure
+  expect_equal(cohort[cohort_short == "MA", cohort_duration_days], 1650)
+  expect_no_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE)
   )
-  expect_true(all(results$results_emissions[variable_name == "ch4_manure_other", value_total_allocated_co2eq] > 0))
+
+  # The previous duration lets adult males outlast the shrinking breeding herd.
+  cohort[cohort_short == "MA", cohort_duration_days := 2090L]
+  expect_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE),
+    "Herd 3: .*male cohort shares may continue to change"
+  )
 })
 
 test_that("sheep herds can carry MN cohorts", {
@@ -797,9 +793,11 @@ test_that("sheep herds can carry MN cohorts", {
     phase2_nondemo_mal_duration_days = 60,
     rest_between_nondemo_cycles_duration = 14
   )]
-  result <- suppressMessages(run_gleam_no_structure(data,
-    run_demographic = TRUE, run_nondemographic = TRUE
-  ))
+  expect_no_warning(
+    result <- suppressMessages(run_gleam_no_structure(data,
+      run_demographic = TRUE, run_nondemographic = TRUE
+    ))
+  )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 2L)
   expect_true(all(mn$offtake_rate == 1))

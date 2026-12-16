@@ -27,8 +27,7 @@ calc_projected_population_size(
 
 - herd_size_total:
 
-  Numeric. Total demographic population size at the start of the year,
-  including all cohorts (# heads)
+  Numeric. Total population size, including all cohorts (# heads).
 
 - fecundity_female:
 

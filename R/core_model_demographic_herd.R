@@ -215,18 +215,21 @@ calc_transition_probabilities <- function(
 
 #' Calculate steady-state population structure
 #'
-#'Calculates population dynamics over time until a steady state is reached.
-#'The steady state is defined as a constant sex–age cohort structure over time,
-#'with population size potentially growing or declining at a constant rate.
-#'Tracks sex–age cohort structure and population growth based on survival,
-#'offtake, fecundity parameters and diversion to non-demographic blocks such as fattening operations.
+#' This function simulates the demographic herd one day at a time to estimate
+#' its sex–age composition and growth rate. It tracks changes in herd size and
+#' cohort shares based on mortality, offtake, ageing, fecundity and diversion to
+#' non-demographic herds such as fattening operations.
 #'
 #' @param initial_herd_structure Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age classes used
 #' to bootstrap the steady-state simulation (# heads).
-#' These values are used as starting points for the iterative simulation and do not affect the final steady-state results (only convergence speed).
-#' Must be named with: \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}.
-#' @param max_simulation_years Numeric. Maximum number of years to simulate (years).
-#' @param min_lambda_change Numeric. Convergence threshold for changes in cohort-specific growth rates of sex–age cohort proportions (lambda). Iterations of the herd simulation stop when the absolute change in lambda between successive iterations falls below this threshold.
+#' The required names are \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, and \code{MA}.
+#' Defaults to the Dynmod starting population of 100 juveniles, 50
+#' sub-adults, and 30 adults for each sex.
+#' @param cohort_share_tolerance Numeric. Maximum absolute change in each of the six
+#'   reported cohort shares between one day and the same day a year earlier (fraction of
+#'   the herd), with newborns grouped into juveniles. Defaults to `0.001` (0.1 percentage points).
+#'   This bounds the change over one year, not the remaining distance to the settled structure,
+#'   which can be several times larger in slowly converging herds.
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)
@@ -239,47 +242,74 @@ calc_transition_probabilities <- function(
 #' 
 #' @return A named list with:
 #' \describe{
-#'   \item{days_to_steady_state}{Numeric. Number of days required for the herd population structure to converge to a steady state, defined as the point at which successive iterations produce negligible changes in cohort proportions (days)}
+#'   \item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share is within the tolerance of its value one year earlier (days). At least 365. A warning is raised when a male cohort cannot reach a fixed share because it empties no faster than the breeding herd shrinks (the simulation then stops once the female cohorts, as shares of the female herd, have settled), or when 100 simulated years are reached.}
 #'   \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
 #'   \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.}
-#'   \item{growth_rate_herd}{Numeric. Annualized growth rate at which the herd reaches steady state (fraction)}
+#'   \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
 #'   \item{size_unscaled}{Named numeric vector of length 6. Final steady-state population size by grouped demographic sex-age cohort before rescaling to the observed herd total (heads).}
 #' }
 #'
 #' This function is part of the [run_demographic_herd_module()].
 #'
 #' @details
-#' Diversion into the non-demographic block is applied on cohort transitions.
-#' For each transition eligible for diversion, the model first computes the total
-#' number of animals progressing out of the current demographic cohort. It then
-#' splits that transition flow into:
-#' \itemize{
-#'   \item a retained demographic component, which continues into the next demographic cohort
-#'   \item a diverted non-demographic component, recorded separately through
-#'   \code{proportion_nondemographic}
+#' A herd can grow or shrink while its age and sex composition
+#' remains the same. The function simulates the herd day by day
+#' until this composition becomes stable.
+#'
+#' **Starting herd.** By default, the herd contains 100 juveniles,
+#' 50 sub-adults and 30 adults of each sex. Births are calculated
+#' from the number of adult females and the daily fecundity rates.
+#' Newborns are tracked separately.
+#'
+#' **Daily changes.** Each day, animals may die, be removed through
+#' offtake, move to the next age group or leave the demographic herd
+#' (e.g. to enter a fattening herd). Surviving newborns become
+#' juveniles, and new births are calculated.
+#' The function updates herd size and the proportion of animals
+#' in each group (cohort shares).
+#' Annual growth is estimated by applying the final daily growth
+#' rate over 365 days.
+#'
+#' **Stability.** From day 365 onwards, the function compares
+#' cohort shares with those of one year earlier. By default,
+#' a share is stable if it changes by no more than 0.1 percentage
+#' points (`cohort_share_tolerance = 0.001`).
+#' For example, a share of 30% one year ago is considered stable
+#' if it is now between 29.9% and 30.1%.
+#'
+#' **Stopping rules.** The function checks the following rules
+#' in order each day:
+#'
+#' \enumerate{
+#'   \item Stop if all six age and sex groups have stable shares
+#'     of the whole herd. Newborns are counted as juveniles of
+#'     the same sex.
+#'   \item If the female herd declines as fast as or faster than
+#'     at least one male group, check the age composition of
+#'     females alone. Stop with a warning if all three female
+#'     shares are stable.
+#'   \item If neither condition is met after 100 years
+#'     (36,500 days), return the current shares with a warning.
 #' }
 #'
-#' In formula terms, if \eqn{T} is the total transition flow and \eqn{p} is the
-#' relevant entry of \code{proportion_nondemographic}, then:
-#' \deqn{
-#'   T_{non-demo} = p \times T
-#' }
-#' \deqn{
-#'   T_{demo} = (1 - p) \times T
-#' }
+#' **Why check females separately?** In a shrinking herd,
+#' males may become increasingly dominant simply because they
+#' remain in the herd longer than females.
+#' For example, if the female herd declines by 1% per day
+#' and at least 99% of the males in any group remain in that
+#' group each day, rule 2 applies.
+#' In this situation, the female age composition may stabilize
+#' while the overall herd composition continues to change.
+#' A warning is issued even if the whole-herd stability check
+#' is satisfied.
 #'
-#' This allows the demographic steady-state structure to remain internally
-#' consistent while tracking how many animals are redirected to the
-#' non-demographic component.
-#' 
 #' @seealso
 #' [run_demographic_herd_module()]
 #'
 #' @export
 calc_steady_state_structure <- function(
-    initial_herd_structure,
-    max_simulation_years,
-    min_lambda_change,
+    initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+    cohort_share_tolerance = 0.001,
     fecundity_female,
     fecundity_male,
     probability_death,
@@ -289,8 +319,7 @@ calc_steady_state_structure <- function(
 ) {
   validate_steady_state_inputs(
     initial_herd_structure,
-    max_simulation_years,
-    min_lambda_change,
+    cohort_share_tolerance,
     fecundity_female,
     fecundity_male,
     probability_death,
@@ -299,181 +328,116 @@ calc_steady_state_structure <- function(
     proportion_nondemographic
   )
 
-  # Initialize population vectors
-  fem_birth <- fem_juv <- fem_sub <- fem_adult <- fem_cull <- numeric()
-  mal_birth <- mal_juv <- mal_sub <- mal_adult <- mal_cull <- numeric()
+  cohorts <- gleam_cohorts_demographic
+  initial_cohort_counts <- c(
+    FB = initial_herd_structure[["FA"]] * fecundity_female,
+    initial_herd_structure[c("FJ", "FS", "FA")],
+    MB = initial_herd_structure[["FA"]] * fecundity_male,
+    initial_herd_structure[c("MJ", "MS", "MA")]
+  )
+  simulated_herd_size <- sum(initial_cohort_counts)
+  cohort_shares_newborns_separate <- initial_cohort_counts / simulated_herd_size
 
-  fem_juv_grow <- fem_sub_grow <- fem_adult_grow <- fem_cull_grow <- numeric()
-  mal_juv_grow <- mal_sub_grow <- mal_adult_grow <- mal_cull_grow <- numeric()
-  
-  fem_juv_nondemo   <- fem_sub_nondemo   <- fem_adult_nondemo <- numeric()
-  mal_juv_nondemo   <- mal_sub_nondemo   <- mal_adult_nondemo <- numeric()
+  daily_survival_factor <- 1 - (probability_death[names(initial_cohort_counts)] + probability_offtake[names(initial_cohort_counts)])
+  daily_ageing_probability <- probability_growth[cohorts]
+  fraction_retained_after_diversion <- 1 - proportion_nondemographic[cohorts]
 
-  lambda_change <- rep(1, 6)
+  days_simulated <- 0
+  # Shares are compared with those of one year earlier, so a slow drift is not mistaken for convergence.
+  comparison_lag_days <- 365L
+  maximum_days_simulated <- 100L * 365L
+  female_cohorts <- c("FJ", "FS", "FA")
+  male_cohorts <- c("MJ", "MS", "MA")
+  cohort_share_history <- matrix(NA_real_, nrow = comparison_lag_days, ncol = length(cohorts))
+  female_share_history <- matrix(NA_real_, nrow = comparison_lag_days, ncol = length(female_cohorts))
+  daily_male_retention <- daily_survival_factor[male_cohorts] * (1 - daily_ageing_probability[male_cohorts])
+  daily_herd_growth_factor <- NA_real_
+  daily_female_growth_factor <- NA_real_
+  structure_settles <- TRUE
+  reached_time_limit <- FALSE
 
-  # Run simulation for up to max_years
-  for (t in 1:(max_simulation_years * 365 + 1)) {
-    if (t == 1) {
-      # Time step 1: initialize from starting vector
-      ## calculate initial number of individuals taking into account
-      ## the daily number of born females and males (fem_fec/mal_fec)
-      fem_birth_fec <- initial_herd_structure[["FA"]] * fecundity_female
-      fem_juv_fec <- initial_herd_structure[["FJ"]]
-      fem_sub_fec <- initial_herd_structure[["FS"]]
-      fem_adult_fec <- initial_herd_structure[["FA"]]
-      fem_cull_fec <- 0
+  repeat {
+    current_cohort_shares <- cohort_shares_newborns_separate[cohorts]
+    current_cohort_shares[c("FJ", "MJ")] <- current_cohort_shares[c("FJ", "MJ")] + cohort_shares_newborns_separate[c("FB", "MB")]
 
-      mal_birth_fec <- initial_herd_structure[["FA"]] * fecundity_male
-      mal_juv_fec <- initial_herd_structure[["MJ"]]
-      mal_sub_fec <- initial_herd_structure[["MS"]]
-      mal_adult_fec <- initial_herd_structure[["MA"]]
-      mal_cull_fec <- 0
+    female_share_total <- sum(current_cohort_shares[female_cohorts])
+    current_female_shares <- if (female_share_total > 0) current_cohort_shares[female_cohorts] / female_share_total else current_cohort_shares[female_cohorts]
+    history_slot <- days_simulated %% comparison_lag_days + 1L
+    if (days_simulated >= comparison_lag_days) {
+      # A male cohort that empties no faster than the breeding herd shrinks never reaches a fixed share.
+      # Empty male cohorts are ignored; without females there is no breeding herd to compare with.
+      males_cannot_settle <- is.finite(daily_female_growth_factor) &&
+        any(daily_male_retention >= daily_female_growth_factor & current_cohort_shares[male_cohorts] > 0)
+      if (all(abs(current_cohort_shares - cohort_share_history[history_slot, ]) <= cohort_share_tolerance)) {
+        structure_settles <- !males_cannot_settle
+        break
+      }
+      females_settled <- all(abs(current_female_shares - female_share_history[history_slot, ]) <= cohort_share_tolerance)
+      if (females_settled && males_cannot_settle) {
+        structure_settles <- FALSE
+        break
+      }
+      if (days_simulated >= maximum_days_simulated) {
+        reached_time_limit <- TRUE
+        break
+      }
+    }
+    cohort_share_history[history_slot, ] <- current_cohort_shares
+    female_share_history[history_slot, ] <- current_female_shares
+
+    # Apply mortality and offtake, then age the survivors and retain the demographic flow.
+    survivors <- cohort_shares_newborns_separate * daily_survival_factor
+    stock_staying_in_cohort <- survivors[cohorts] * (1 - daily_ageing_probability)
+    stock_advancing_after_diversion <- survivors[cohorts] * daily_ageing_probability * fraction_retained_after_diversion
+
+    stock_per_starting_animal_next_day <- c(
+      FJ = survivors[["FB"]] + stock_staying_in_cohort[["FJ"]],
+      FS = stock_advancing_after_diversion[["FJ"]] + stock_staying_in_cohort[["FS"]],
+      FA = stock_advancing_after_diversion[["FS"]] + stock_staying_in_cohort[["FA"]],
+      MJ = survivors[["MB"]] + stock_staying_in_cohort[["MJ"]],
+      MS = stock_advancing_after_diversion[["MJ"]] + stock_staying_in_cohort[["MS"]],
+      MA = stock_advancing_after_diversion[["MS"]] + stock_staying_in_cohort[["MA"]]
+    )
+    stock_per_starting_animal_next_day[["FB"]] <- stock_per_starting_animal_next_day[["FA"]] * fecundity_female
+    stock_per_starting_animal_next_day[["MB"]] <- stock_per_starting_animal_next_day[["FA"]] * fecundity_male
+    stock_per_starting_animal_next_day <- stock_per_starting_animal_next_day[names(cohort_shares_newborns_separate)]
+
+    # Keep shares separate from total stock so very small or large herds remain comparable.
+    daily_herd_growth_factor <- sum(stock_per_starting_animal_next_day)
+    female_stock_today <- sum(cohort_shares_newborns_separate[c("FB", female_cohorts)])
+    daily_female_growth_factor <- if (female_stock_today > 0) {
+      sum(stock_per_starting_animal_next_day[c("FB", female_cohorts)]) / female_stock_today
     } else {
-      # Time step >1: propagate individuals from previous day
-      ## calculate number of individuals taking into account both fem_fec/mal_fec and
-      ## the number of individuals that survived the previous month and how they moved in the age classes
-      fem_juv_fec[t] <- fem_juv_grow[t - 1]
-      fem_sub_fec[t] <- fem_sub_grow[t - 1]
-      fem_adult_fec[t] <- fem_adult_grow[t - 1]
-      fem_cull_fec[t] <- 0
-      fem_birth_fec[t] <- fem_adult_fec[t] * fecundity_female
-
-      mal_juv_fec[t] <- mal_juv_grow[t - 1]
-      mal_sub_fec[t] <- mal_sub_grow[t - 1]
-      mal_adult_fec[t] <- mal_adult_grow[t - 1]
-      mal_cull_fec[t] <- 0
-      mal_birth_fec[t] <- fem_adult_fec[t] * fecundity_male
+      NA_real_
     }
-
-    # Compute class-specific growth rate change (lambda)
-    if (t > 2) {
-      lambda_change <- c(
-        fem_juv_fec[t] / fem_juv_fec[t - 1] - fem_juv_fec[t - 1] / fem_juv_fec[t - 2],
-        fem_sub_fec[t] / fem_sub_fec[t - 1] - fem_sub_fec[t - 1] / fem_sub_fec[t - 2],
-        fem_adult_fec[t] / fem_adult_fec[t - 1] - fem_adult_fec[t - 1] / fem_adult_fec[t - 2],
-        mal_juv_fec[t] / mal_juv_fec[t - 1] - mal_juv_fec[t - 1] / mal_juv_fec[t - 2],
-        mal_sub_fec[t] / mal_sub_fec[t - 1] - mal_sub_fec[t - 1] / mal_sub_fec[t - 2],
-        mal_adult_fec[t] / mal_adult_fec[t - 1] - mal_adult_fec[t - 1] / mal_adult_fec[t - 2]
-      )
-    }
-
-    # Exit early if all 6 lambda changes are below threshold
-    if (all(lambda_change < min_lambda_change)) break
-
-    # Apply death and offtake rates to each class
-    fem_birth[t] <- fem_birth_fec[t] * (1 - probability_death[["FB"]] - probability_offtake[["FB"]])
-    fem_juv[t] <- fem_juv_fec[t] * (1 - probability_death[["FJ"]] - probability_offtake[["FJ"]])
-    fem_sub[t] <- fem_sub_fec[t] * (1 - probability_death[["FS"]] - probability_offtake[["FS"]])
-    fem_adult[t] <- fem_adult_fec[t] * (1 - probability_death[["FA"]] - probability_offtake[["FA"]])
-    fem_cull[t] <- fem_cull_fec[t] * (1 - probability_death[["FC"]] - probability_offtake[["FC"]])
-
-    mal_birth[t] <- mal_birth_fec[t] * (1 - probability_death[["MB"]] - probability_offtake[["MB"]])
-    mal_juv[t] <- mal_juv_fec[t] * (1 - probability_death[["MJ"]] - probability_offtake[["MJ"]])
-    mal_sub[t] <- mal_sub_fec[t] * (1 - probability_death[["MS"]] - probability_offtake[["MS"]])
-    mal_adult[t] <- mal_adult_fec[t] * (1 - probability_death[["MA"]] - probability_offtake[["MA"]])
-    mal_cull[t] <- mal_cull_fec[t] * (1 - probability_death[["MC"]] - probability_offtake[["MC"]])
-
-    # Apply transition probabilities (growth to next class)
-    # Female juvenile transition into the female sub-adult cohort
-    fem_juv_grow[t] <- fem_birth[t] + (1 - probability_growth[["FJ"]]) * fem_juv[t]
-    fem_juv_to_sub <- probability_growth[["FJ"]] * fem_juv[t] 
-    fem_juv_nondemo[t] <- proportion_nondemographic[["FJ"]] * fem_juv_to_sub
-    fem_juv_to_sub <- (1 - proportion_nondemographic[["FJ"]]) * fem_juv_to_sub
-    
-    # Update female sub-adult stock after female juvenile diversion
-    fem_sub_grow[t] <- fem_juv_to_sub + (1 - probability_growth[["FS"]]) * fem_sub[t]
-    
-    # Female sub-adult transition into the female adult cohort
-    fem_sub_to_adult <- probability_growth[["FS"]] * fem_sub[t]  # total leaving FS via growth
-    fem_sub_nondemo[t] <- proportion_nondemographic[["FS"]] * fem_sub_to_adult
-    fem_sub_to_adult <- (1 - proportion_nondemographic[["FS"]]) * fem_sub_to_adult
-    
-    # Update female adult stock after female sub-adult diversion
-    fem_adult_grow[t] <- fem_sub_to_adult + (1 - probability_growth[["FA"]]) * fem_adult[t]
-    
-    # Female adult transition into the female culling cohort
-    fem_adult_to_cull <- probability_growth[["FA"]] * fem_adult[t]  # total leaving FA via growth
-    fem_adult_nondemo[t] <- proportion_nondemographic[["FA"]] * fem_adult_to_cull
-    fem_adult_to_cull <- (1 - proportion_nondemographic[["FA"]]) * fem_adult_to_cull
-    
-    fem_cull_grow[t] <- fem_adult_to_cull
-    
-    # Male juvenile transition into the male sub-adult cohort
-    mal_juv_grow[t] <- mal_birth[t] + (1 - probability_growth[["MJ"]]) * mal_juv[t]
-    
-    mal_juv_to_sub <- probability_growth[["MJ"]] * mal_juv[t]
-    mal_juv_nondemo[t] <- proportion_nondemographic[["MJ"]] * mal_juv_to_sub
-    mal_juv_to_sub <- (1 - proportion_nondemographic[["MJ"]]) * mal_juv_to_sub
-    
-    mal_sub_grow[t] <- mal_juv_to_sub + (1 - probability_growth[["MS"]]) * mal_sub[t]
-    
-    # Male sub-adult transition into the male adult cohort
-    mal_sub_to_adult <- probability_growth[["MS"]] * mal_sub[t]
-    mal_sub_nondemo[t] <- proportion_nondemographic[["MS"]] * mal_sub_to_adult
-    mal_sub_to_adult <- (1 - proportion_nondemographic[["MS"]]) * mal_sub_to_adult
-    
-    mal_adult_grow[t] <- mal_sub_to_adult + (1 - probability_growth[["MA"]]) * mal_adult[t]
-    
-    
-    # Male adult transition into the male culling cohort
-    mal_adult_to_cull <- probability_growth[["MA"]] * mal_adult[t]
-    mal_adult_nondemo[t] <- proportion_nondemographic[["MA"]] * mal_adult_to_cull
-    mal_adult_to_cull <- (1 - proportion_nondemographic[["MA"]]) * mal_adult_to_cull
-    
-    mal_cull_grow[t] <- mal_adult_to_cull
+    cohort_shares_newborns_separate <- stock_per_starting_animal_next_day / daily_herd_growth_factor
+    simulated_herd_size <- simulated_herd_size * daily_herd_growth_factor
+    days_simulated <- days_simulated + 1
   }
 
-  # Final iteration count
-  days_steady <- t
-  
-    # Extract population state at steady-state
-  xend <- c(
-    FB = fem_birth_fec[days_steady],
-    FJ = fem_juv_fec[days_steady],
-    FS = fem_sub_fec[days_steady],
-    FA = fem_adult_fec[days_steady],
-    MB = mal_birth_fec[days_steady],
-    MJ = mal_juv_fec[days_steady],
-    MS = mal_sub_fec[days_steady],
-    MA = mal_adult_fec[days_steady]
-  )
+  if (reached_time_limit) {
+    cli::cli_warn(c(
+      "The herd structure did not stabilise after {maximum_days_simulated / 365} simulated years.",
+      "i" = "At least one cohort's share was still changing by more than the allowed tolerance compared with the previous year.",
+      "i" = "The model returns the herd structure from the last simulated day.",
+      "!" = "Check the mortality rates, offtake rates and cohort durations, or provide observed animal counts for each cohort."
+    ))
+  }
+  if (!structure_settles) {
+    cli::cli_warn(c(
+      "The male cohort shares may continue to change over time.",
+      "i" = "At least one male cohort loses animals at the same rate as, or more slowly than, the female population.",
+      "i" = "The model returns the herd structure on simulated day {days_simulated}. The resulting male shares may depend on the initial animal counts.",
+      "!" = "Check the mortality rates, offtake rates and cohort durations, or provide observed animal counts for each cohort."
+    ))
+  }
 
-  # Compute final structure (8 classes)
-  structure <- xend / sum(xend)
-  names(structure) <- c("FB", "FJ", "FS", "FA", "MB", "MJ", "MS", "MA")
-  
-  # Compute population at the end of the simulation
-  xend_grouped <- c(
-    FJ = xend["FB"] + xend["FJ"],   # Combined female birth and juvenile components
-    FS = xend["FS"],                # Female sub-adult component
-    FA = xend["FA"],                # Female adult component
-    MJ = xend["MB"] + xend["MJ"],   # Combined male birth and juvenile components
-    MS = xend["MS"],                # Male sub-adult component
-    MA = xend["MA"]                 # Male adult component
-  )
-  
-  names(xend_grouped) <- c("FJ", "FS", "FA", "MJ", "MS", "MA")
-  
-  # Compute condensed share (6 classes: juveniles = birth + juvenile)
-  share <- c(
-    structure["FB"] + structure["FJ"],
-    structure[c("FS", "FA")],
-    structure["MB"] + structure["MJ"],
-    structure[c("MS", "MA")]
-  )
-  names(share) <- gleam_cohorts_demographic
-
-  # Compute steady-state annual growth rate
-  growth_rate_herd <- (fem_juv_fec[days_steady] / fem_juv_fec[days_steady - 1])^365 - 1
-
-  return(
-    list(
-      days_to_steady_state = days_steady,
-      herd_structure = structure,
-      cohort_share = share,
-      growth_rate_herd = growth_rate_herd,
-      size_unscaled = xend_grouped
-    )
+  list(
+    days_herd_simulation = days_simulated,
+    herd_structure = cohort_shares_newborns_separate,
+    cohort_share = current_cohort_shares,
+    growth_rate_herd = daily_herd_growth_factor^365 - 1,
+    size_unscaled = simulated_herd_size * current_cohort_shares
   )
 }
 
@@ -483,7 +447,7 @@ calc_steady_state_structure <- function(
 #' and returns population size statistics and offtake results. The steady state is defined as a constant
 #' sex–age cohort structure over time, with population size potentially growing or declining at a constant rate.
 #'
-#' @param herd_size_total Numeric. Total demographic population size at the start of the year, including all cohorts (# heads)
+#' @param herd_size_total Numeric. Total population size, including all cohorts (# heads).
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)

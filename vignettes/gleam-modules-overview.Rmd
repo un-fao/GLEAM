@@ -54,8 +54,6 @@ in each section below.
 
 The demographic herd module simulates herd population dynamics based on reproduction, mortality, and offtake (animals removed from the herd). It estimates the **sex–age structure of a herd at demographic steady state**, together with population growth and annual offtake. These results provide the herd structure needed for subsequent calculations in GLEAM.
 
-The module assumes that demographic parameters remain constant over time. Under this assumption, the herd eventually reaches a **stable sex–age structure**, meaning that the proportion of animals in each cohort remains constant, even if the total herd population grows or declines at a constant rate.
-
 The herd is divided into six cohorts according to sex and age:
 
 | Sex    | Juvenile | Subadult | Adult |
@@ -68,6 +66,16 @@ Animals move between age cohorts as they grow older, while reproduction adds new
 Although demographic inputs such as mortality and offtake are specified annually, the module performs calculations at a **daily time step**. Annual rates are converted into daily hazards and transition probabilities, accounting for the competing risks of death, offtake, and survival.
 
 This approach is conceptually based on the steady-state demographic model implemented in Dynmod *STEADY1* (Lesnoff, 2013), adapted to daily calculations.
+
+## When the simulation stops
+
+The module assumes that demographic parameters remain constant over time. Under this assumption, a herd can grow or decline in size while maintaining a stable age and sex composition.
+
+The simulation advances one day at a time. From day 365 onwards, the model compares the proportion of animals in each age and sex group (cohort) with the corresponding proportion one year earlier. By default, the herd composition is considered stable when the shares of all six cohorts change by no more than 0.1 percentage points over this period. For example, a cohort representing 30% of the herd one year earlier must represent between 29.9% and 30.1% of the herd today.
+
+In declining herds, some male cohorts may decline more slowly than the female population. As a result, their share of the total herd may continue to increase even after the female age composition has stabilised. In such cases, the model also assesses the proportions of the three age groups within the female population alone. If these proportions are stable, the simulation may stop with a warning that the overall herd composition may still change.
+
+If neither stability criterion is met within 100 simulated years, the model returns the latest herd composition and issues a warning.
 
 ## Linking to the non-demographic module
 

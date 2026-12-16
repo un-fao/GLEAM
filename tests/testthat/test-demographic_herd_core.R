@@ -38,6 +38,18 @@ test_that("calc_transition_probabilities returns named list with correct lengths
   expect_length(res$probability_death, 10)
 })
 
+test_that("cohort durations use the shared two-day minimum", {
+  duration <- c(FJ = 2, FS = 2, FA = 8000, MJ = 2, MS = 2, MA = 365)
+  offtake <- setNames(rep(0.1, 6), share_cohorts)
+  death <- setNames(rep(0.05, 6), share_cohorts)
+
+  expect_error(calc_transition_probabilities(replace(duration, "FJ", 1.5), offtake, death),
+               "\\[FJ\\].*out of range")
+  expect_error(calc_transition_probabilities(replace(duration, "FS", 1.5), offtake, death),
+               "\\[FS\\].*out of range")
+  expect_no_error(calc_transition_probabilities(duration, offtake, death))
+})
+
 # ---- test calc_steady_state_structure ----
 test_that("calc_steady_state_structure converges and returns valid structure", {
   fec <- calc_fecundity_rates(0.8, 2, 0.5)
@@ -48,12 +60,6 @@ test_that("calc_steady_state_structure converges and returns valid structure", {
   )
 
   result <- calc_steady_state_structure(
-    initial_herd_structure = c(
-      FJ = 100, FS = 50, FA = 30,
-      MJ = 100, MS = 50, MA = 30
-    ),
-    max_simulation_years = 5,
-    min_lambda_change = 1e-6,
     fecundity_female = fec$fecundity_female,
     fecundity_male = fec$fecundity_male,
     probability_death = setNames(trans$probability_death, cohorts),
@@ -65,15 +71,214 @@ test_that("calc_steady_state_structure converges and returns valid structure", {
   expect_named(
     result,
     c(
-      "days_to_steady_state",
+      "days_herd_simulation",
       "herd_structure",
       "cohort_share",
       "growth_rate_herd",
       "size_unscaled"
     )
   )
-  expect_true(result$days_to_steady_state <= 5 * 365)
+  expect_true(result$days_herd_simulation >= 365)
+  expect_true(result$days_herd_simulation <= 30 * 365)
   expect_equal(sum(result$herd_structure), 1, tolerance = 1e-6)
+})
+
+test_that("the simulation stops when every cohort share is within the tolerance of its value a year earlier", {
+  start <- c(FJ = 100, FS = 0, FA = 100, MJ = 0, MS = 0, MA = 0)
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  deaths <- no_outflow
+  deaths["FJ"] <- 0.001
+  # Closed form: one newborn a day, juveniles lose 0.1% a day, adults constant.
+  juvenile_stock <- 1000 - 900 * 0.999^(0:20000)
+  juvenile_share <- (juvenile_stock + 1) / (juvenile_stock + 101)
+  yearly_change <- abs(juvenile_share[-(1:365)] - head(juvenile_share, -365))
+
+  for (tolerance in c(0.001, 0.0001)) {
+    result <- calc_steady_state_structure(
+      initial_herd_structure = start,
+      cohort_share_tolerance = tolerance,
+      fecundity_female = 0.01,
+      fecundity_male = 0,
+      probability_death = deaths,
+      probability_offtake = no_outflow,
+      probability_growth = no_outflow,
+      proportion_nondemographic = prop_nondemo_zero
+    )
+    expected_day <- 365 + which(yearly_change <= tolerance)[1] - 1
+    expect_equal(result$days_herd_simulation, expected_day)
+    expect_equal(result$cohort_share[["FJ"]], juvenile_share[expected_day + 1])
+    expect_equal(result$size_unscaled[["FJ"]], juvenile_stock[expected_day + 1] + 1)
+  }
+})
+
+test_that("the simulation never stops before a full year has been simulated", {
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  result <- calc_steady_state_structure(
+    initial_herd_structure = c(FJ = 0, FS = 0, FA = 100, MJ = 0, MS = 0, MA = 0),
+    fecundity_female = 0,
+    fecundity_male = 0,
+    probability_death = no_outflow,
+    probability_offtake = no_outflow,
+    probability_growth = no_outflow,
+    proportion_nondemographic = prop_nondemo_zero
+  )
+
+  expect_equal(result$days_herd_simulation, 365)
+  expect_equal(result$cohort_share[["FA"]], 1)
+})
+
+# Synthetic near-stable herd: round-number rates, most male calves sold young.
+near_stable_herd <- function(adult_male_offtake = 0.3, adult_female_offtake = 0.2, reproductive_rate = 0.85) {
+  fec <- calc_fecundity_rates(reproductive_rate, 1, 0.5)
+  trans <- calc_transition_probabilities(
+    cohort_duration_days = c(FJ = 365, FS = 365, FA = 2190, MJ = 365, MS = 365, MA = 1460),
+    offtake_rate = c(FJ = 0.05, FS = 0.05, FA = adult_female_offtake, MJ = 0.9, MS = 0.5, MA = adult_male_offtake),
+    death_rate = c(FJ = 0.08, FS = 0.03, FA = 0.03, MJ = 0.08, MS = 0.03, MA = 0.03)
+  )
+  list(
+    fecundity_female = fec$fecundity_female,
+    fecundity_male = fec$fecundity_male,
+    probability_death = setNames(trans$probability_death, cohorts),
+    probability_offtake = setNames(trans$probability_offtake, cohorts),
+    probability_growth = setNames(trans$probability_growth, cohorts),
+    proportion_nondemographic = prop_nondemo_zero
+  )
+}
+
+test_that("the settled structure does not depend on the starting population", {
+  inputs <- near_stable_herd()
+  starts <- list(
+    c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 0),
+    c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
+    c(FJ = 10, FS = 10, FA = 200, MJ = 10, MS = 10, MA = 100)
+  )
+  results <- lapply(starts, function(start) {
+    expect_no_warning(
+      result <- do.call(calc_steady_state_structure, c(list(initial_herd_structure = start), inputs))
+    )
+    result
+  })
+
+  for (result in results[-1]) {
+    expect_true(all(abs(result$cohort_share - results[[1]]$cohort_share) <= 0.01))
+    expect_true(abs(result$growth_rate_herd - results[[1]]$growth_rate_herd) <= 0.003)
+  }
+})
+
+test_that("the returned structure is still within the tolerance a year later", {
+  inputs <- near_stable_herd()
+  first <- do.call(calc_steady_state_structure, inputs)
+  # Restarting from the returned stock is not the identical state (newborns are re-created
+  # from the adult females), so the comparison allows the tolerance, not exact equality.
+  later <- do.call(
+    calc_steady_state_structure,
+    c(list(initial_herd_structure = first$size_unscaled), inputs)
+  )
+
+  expect_true(later$days_herd_simulation <= 2 * 365)
+  expect_true(all(abs(later$cohort_share - first$cohort_share) <= 0.001))
+  expect_true(abs(later$growth_rate_herd - first$growth_rate_herd) <= 0.003)
+})
+
+test_that("a herd whose adult males outlast the breeding herd stops with a warning", {
+  # The breeding herd shrinks about 30% a year while adult males leave at about 2% a year.
+  inputs <- near_stable_herd(adult_male_offtake = 0, adult_female_offtake = 0.5, reproductive_rate = 0.3)
+  inputs$probability_death[["MA"]] <- 0.00005
+  inputs$probability_growth[["MA"]] <- 0
+  start <- c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30)
+
+  male_warning <- expect_warning(
+    result <- do.call(calc_steady_state_structure, c(list(initial_herd_structure = start), inputs)),
+    "male cohort shares may continue to change"
+  )
+  expect_match(conditionMessage(male_warning), paste("simulated day", result$days_herd_simulation))
+  expect_match(conditionMessage(male_warning), "initial animal counts")
+  expect_true(result$days_herd_simulation < 100 * 365)
+  expect_equal(sum(result$cohort_share), 1)
+  female_share <- result$cohort_share[c("FJ", "FS", "FA")] / sum(result$cohort_share[c("FJ", "FS", "FA")])
+  expect_true(all(is.finite(female_share)))
+})
+
+test_that("a tighter tolerance brings the result closer to the settled structure", {
+  inputs <- near_stable_herd()
+  settled <- do.call(calc_steady_state_structure, c(list(cohort_share_tolerance = 1e-9), inputs))
+  default <- do.call(calc_steady_state_structure, inputs)
+  tighter <- do.call(calc_steady_state_structure, c(list(cohort_share_tolerance = 1e-5), inputs))
+
+  gap <- function(result) max(abs(result$cohort_share - settled$cohort_share))
+  expect_true(tighter$days_herd_simulation > default$days_herd_simulation)
+  expect_true(gap(tighter) < gap(default))
+  expect_true(gap(default) < 0.01)
+})
+
+test_that("the simulation stops with a warning at the 100-year limit", {
+  # Rates so low that the structure is still moving after 100 years.
+  rate <- 2e-5
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  expect_warning(
+    result <- calc_steady_state_structure(
+      cohort_share_tolerance = 1e-12,
+      fecundity_female = 2 * rate,
+      fecundity_male = 2 * rate,
+      probability_death = replace(no_outflow, c("FA", "MA"), rate),
+      probability_offtake = no_outflow,
+      probability_growth = replace(no_outflow, c("FJ", "FS", "MJ", "MS"), rate),
+      proportion_nondemographic = prop_nondemo_zero
+    ),
+    "did not stabilise after 100 simulated years"
+  )
+  expect_equal(result$days_herd_simulation, 100 * 365)
+  expect_equal(sum(result$cohort_share), 1)
+})
+
+test_that("small male cohorts that empty quickly do not trigger the warning", {
+  inputs <- near_stable_herd()
+  inputs$proportion_nondemographic[["MJ"]] <- 0.99
+  expect_no_warning(result <- do.call(calc_steady_state_structure, inputs))
+  expect_true(result$cohort_share[["MA"]] < 0.02)
+})
+
+test_that("empty male cohorts do not trigger the warning", {
+  inputs <- near_stable_herd()
+  inputs$fecundity_male <- 0
+  start <- c(FJ = 100, FS = 50, FA = 30, MJ = 0, MS = 0, MA = 0)
+  expect_no_warning(
+    result <- do.call(calc_steady_state_structure, c(list(initial_herd_structure = start), inputs))
+  )
+  expect_equal(unname(result$cohort_share[c("MJ", "MS", "MA")]), c(0, 0, 0))
+})
+
+test_that("a herd without females runs to a result", {
+  inputs <- near_stable_herd()
+  start <- c(FJ = 0, FS = 0, FA = 0, MJ = 100, MS = 50, MA = 30)
+  expect_no_warning(
+    result <- do.call(calc_steady_state_structure, c(list(initial_herd_structure = start), inputs))
+  )
+  expect_true(result$days_herd_simulation < 100 * 365)
+  expect_equal(sum(result$cohort_share), 1)
+  expect_equal(unname(result$cohort_share[c("FJ", "FS", "FA")]), c(0, 0, 0))
+})
+
+test_that("daily transition errors identify the input and cohort", {
+  no_outflow <- setNames(numeric(length(cohorts)), cohorts)
+  inputs <- list(
+    initial_herd_structure = c(FJ = 10, FS = 0, FA = 10, MJ = 0, MS = 0, MA = 0),
+    fecundity_female = 0,
+    fecundity_male = 0,
+    probability_death = replace(no_outflow, "FJ", 0.6),
+    probability_offtake = replace(no_outflow, "FJ", 0.5),
+    probability_growth = no_outflow,
+    proportion_nondemographic = prop_nondemo_zero
+  )
+  expect_error(do.call(calc_steady_state_structure, inputs), "FJ = 110%")
+
+  inputs$probability_death[["FJ"]] <- 0.9
+  inputs$probability_offtake[["FJ"]] <- 0.1
+  result <- do.call(calc_steady_state_structure, inputs)
+  expect_equal(result$cohort_share[["FJ"]], 0)
+
+  inputs$probability_growth[["FJ"]] <- 1.1
+  expect_error(do.call(calc_steady_state_structure, inputs), "probability_growth.*between 0 and 1.*FJ")
 })
 
 # ---- test calc_projected_population_size ----
@@ -94,7 +299,7 @@ test_that("calc_projected_population_size runs and returns list with expected el
       FJ = 100, FS = 50, FA = 30,
       MJ = 100, MS = 50, MA = 30
     ),
-    max_simulation_years = 5, min_lambda_change = 1e-6,
+    cohort_share_tolerance = 0.001,
     fecundity_female = fec$fecundity_female,
     fecundity_male = fec$fecundity_male,
     probability_death = setNames(trans$probability_death, cohorts),

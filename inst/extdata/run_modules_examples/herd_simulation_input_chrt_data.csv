@@ -14,7 +14,7 @@ herd_id	cohort_short	cohort_duration_days	offtake_rate	death_rate
 3	"FA"	1110	0.	0.065
 3	"FJ"	60	0.453	0.171
 3	"FS"	448	0.453	0.065
-3	"MA"	2090	0.	0.065
+3	"MA"	1650	0.	0.065
 3	"MJ"	60	0.913	0.171
 3	"MS"	448	0.913	0.065
 4	"FA"	2430	0.	0.0309

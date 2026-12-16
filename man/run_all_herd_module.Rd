@@ -97,8 +97,7 @@ by the number of eggs laid for reproduction (fraction).}
 \item{\code{birth_fraction_female}}{Numeric. Female birth fraction,
 defined as the probability that a newborn offspring is female
 (fraction).}
-\item{\code{herd_size_total}}{Numeric. Total demographic population size at the
-start of the year, including all cohorts (# heads)}
+\item{\code{herd_size_total}}{Numeric. Total population size, including all cohorts (# heads).}
 \item{\code{prop_nondemo_mal_juv}}{Numeric. Fraction of male juveniles
 diverted into the non-demographic stream at the moment they transition
 to the next age class (fraction).}
@@ -150,8 +149,7 @@ by the number of eggs laid for reproduction (fraction).}
 \item{\code{birth_fraction_female}}{Numeric. Female birth fraction,
 defined as the probability that a newborn offspring is female
 (fraction).}
-\item{\code{herd_size_total}}{Numeric. Total demographic population size at the
-start of the year, including all cohorts (# heads)}
+\item{\code{herd_size_total}}{Numeric. Total population size, including all cohorts (# heads).}
 \item{\code{prop_nondemo_mal_juv}}{Numeric. Fraction of male juveniles
 diverted into the non-demographic stream at the moment they transition
 to the next age class (fraction).}
