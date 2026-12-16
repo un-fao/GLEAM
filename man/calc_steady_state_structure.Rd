@@ -62,30 +62,56 @@ cohort shares based on mortality, offtake, ageing, fecundity and diversion to
 non-demographic herds such as fattening operations.
 }
 \details{
-\strong{Day zero.} The function starts with six cohort counts and calculates
-female and male newborns from the number of adult females and the corresponding
-daily fecundity. It divides each cohort's count by the total herd size to
-obtain eight shares, with newborns kept separate.
+A herd can grow or shrink while its age and sex composition
+remains the same. The function simulates the herd day by day
+until this composition becomes stable.
 
-The function advances the simulation through \code{repeat}, an R loop that runs
-the same steps until it reaches \code{break}. The change in cohort shares from
-one day to the next determines when the loop stops.
+\strong{Starting herd.} By default, the herd contains 100 juveniles,
+50 sub-adults and 30 adults of each sex. Births are calculated
+from the number of adult females and the daily fecundity rates.
+Newborns are tracked separately.
+
+\strong{Daily changes.} Each day, animals may die, be removed through
+offtake, move to the next age group or leave the demographic herd
+(e.g. to enter a fattening herd). Surviving newborns become
+juveniles, and new births are calculated.
+The function updates herd size and the proportion of animals
+in each group (cohort shares).
+Annual growth is estimated by applying the final daily growth
+rate over 365 days.
+
+\strong{Stability.} From day 365 onwards, the function compares
+cohort shares with those of one year earlier. By default,
+a share is stable if it changes by no more than 0.1 percentage
+points (\code{cohort_share_tolerance = 0.001}).
+For example, a share of 30\% one year ago is considered stable
+if it is now between 29.9\% and 30.1\%.
+
+\strong{Stopping rules.} The function checks the following rules
+in order each day:
 
 \enumerate{
-\item \strong{Compare cohort shares.} Add \code{FB} to \code{FJ} and \code{MB} to \code{MJ} to obtain
-the six reported shares. From day one, calculate the absolute change in
-each share divided by its value on the previous day. The default tolerance
-is \code{0.001} (0.1\%). A share that stays at zero counts as zero change. A share
-that rises from zero keeps the simulation running for another day.
-\item \strong{Simulate the next day.} When the loop continues, save the current
-shares. Apply mortality and offtake, then calculate the stock that stays
-in each cohort and the stock that advances after diversion. Calculate the
-next day's newborns from the new adult female stock.
-\item \strong{Update the herd.} The sum of the next day's stock per starting
-animal gives the daily herd growth factor. Multiply the current herd size
-by this factor to get the next day's herd size. Divide each cohort's stock
-by the same factor to get the next day's shares.
+\item Stop if all six age and sex groups have stable shares
+of the whole herd. Newborns are counted as juveniles of
+the same sex.
+\item If the female herd declines as fast as or faster than
+at least one male group, check the age composition of
+females alone. Stop with a warning if all three female
+shares are stable.
+\item If neither condition is met after 100 years
+(36,500 days), return the current shares with a warning.
 }
+
+\strong{Why check females separately?} In a shrinking herd,
+males may become increasingly dominant simply because they
+remain in the herd longer than females.
+For example, if the female herd declines by 1\% per day
+and at least 99\% of the males in any group remain in that
+group each day, rule 2 applies.
+In this situation, the female age composition may stabilize
+while the overall herd composition continues to change.
+A warning is issued even if the whole-herd stability check
+is satisfied.
 }
 \seealso{
 \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}}
