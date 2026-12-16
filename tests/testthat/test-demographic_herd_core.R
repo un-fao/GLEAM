@@ -61,6 +61,25 @@ test_that("herd simulation checks its complete inputs and herd-level bounds", {
   }
 })
 
+test_that("herd-wide range checks use the herd ID even when herds are out of order", {
+  cohort <- data.table::CJ(herd_id = c("east", "west"), cohort_short = gleam_cohorts_demographic)
+  cohort[, `:=`(cohort_duration_days = 365, offtake_rate = 0.1, death_rate = 0.05)]
+  herd <- data.table::data.table(
+    herd_id = c("west", "east"), reproductive_rate = 0.8, offspring_per_reproductive_event = 1,
+    birth_fraction_female = 0.5, herd_size_total = 1000,
+    prop_nondemo_fem_juv = c(1, 0), prop_nondemo_mal_juv = 0
+  )
+  expect_error(
+    validate_run_demographic_herd_module_inputs(cohort, herd),
+    "prop_nondemo_fem_juv.*herd=west.*out of range"
+  )
+  herd[herd_id == "east", herd_size_total := 0]
+  expect_error(
+    validate_run_all_herd_module_inputs(cohort, herd, FALSE, TRUE),
+    "herd_size_total.*herd=east.*out of range"
+  )
+})
+
 # ---- test calc_fecundity_rates ----
 test_that("calc_fecundity_rates returns expected output", {
   res <- calc_fecundity_rates(

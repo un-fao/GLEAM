@@ -37,8 +37,10 @@ validate_run_demographic_herd_module_inputs <- function(
     "demographic", cohort_level_data, herd_level_data,
     has_herd_structure_filter = FALSE, always_required = required_herd_cols
   )
-  validate_param_range(herd_level_data$prop_nondemo_fem_juv, "prop_nondemo_fem_juv")
-  validate_param_range(herd_level_data$prop_nondemo_mal_juv, "prop_nondemo_mal_juv")
+  herd_labels <- parameter_row_labels(herd_level_data)
+  for (parameter in c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv")) {
+    validate_param_range(stats::setNames(herd_level_data[[parameter]], herd_labels), parameter)
+  }
 
   # --- Cohort: valid cohort_short, exactly 6 rows per herd_id -----------------
   # Must use valid GLEAM cohort codes; each herd must have all 6 cohorts

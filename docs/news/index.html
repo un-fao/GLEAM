@@ -38,6 +38,7 @@
 <ul><li>Added <code>validate_inputs</code> to <code><a href="../reference/run_gleam.html">run_gleam()</a></code> and the run modules. Set it to <code>FALSE</code> to skip input validation when the inputs have already been checked.</li>
 <li>Added <code><a href="../reference/check_required_parameter.html">check_required_parameter()</a></code> to list inputs by module, species, cohort, and herd workflow, including inputs required by a cohort flag.</li>
 <li>Replaced <code>data-raw/parameter_ranges.csv</code> with <code>data-raw/parameter_rules.csv</code>. The new table combines required inputs, numeric bounds, and comparisons.</li>
+<li>Range errors for herd inputs now identify the herd by <code>herd_id</code>.</li>
 <li>Validation now applies species- and cohort-specific limits. For example, cattle pregnancy duration must be at least 260 days, juvenile diversion must be below 100%, and active cohort durations must be more than one day. A positive lactating fraction requires a positive milk yield.</li>
 </ul></div>
     <div class="section level2">

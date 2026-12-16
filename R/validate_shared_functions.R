@@ -358,7 +358,8 @@ validate_param_range <- function(
     cli::cli_abort("{.arg {arg_name}} must not contain missing values.")
   }
   if (any(is.infinite(x))) {
-    cli::cli_abort("{.arg {arg_name}} is out of range. Values must be finite.")
+    label_suffix <- range_value_label(x, which(is.infinite(x))[1L])
+    cli::cli_abort("{.arg {arg_name}}{label_suffix} is out of range. Values must be finite.")
   }
 
   if (!is.null(species_filter)) validate_animal_species(species_filter)
@@ -405,9 +406,7 @@ validate_param_range <- function(
   is_lower_strict <- bounds$lower_strict
   is_upper_strict <- bounds$upper_strict
 
-  # Prepare the values vector and its labels
   numeric_values <- as.numeric(x)
-  value_labels <- names(x) %||% seq_along(numeric_values)
 
   # Perform vectorized bound checks
   violates_lower <- if (is_lower_strict) {
@@ -426,14 +425,7 @@ validate_param_range <- function(
   if (length(invalid_indices)) {
     first_index <- invalid_indices[1]
     invalid_value <- numeric_values[first_index]
-    invalid_label <- value_labels[first_index]
-
-    # Omit brackets for single, unnamed scalar
-    label_suffix <- if (length(numeric_values) == 1L && is.null(names(x))) {
-      ""
-    } else {
-      paste0("[", invalid_label, "]")
-    }
+    label_suffix <- range_value_label(x, first_index)
 
     lower_operator <- if (is_lower_strict) ">" else "\u2265"
     upper_operator <- if (is_upper_strict) "<" else "\u2264"
@@ -445,6 +437,13 @@ validate_param_range <- function(
       expected value should be {lower_operator} {minimum_value} and {upper_operator} {maximum_value}."
     )
   }
+}
+
+#' Identify the failing value in a range check
+#' @noRd
+range_value_label <- function(x, index) {
+  if (is.null(names(x)) && length(x) == 1L) return("")
+  paste0("[", names(x)[index] %||% index, "]")
 }
 
 #' Validate comparisons between parameters from the shared rules table
@@ -1368,6 +1367,13 @@ check_module_input_columns <- function(
   invisible(TRUE)
 }
 
+#' Label values before selecting rows so range errors retain the input identifiers
+#' @noRd
+parameter_row_labels <- function(data) {
+  if ("herd_id" %in% names(data)) return(paste0("herd=", data$herd_id))
+  seq_len(nrow(data))
+}
+
 #' Apply additional range limits to input rows with known species/cohort context
 #' @noRd
 check_contextual_parameter_ranges <- function(data, context, function_filter = NULL) {
@@ -1377,6 +1383,7 @@ check_contextual_parameter_ranges <- function(data, context, function_filter = N
   parameters <- intersect(names(data), scoped)
   if (length(parameters) == 0L && is.null(function_filter)) return(invisible(TRUE))
   candidate_ranges <- range_rules[variable %in% parameters]
+  row_labels <- parameter_row_labels(data)
   pairs <- unique(context[, .(species_short, cohort_short)])
   keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id", "manure_management_system"),
                     intersect(names(data), names(context)))
@@ -1393,7 +1400,7 @@ check_contextual_parameter_ranges <- function(data, context, function_filter = N
     ]
     for (parameter in intersect(parameters, matching_parameters)) {
       values <- data[[parameter]][rows]
-      names(values) <- rows
+      names(values) <- row_labels[rows]
       # Presence and required-value checks are handled separately.
       values <- values[!is.na(values)]
       if (length(values)) validate_param_range(

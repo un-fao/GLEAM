@@ -70,9 +70,9 @@ validate_run_nondemographic_herd_module_inputs <- function(
     "cohort_level_data",
     "herd_level_data"
   )
+  herd_labels <- parameter_row_labels(herd_level_data)
   for (col_name in annual_entrant_cols) {
-    entrants <- herd_level_data[[col_name]]
-    names(entrants) <- as.character(herd_level_data$herd_id)
+    entrants <- stats::setNames(herd_level_data[[col_name]], herd_labels)
     validate_param_range(entrants[!is.na(entrants)], col_name)
   }
 

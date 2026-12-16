@@ -13,6 +13,7 @@
 - Replaced `data-raw/parameter_ranges.csv` with
   `data-raw/parameter_rules.csv`. The new table combines required
   inputs, numeric bounds, and comparisons.
+- Range errors for herd inputs now identify the herd by `herd_id`.
 - Validation now applies species- and cohort-specific limits. For
   example, cattle pregnancy duration must be at least 260 days, juvenile
   diversion must be below 100%, and active cohort durations must be more

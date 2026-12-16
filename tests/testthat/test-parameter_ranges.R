@@ -28,6 +28,22 @@ test_that("gestation range checks skip herds for species without a gestation rul
   expect_error(check_contextual_parameter_ranges(herds, context), "pregnancy_duration.*out of range.*PGS")
 })
 
+test_that("range errors identify the herd after joins and removal of optional values", {
+  context <- data.table::data.table(
+    herd_id = c(14, 92, 37), species_short = "CTL", cohort_short = "FA"
+  )
+  herds <- data.table::data.table(
+    herd_id = c(92, 37, 14), pregnancy_duration = c(240, 280, NA_real_)
+  )
+  for (invalid in c(240, Inf)) {
+    herds[herd_id == 92, pregnancy_duration := invalid]
+    expect_error(
+      check_contextual_parameter_ranges(herds, context),
+      "pregnancy_duration.*herd=92.*out of range"
+    )
+  }
+})
+
 test_that("reproductive rate applies the requested bounds by species", {
   for (species in c("CML", "CTL", "SHP", "GTS", "BFL", "PGS")) {
     expect_no_error(validate_param_range(c(0.01, 3), "reproductive_rate", species_filter = species))
