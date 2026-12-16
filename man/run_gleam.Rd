@@ -104,7 +104,7 @@ methane inhibitors.}
 \item{live_weight_female_adult}{Numeric. Adult female live weight (kg).}
 \item{live_weight_male_adult}{Numeric. Adult male live weight (kg).}
 \item{live_weight_at_birth}{Numeric. Live weight at birth (kg).}
-\item{live_weight_at_weaning}{Numeric. Live weight at weaning (kg).}
+\item{live_weight_at_weaning}{Numeric. Live weight at weaning (kg). This input is unused for \code{CHK}.}
 \item{live_weight_female_at_slaughter}{Numeric. Female sub-adult
 slaughter weight (kg).}
 \item{live_weight_male_at_slaughter}{Numeric. Male sub-adult slaughter

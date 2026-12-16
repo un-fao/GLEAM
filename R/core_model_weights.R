@@ -33,7 +33,8 @@
 #' @param live_weight_at_birth Numeric. Live weight of the animal at birth (kg).
 #' @param live_weight_female_at_slaughter Numeric. Slaughter weight of female sub-adult animals (kg).
 #' @param live_weight_male_at_slaughter Numeric. Slaughter weight of male sub-adult animals (kg).
-#' @param live_weight_at_weaning Numeric. Live weight of the animal at weaning (kg)
+#' @param live_weight_at_weaning Numeric. Live weight of the animal at weaning (kg).
+#'   This input is unused for \code{CHK}.
 #' @param live_weight_female_nondemographic_start Numeric. Live weight of
 #'   female animals at the beginning of the nondemographic cycle (kg).
 #' @param live_weight_female_nondemographic_end Numeric. Live weight of female
@@ -105,10 +106,8 @@
 #' }
 #'
 #' For chickens, the juvenile stage is represented as a very short hatch-to-day-3
-#' period. Accordingly, this implementation sets \code{live_weight_at_weaning =
-#' live_weight_at_birth} whenever \code{species_short = "CHK"}, so that
-#' demographic juvenile cohorts do not introduce artificial early growth before
-#' the subsequent subadult phase.
+#' period. Hatch weight (\code{live_weight_at_birth}) is used throughout the
+#' juvenile stage and as the initial subadult weight.
 #'
 #' This function is part of the [run_weights_module()].
 #' 
@@ -146,14 +145,16 @@ calc_cohort_weights <- function(
     phase2_nondemo_mal_duration_days
   )
 
-  if (identical(species_short, "CHK")) {
-    live_weight_at_weaning <- live_weight_at_birth
+  juvenile_end_weight <- if (identical(species_short, "CHK")) {
+    live_weight_at_birth
+  } else {
+    live_weight_at_weaning
   }
 
   # Juvenile cohorts
   if (cohort_short %in% c("FJ", "MJ")) {
     live_weight_cohort_initial <- live_weight_at_birth
-    live_weight_cohort_potential_final <- live_weight_cohort_at_slaughter <- live_weight_at_weaning
+    live_weight_cohort_potential_final <- live_weight_cohort_at_slaughter <- juvenile_end_weight
     live_weight_mature_stage <- if (cohort_short == "FJ") {
       live_weight_female_adult
     } else {
@@ -162,7 +163,7 @@ calc_cohort_weights <- function(
 
     # Subadult cohorts
   } else if (cohort_short %in% c("FS", "MS")) {
-    live_weight_cohort_initial <- live_weight_at_weaning
+    live_weight_cohort_initial <- juvenile_end_weight
     live_weight_mature_stage <- if (cohort_short == "FS") {
       live_weight_female_adult
     } else {
