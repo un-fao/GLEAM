@@ -1372,6 +1372,7 @@ check_module_input_columns <- function(
 #' @noRd
 parameter_row_labels <- function(data) {
   if ("herd_id" %in% names(data)) return(paste0("herd=", data$herd_id))
+  if ("feed_id" %in% names(data)) return(paste0("feed_id=", data$feed_id))
   seq_len(nrow(data))
 }
 

@@ -223,7 +223,7 @@ test_that("contextual range checks match feed IDs and allow missing optional val
   feed <- data.table::data.table(feed_id = 1:3, feed_gross_energy = c(15, 40, 100))
   expect_no_error(check_contextual_parameter_ranges(feed, context))
   feed[feed_id == 1, feed_gross_energy := 25]
-  expect_error(check_contextual_parameter_ranges(feed, context), "CTL/FJ")
+  expect_error(check_contextual_parameter_ranges(feed, context), "feed_id=1.*CTL/FJ")
   feed[feed_id == 1, feed_gross_energy := NA_real_]
   expect_no_error(check_contextual_parameter_ranges(feed, context))
 })
