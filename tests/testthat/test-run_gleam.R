@@ -740,6 +740,22 @@ subset_gleam_herds <- function(data, herds) {
   })
 }
 
+test_that("herd 3 avoids the male share warning with a 1650-day adult male cohort", {
+  data <- subset_gleam_herds(d_gleam_mixed, 3)
+  cohort <- data$cohort_no_structure
+  expect_equal(cohort[cohort_short == "MA", cohort_duration_days], 1650)
+  expect_no_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE)
+  )
+
+  # The previous duration lets adult males outlast the shrinking breeding herd.
+  cohort[cohort_short == "MA", cohort_duration_days := 2090L]
+  expect_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE),
+    "Herd 3: .*male cohort shares may continue to change"
+  )
+})
+
 test_that("sheep herds can carry MN cohorts", {
   data <- subset_gleam_herds(d_gleam_mixed, 3)
   add_mn <- function(table) {
@@ -762,12 +778,10 @@ test_that("sheep herds can carry MN cohorts", {
     phase2_nondemo_mal_duration_days = 60,
     rest_between_nondemo_cycles_duration = 14
   )]
-  # Herd 3's adult males leave more slowly than its breeding herd shrinks.
-  expect_warning(
+  expect_no_warning(
     result <- suppressMessages(run_gleam_no_structure(data,
       run_demographic = TRUE, run_nondemographic = TRUE
-    )),
-    "Herd 3: .*male cohort shares may continue to change"
+    ))
   )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 2L)
