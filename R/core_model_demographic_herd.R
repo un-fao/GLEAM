@@ -417,16 +417,18 @@ calc_steady_state_structure <- function(
 
   if (reached_time_limit) {
     cli::cli_warn(c(
-      "The cohort structure had not settled after {maximum_days_simulated / 365} simulated years.",
-      "i" = "The shares returned are those at the time limit.",
-      "i" = "Consider supplying cohort stocks, or check the offtake, death and duration inputs."
+      "The herd structure did not stabilise after {maximum_days_simulated / 365} simulated years.",
+      "i" = "At least one cohort's share was still changing by more than the allowed tolerance compared with the previous year.",
+      "i" = "The model returns the herd structure from the last simulated day.",
+      "!" = "Check the mortality rates, offtake rates and cohort durations, or provide observed animal counts for each cohort."
     ))
   }
   if (!structure_settles) {
     cli::cli_warn(c(
-      "The cohort structure does not settle with these rates.",
-      "i" = "The male shares returned are a snapshot taken once the female cohorts had settled.",
-      "i" = "Consider supplying cohort stocks, or check the offtake, death and duration inputs."
+      "The male cohort shares may continue to change over time.",
+      "i" = "At least one male cohort loses animals at the same rate as, or more slowly than, the female population.",
+      "i" = "The model returns the herd structure on simulated day {days_simulated}. The resulting male shares may depend on the initial animal counts.",
+      "!" = "Check the mortality rates, offtake rates and cohort durations, or provide observed animal counts for each cohort."
     ))
   }
 

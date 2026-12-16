@@ -187,10 +187,12 @@ test_that("a herd whose adult males outlast the breeding herd stops with a warni
   inputs$probability_growth[["MA"]] <- 0
   start <- c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30)
 
-  expect_warning(
+  male_warning <- expect_warning(
     result <- do.call(calc_steady_state_structure, c(list(initial_herd_structure = start), inputs)),
-    "does not settle"
+    "male cohort shares may continue to change"
   )
+  expect_match(conditionMessage(male_warning), paste("simulated day", result$days_herd_simulation))
+  expect_match(conditionMessage(male_warning), "initial animal counts")
   expect_true(result$days_herd_simulation < 100 * 365)
   expect_equal(sum(result$cohort_share), 1)
   female_share <- result$cohort_share[c("FJ", "FS", "FA")] / sum(result$cohort_share[c("FJ", "FS", "FA")])
@@ -223,7 +225,7 @@ test_that("the simulation stops with a warning at the 100-year limit", {
       probability_growth = replace(no_outflow, c("FJ", "FS", "MJ", "MS"), rate),
       proportion_nondemographic = prop_nondemo_zero
     ),
-    "had not settled after 100 simulated years"
+    "did not stabilise after 100 simulated years"
   )
   expect_equal(result$days_herd_simulation, 100 * 365)
   expect_equal(sum(result$cohort_share), 1)

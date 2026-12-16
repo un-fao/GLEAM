@@ -767,7 +767,7 @@ test_that("sheep herds can carry MN cohorts", {
     result <- suppressMessages(run_gleam_no_structure(data,
       run_demographic = TRUE, run_nondemographic = TRUE
     )),
-    "Herd 3: .*does not settle"
+    "Herd 3: .*male cohort shares may continue to change"
   )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 2L)
