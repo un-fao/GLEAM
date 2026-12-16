@@ -11,8 +11,13 @@
   to list inputs by module, species, cohort, and herd workflow,
   including inputs required by a cohort flag.
 - Replaced `data-raw/parameter_ranges.csv` with
-  `data-raw/parameter_rules.csv`. The new table combines required
-  inputs, numeric bounds, and comparisons.
+  `data-raw/parameter_rules.csv`. The internal `parameter_ranges` table
+  has also been removed. The internal `parameter_rules` table now
+  combines required inputs, bounds, and comparisons.
+- The upper limit for gross, digestible, and metabolizable energy in
+  feeds and for gross and metabolizable energy in rations is now 45
+  MJ/kg dry matter.
+- Feed quality checks now apply only to feeds listed in the rations.
 - A feed with a positive ration share can have zero gross, digestible, or
   metabolizable energy. Validation warns once per run, listing the
   affected feeds, the zero values used by each species, and each feed’s
