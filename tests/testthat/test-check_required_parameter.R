@@ -256,6 +256,21 @@ test_that("pipeline reports list cohort timing for non-demographic phases", {
   }
 })
 
+test_that("diverted chicks use hatch weight and other species use weaning weight", {
+  for (mode in list(FALSE, NULL)) {
+    rules <- check_required_parameter(
+      "ALL", species_short = c("CHK", "CTL"), has_herd_structure_filter = mode,
+      input_table_filter = "herd_level_data"
+    )
+    expect_false("live_weight_at_weaning" %in% rules[species_short == "CHK", variable])
+    diverted <- rules[cohort_short %in% c("FN", "MN")]
+    expect_setequal(diverted[species_short == "CHK" & variable == "live_weight_at_birth", cohort_short],
+                    c("FN", "MN"))
+    expect_setequal(diverted[species_short == "CTL" & variable == "live_weight_at_weaning", cohort_short],
+                    c("FN", "MN"))
+  }
+})
+
 test_that("the pipeline column controls requirements independently of module flags", {
   deps <- data.table::copy(parameter_rules)
   deps[variable == "live_weight_female_adult", run_gleam := ""]

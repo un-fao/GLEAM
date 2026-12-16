@@ -18,6 +18,9 @@
   affected feeds, the zero values used by each species, and each feed’s
   largest share.
 - Range errors for herd inputs now identify the herd by `herd_id`.
+- [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
+  no longer lists weaning weight for chickens. Chicks diverted to
+  fattening start at hatch weight (`live_weight_at_birth`).
 - Validation now applies species- and cohort-specific limits. For
   example, cattle pregnancy duration must be at least 260 days, juvenile
   diversion must be below 100%, and active cohort durations must be more

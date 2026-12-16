@@ -1012,8 +1012,9 @@ check_required_parameter <- function(
         herd_rules <- data.table::rbindlist(list(herd_rules, start_weight_rules))
       } else if (run_nondemographic &&
                  (is.null(input_table_filter) || "herd_level_data" %in% input_table_filter)) {
-        # Combined simulations derive the starting weight of diverted animals.
-        weaning_rules <- simulated[cohort_short %in% c("FN", "MN"), .(
+        # Diverted chicks start at hatch weight. Other animals start at weaning.
+        weaning_rules <- simulated[cohort_short %in% c("FN", "MN") &
+          species_short %in% gleam_species_non_poultry, .(
           species_short, cohort_short, input_table = "herd_level_data",
           variable = "live_weight_at_weaning", has_herd_structure = "FALSE",
           requirement = "R"
