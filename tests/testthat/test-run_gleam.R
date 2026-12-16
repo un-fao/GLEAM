@@ -1018,6 +1018,18 @@ subset_gleam_herds <- function(data, herds) {
   })
 }
 
+test_that("the pipeline warns once for a zero-energy feed shared across cohorts and continues", {
+  data <- subset_gleam_herds(d_gleam, 1L)
+  energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(data$feed_params), value = TRUE)
+  data$feed_params[feed_id == "F221", (energy_columns) := 0]
+  for (mode in c(FALSE, TRUE)) {
+    warnings <- capture_warnings(result <- run_gleam_default(data, has_herd_structure = mode))
+    expect_length(warnings, 1L)
+    expect_match(warnings, "(?s)Zero energy.*F221.*Cake of Cottonseed.*herd=1", perl = TRUE)
+    expect_true(all(is.finite(result$cohort_level_results$ration_intake)))
+  }
+})
+
 test_that("herds with zero production still report emissions", {
   data <- subset_gleam_herds(d_gleam, c(1L, 9L))
   data$cohort_structure[, offtake_heads_assessment := 0]

@@ -6,6 +6,9 @@
   and herd workflow, including inputs required by a cohort flag.
 - Replaced `data-raw/parameter_ranges.csv` with `data-raw/parameter_rules.csv`.
   The new table combines required inputs, numeric bounds, and comparisons.
+- A feed with a positive ration share can have zero gross, digestible, or
+  metabolizable energy. Validation warns once per run, listing the affected
+  feeds, the zero values used by each species, and each feed's largest share.
 - Range errors for herd inputs now identify the herd by `herd_id`.
 - Validation now applies species- and cohort-specific limits. For example,
   cattle pregnancy duration must be at least 260 days, juvenile diversion must

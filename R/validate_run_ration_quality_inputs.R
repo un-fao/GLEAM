@@ -84,4 +84,50 @@ validate_run_ration_quality_module_inputs <- function(
       "{.arg rations_share$feed_id} must be unique within each herd_id, species_short, cohort_short, and nondemo_productive_phase_id combination when nondemo_productive_phase_id is provided."
     )
   }
+
+  warn_zero_feed_energy(rations_share, used_feed_params, ration_group_cols)
+}
+
+# Warn once per run, even when a feed appears in many herds or phases.
+warn_zero_feed_energy <- function(rations, feeds, group_cols) {
+  energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(feeds), value = TRUE)
+  zero_columns <- energy_columns[vapply(energy_columns, function(column) {
+    any(feeds[[column]] == 0, na.rm = TRUE)
+  }, logical(1))]
+  if (!length(zero_columns)) return(invisible(NULL))
+
+  # Only consider energy inputs required by the species and cohort eating the feed.
+  rules <- get_required_parameter_rules(rations, "ration_quality", "feed_params")
+  affected <- data.table::rbindlist(lapply(zero_columns, function(column) {
+    ids <- feeds$feed_id[which(feeds[[column]] == 0)]
+    pairs <- rules[variable == column, .(species_short, cohort_short)]
+    rows <- rations[feed_ration_fraction > 0 & feed_id %in% ids][
+      pairs, on = .(species_short, cohort_short), nomatch = 0L
+    ]
+    if (!nrow(rows)) return(NULL)
+    rows[, variable := column]
+  }))
+  if (!nrow(affected)) return(invisible(NULL))
+
+  # Show the largest share so the user can check the most affected ration.
+  by_feed <- affected[, .(
+    row = .I[which.max(feed_ration_fraction)],
+    fields = paste(unique(variable), collapse = ", ")
+  ), by = feed_id]
+  examples <- affected[by_feed$row]
+  labels <- as.character(examples$feed_id)
+  feed_names <- feeds[["feed_name"]] %||% rep(NA_character_, nrow(feeds))
+  feed_names <- as.character(feed_names[match(examples$feed_id, feeds$feed_id)])
+  feed_names <- data.table::fcoalesce(feed_names, as.character(examples[["feed_name"]] %||% NA_character_))
+  named <- which(!is.na(feed_names) & nzchar(feed_names))
+  labels[named] <- paste0(labels[named], " (", feed_names[named], ")")
+  keys <- format_missing_row_keys(examples[, group_cols, with = FALSE])
+  details <- paste(sprintf("%s - %s. Largest share %.4g%% (%s).",
+                           labels, by_feed$fields, 100 * examples$feed_ration_fraction, keys),
+                   collapse = "\n")
+  cli::cli_warn(c(
+    "Zero energy (0 MJ/kg DM) in the following feeds.",
+    "i" = "{details}",
+    "i" = "Check the feed values and ration shares. Too little energy can prevent intake calculations."
+  ))
 }

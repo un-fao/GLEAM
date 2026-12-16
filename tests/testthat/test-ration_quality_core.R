@@ -196,9 +196,86 @@ test_that("ration quality accepts oils and minerals and ignores unused feed valu
     herd_id = 1, species_short = "CTL", cohort_short = "FA",
     feed_id = c("oil", "mineral"), feed_ration_fraction = 0.5
   )
-  result <- run_ration_quality_module(rations, feed, show_indicator = FALSE)
+  expect_warning(
+    result <- run_ration_quality_module(rations, feed, show_indicator = FALSE),
+    "(?s)Zero energy.*mineral.*feed_gross_energy", perl = TRUE
+  )
   expect_equal(result$ration_gross_energy, 20)
   expect_equal(result$ration_digestibility_fraction, 0.5 * 39.5 / 40)
+})
+
+test_that("zero energy warns once even for a small share and identifies the largest share", {
+  feed <- data.table::data.table(
+    feed_id = c("F7", "F2", "F9"), feed_name = c("Premix", "Grass", "Salt"),
+    feed_gross_energy = c(0, 18, 0), feed_digestible_energy_ruminant = c(0, 12, 0),
+    feed_metabolizable_energy_ruminant = c(0, 10, 0),
+    feed_nitrogen_content = 0, feed_urinary_energy_ruminant = 0, feed_ash = 0
+  )
+  rations <- data.table::data.table(
+    herd_id = "west", species_short = "CTL", cohort_short = "FN",
+    nondemo_productive_phase_id = rep(1:2, each = 3),
+    feed_id = feed$feed_id, feed_name = feed$feed_name,
+    feed_ration_fraction = c(0.01, 0.99, 0, 0.9, 0.1, 0)
+  )
+  expect_warning(
+    run_ration_quality_module(rations[nondemo_productive_phase_id == 1], feed, FALSE),
+    "(?s)F7.*Largest share 1%", perl = TRUE
+  )
+  warnings <- capture_warnings(result <- run_ration_quality_module(rations, feed, FALSE))
+  expect_length(warnings, 1L)
+  expect_match(warnings, "F7.*Premix")
+  expect_match(warnings, "Largest share 90%")
+  expect_match(warnings, "herd=west, cohort=FN, non_demographic_phase=2")
+  expect_false(grepl("F9|Salt", warnings))
+  expect_warning(
+    unchecked <- run_ration_quality_module(rations, feed, FALSE, validate_inputs = FALSE),
+    "validation has been turned off"
+  )
+  expect_equal(result, unchecked)
+  expect_equal(result$ration_gross_energy, c(0.99, 0.1) * 18)
+})
+
+test_that("all-zero feed energy warns and the ration module returns zero", {
+  feed <- data.table::data.table(
+    feed_id = "mix", feed_gross_energy = 0,
+    feed_digestible_energy_ruminant = 0, feed_digestible_energy_pigs = 0,
+    feed_metabolizable_energy_ruminant = 0, feed_metabolizable_energy_pigs = 0,
+    feed_metabolizable_energy_chicken = 0, feed_nitrogen_content = 0,
+    feed_urinary_energy_ruminant = 0, feed_urinary_energy_pigs = 0, feed_ash = 0
+  )
+  for (species in c("PGS", "CML", "CHK")) {
+    rations <- data.table::data.table(
+      herd_id = 17, species_short = species, cohort_short = "FA",
+      feed_id = "mix", feed_ration_fraction = 1
+    )
+    expect_warning(
+      result <- run_ration_quality_module(rations, feed, FALSE),
+      "(?s)Zero energy.*mix.*feed_metabolizable_energy.*herd=17", perl = TRUE
+    )
+    expect_equal(result$ration_metabolizable_energy, 0)
+    expect_equal(result$ration_digestibility_fraction, 0)
+  }
+})
+
+test_that("warnings only cover energy inputs used by the species and feeds in the ration", {
+  feed <- data.table::data.table(
+    feed_id = c("A", "B", "unused"), feed_gross_energy = c(18, 19, 0),
+    feed_digestible_energy_ruminant = 0, feed_metabolizable_energy_ruminant = 0,
+    feed_digestible_energy_pigs = c(13, 14, 0), feed_metabolizable_energy_pigs = c(10, 11, 0),
+    feed_nitrogen_content = 0, feed_urinary_energy_pigs = 0, feed_ash = 0
+  )
+  rations <- data.table::data.table(
+    herd_id = 17, species_short = "PGS", cohort_short = "FA",
+    feed_id = c("B", "A"), feed_name = c("Barley", "Maize"), feed_ration_fraction = c(0.4, 0.6)
+  )
+  expect_no_warning(run_ration_quality_module(rations, feed, FALSE))
+  feed[feed_id == "A", feed_digestible_energy_pigs := 0]
+  feed[feed_id == "B", feed_metabolizable_energy_pigs := 0]
+  warnings <- capture_warnings(run_ration_quality_module(rations, feed, FALSE))
+  expect_length(warnings, 1L)
+  expect_match(warnings, "Maize.*feed_digestible_energy_pigs")
+  expect_match(warnings, "Barley.*feed_metabolizable_energy_pigs")
+  expect_false(grepl("ruminant|unused|feed_gross_energy", warnings))
 })
 
 # ---- calc_ration_gross_energy --------------------------------------------------
