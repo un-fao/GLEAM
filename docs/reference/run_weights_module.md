@@ -9,15 +9,20 @@ computes average daily live weight gain over each cohort stage.
 ## Usage
 
 ``` r
-run_weights_module(cohort_level_data, herd_level_data, show_indicator = TRUE)
+run_weights_module(
+  cohort_level_data,
+  herd_level_data,
+  show_indicator = TRUE,
+  validate_inputs = TRUE
+)
 ```
 
 ## Arguments
 
 - cohort_level_data:
 
-  A `data.table` in long format with one row per herd \\\times\\ cohort.
-  Must include:
+  A `data.table` in long format with one row per herd and cohort, with
+  one row per productive phase for `FN` and `MN`. Must include:
 
   herd_id
 
@@ -50,24 +55,24 @@ run_weights_module(cohort_level_data, herd_level_data, show_indicator = TRUE)
 
   :   Numeric. Amount of time that each animal spends in a specific
       cohort (days). For `CHK`, suggested value for `FJ` and `MJ`
-      cohorts: 3 days.
+      cohorts: 3 days. For `FN` and `MN`, supply the duration on each
+      productive phase row. Omit the phase 2 row for a one-phase cycle.
 
   offtake_rate
 
   :   Numeric. Annual proportion of animals removed from the herd for
       each sex-age cohort (fraction).
 
-  Optional column:
-
   nondemo_productive_phase_id
 
   :   Numeric. Productive phase identifier for non-demographic cohorts
       (`FN`, `MN`). Takes value `1` for phase 1 and optionally `2` for
-      phase 2. Demographic cohorts use `NA`.
+      phase 2. Required for `FN` and `MN`. Demographic cohorts use `NA`.
 
 - herd_level_data:
 
-  A `data.table` with one row per herd. Must include:
+  A `data.table` with one row per herd. Include `herd_id` and the
+  weights required by the requested cohorts:
 
   - `herd_id` Character. Unique identifier for the herd.
 
@@ -124,22 +129,18 @@ run_weights_module(cohort_level_data, herd_level_data, show_indicator = TRUE)
   - `live_weight_male_nondemographic_end` Numeric. Live weight at the
     end of the male non-demographic cycle (kg), when `MN` is present.
 
-  - `phase1_nondemo_fem_duration_days` Numeric. Productive phase 1
-    duration for `FN` (days), when `FN` is present.
-
-  - `phase2_nondemo_fem_duration_days` Numeric. Productive phase 2
-    duration for `FN` (days), optional.
-
-  - `phase1_nondemo_mal_duration_days` Numeric. Productive phase 1
-    duration for `MN` (days), when `MN` is present.
-
-  - `phase2_nondemo_mal_duration_days` Numeric. Productive phase 2
-    duration for `MN` (days), optional.
-
 - show_indicator:
 
   Logical. Whether to display progress indicators during calculations.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 
@@ -196,10 +197,7 @@ A named list with two `data.table`s:
 
 ## Details
 
-Species is read from `herd_level_data$species_short`, matched to cohort
-rows by `herd_id`. Demographic weight columns may be omitted when the
-cohort table contains only `FN` and `MN`; their weights come from the
-non-demographic start/end weights and phase durations.
+Supply `species_short` in either input table.
 
 This function represents the intermediate module of the Global Livestock
 Environmental Assessment Model (GLEAM) computational pipeline
@@ -210,9 +208,9 @@ to estimate animals' live weight and is composed of the following steps:
     [`calc_cohort_weights`](https://un-fao.github.io/GLEAM/reference/calc_cohort_weights.md).
     Herd-level biological parameters are matched to each cohort row by
     `herd_id` via `data.table` joins. For non-demographic cohorts (`FN`,
-    `MN`), the function uses `nondemo_productive_phase_id` together with
-    herd-level start/end live weights and phase durations to assign
-    phase-specific initial and final weights.
+    `MN`), the function uses `nondemo_productive_phase_id` and
+    `cohort_duration_days` with herd-level start and end live weights to
+    interpolate the weights for each productive phase.
 
 2.  **Calculation of average and final live weights (accounting for
     offtake)** using
@@ -221,10 +219,13 @@ to estimate animals' live weight and is composed of the following steps:
     weight equals the phase-specific potential final weight.
 
 3.  **Calculation of average daily live weight gain** using
-    [`calc_daily_weight_gain`](https://un-fao.github.io/GLEAM/reference/calc_daily_weight_gain.md).
+    [`calc_daily_weight_gain`](https://un-fao.github.io/GLEAM/reference/calc_daily_weight_gain.md)
+    for demographic cohorts and the interpolation slope for
+    non-demographic cohorts.
 
 ## See also
 
+[`check_required_parameter`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md),
 [`run_gleam`](https://un-fao.github.io/GLEAM/reference/run_gleam.md),
 [`calc_cohort_weights`](https://un-fao.github.io/GLEAM/reference/calc_cohort_weights.md),
 [`calc_avg_weights`](https://un-fao.github.io/GLEAM/reference/calc_avg_weights.md),

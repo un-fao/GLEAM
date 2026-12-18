@@ -152,12 +152,12 @@ specified through `rest_between_nondemo_cycles_duration`.
 
 ### Productive phase durations
 
-When phase durations are supplied in `herd_level_data`,
-`cohort_duration_days` is not required for `FN` and `MN`. The module
-fills it from the herd values, which overwrite any supplied cohort
-values with a warning. Missing herd values fall back to the cohort
-values. Phase 1 must last at least 1 day; phase 2 and the rest period
-may be `0`.
+When a phase duration is supplied in `herd_level_data`, the module uses
+it to set `cohort_duration_days` for the matching `FN` or `MN` phase
+row. For phases without a herd-level duration, supply
+`cohort_duration_days` directly. Phase 1 must last at least 1 day. A
+herd-level phase 2 duration of `0` means there is no second phase. The
+rest period can also be `0`.
 
 Annual stock and offtake include animals that entered before the
 assessment year. Full productive phases are used even when they extend
@@ -456,11 +456,16 @@ The calculation pipeline consists of the following steps:
     parameters are matched to each cohort row by `herd_id` and weights
     are assigned per life stage using
     [`calc_cohort_weights()`](https://un-fao.github.io/GLEAM/reference/calc_cohort_weights.md).
+    For `FN` and `MN`, supply `nondemo_productive_phase_id` and
+    `cohort_duration_days` on each productive phase row.
 2.  **Average and final live weights (accounting for offtake)** —
     computed using
     [`calc_avg_weights()`](https://un-fao.github.io/GLEAM/reference/calc_avg_weights.md).
 3.  **Average daily live weight gain** — computed using
-    [`calc_daily_weight_gain()`](https://un-fao.github.io/GLEAM/reference/calc_daily_weight_gain.md).
+    [`calc_daily_weight_gain()`](https://un-fao.github.io/GLEAM/reference/calc_daily_weight_gain.md)
+    for demographic cohorts, as shown in the figure. For `FN` and `MN`,
+    divide the change in live weight over the cycle by the sum of its
+    productive phase days.
 
 ## Ration Nutritional Content Module
 

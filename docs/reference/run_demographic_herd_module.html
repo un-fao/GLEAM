@@ -65,7 +65,8 @@ with population size potentially growing or declining at a constant rate.</p>
 <span>  max_simulation_years <span class="op">=</span> <span class="fl">100</span>,</span>
 <span>  min_lambda_change <span class="op">=</span> <span class="fl">1e-09</span>,</span>
 <span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  simulation_duration <span class="op">=</span> <span class="fl">365</span></span>
+<span>  simulation_duration <span class="op">=</span> <span class="fl">365</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -157,6 +158,14 @@ Defaults to <code>TRUE</code>.</p></dd>
 
 <dt id="arg-simulation-duration">simulation_duration<a class="anchor" aria-label="anchor" href="#arg-simulation-duration"></a></dt>
 <dd><p>Numeric. Length of the assessment period (days).</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Controls input validation (default <code>TRUE</code>).
+Set to <code>FALSE</code> to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -7,8 +7,8 @@ component.
 
 ``` r
 calc_feed_digestibility_fraction(
-  feed_digestible_energy_ruminant,
-  feed_digestible_energy_pigs,
+  feed_digestible_energy_ruminant = NA_real_,
+  feed_digestible_energy_pigs = NA_real_,
   feed_gross_energy,
   feed_metabolizable_energy_chicken = NA_real_
 )
@@ -32,7 +32,7 @@ calc_feed_digestibility_fraction(
 
   Numeric. Gross energy content of a feed component, representing the
   total chemical energy released upon complete combustion of the feed
-  (MJ/kg DM).
+  (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.
 
 - feed_metabolizable_energy_chicken:
 
@@ -67,7 +67,9 @@ feed\\gross\\energy\$\$
 For ruminants and pigs, usable energy is represented by
 `digestible_energy` (DE), which accounts for fecal energy losses. For
 chickens, `metabolizable_energy` (ME) is used because urinary and fecal
-losses are excreted together.
+losses are excreted together. Each supplied digestible or chicken
+metabolizable energy value must be at most the gross energy of the
+corresponding feed.
 
 This function is part of the
 [`run_ration_quality_module()`](https://un-fao.github.io/GLEAM/reference/run_ration_quality_module.md).

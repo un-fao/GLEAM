@@ -61,7 +61,8 @@ structure for downstream use in <code><a href="run_gleam.html">run_gleam()</a></
 <span>  simulation_duration <span class="op">=</span> <span class="fl">365</span>,</span>
 <span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  run_demographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -93,9 +94,8 @@ and/or the production stage of the animals. Supported values include:</p><ul><li
 <dt><code>cohort_duration_days</code></dt>
 <dd><p>Numeric. Amount of time that each animal spends
 in a specific cohort and production phase (days). For <code>CHK</code>, suggested
-value for <code>FJ</code> and <code>MJ</code> cohorts: 3 days. Not required for <code>FN</code>
-and <code>MN</code> when phase durations are supplied in the herd table; the code
-fills it from the herd values, which override any cohort values.</p></dd>
+value for <code>FJ</code> and <code>MJ</code> cohorts: 3 days. For <code>FN</code> and
+<code>MN</code>, supply this value for phases without a herd-level duration.</p></dd>
 
 <dt><code>offtake_rate</code></dt>
 <dd><p>Numeric. Annual proportion of animals removed
@@ -209,22 +209,6 @@ calculations.</p></dd>
 or empty phase between non-demographic cycles (days). Use <code>0</code> when there
 is no rest between cycles.</p></dd>
 
-<dt><code>phase1_nondemo_fem_duration_days</code></dt>
-<dd><p>Numeric. Duration of
-productive phase 1 for the female non-demographic cohort (<code>FN</code>) (days).</p></dd>
-
-<dt><code>phase2_nondemo_fem_duration_days</code></dt>
-<dd><p>Numeric. Duration of
-productive phase 2 for the female non-demographic cohort (<code>FN</code>) (days).</p></dd>
-
-<dt><code>phase1_nondemo_mal_duration_days</code></dt>
-<dd><p>Numeric. Duration of productive phase
-1 for the male nondemographic cohort (<code>MN</code>) (days).</p></dd>
-
-<dt><code>phase2_nondemo_mal_duration_days</code></dt>
-<dd><p>Numeric. Duration of
-productive phase 2 for the male non-demographic cohort (<code>MN</code>) (days).</p></dd>
-
 
 </dl></li>
 <li><p><strong>Case 3 - when <code>run_demographic = TRUE</code> and <code>run_nondemographic = TRUE</code>:</strong>
@@ -269,7 +253,13 @@ to the next age class (fraction).</p></dd>
 or empty phase between non-demographic cycles (days). Use <code>0</code> when there
 is no rest between cycles.</p></dd>
 
-<dt><code>phase1_nondemo_fem_duration_days</code></dt>
+
+</dl><p>In this combined mode, <code>cohort_stock_fem_annual_nondemo</code> and
+<code>cohort_stock_mal_annual_nondemo</code> are omitted because derived internally from the
+demographic output and therefore do not need to be supplied as primary
+herd-level inputs.</p></li>
+</ul><p>Optional columns for non-demographic simulation. Supplied values take
+precedence over the corresponding <code>cohort_duration_days</code>.</p><dl><dt><code>phase1_nondemo_fem_duration_days</code></dt>
 <dd><p>Numeric. Duration of
 productive phase 1 for the female non-demographic cohort (<code>FN</code>) (days).</p></dd>
 
@@ -286,11 +276,7 @@ productive phase 2 for the female non-demographic cohort (<code>FN</code>) (days
 productive phase 2 for the male non-demographic cohort (<code>MN</code>) (days).</p></dd>
 
 
-</dl><p>In this combined mode, <code>cohort_stock_fem_annual_nondemo</code> and
-<code>cohort_stock_mal_annual_nondemo</code> are omitted because derived internally from the
-demographic output and therefore do not need to be supplied as primary
-herd-level inputs.</p></li>
-</ul></dd>
+</dl></dd>
 
 
 <dt id="arg-simulation-duration">simulation_duration<a class="anchor" aria-label="anchor" href="#arg-simulation-duration"></a></dt>
@@ -310,6 +296,11 @@ Defaults to <code>TRUE</code>.</p></dd>
 <dt id="arg-run-nondemographic">run_nondemographic<a class="anchor" aria-label="anchor" href="#arg-run-nondemographic"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, run
 <code><a href="run_nondemographic_herd_module.html">run_nondemographic_herd_module()</a></code>.</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Logical. Whether to validate inputs. Defaults to <code>TRUE</code>.
+Setting this to <code>FALSE</code> skips input validation and issues a warning.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -417,12 +408,6 @@ are derived from the demographic output:</p><ul><li><p>female entrants to <code>
 <code>cohort_stock_fem_annual_nondemo = cohort_stock_annual_nondemographic</code></p></li>
 <li><p>male entrants to <code>MN</code> are taken from demographic cohort <code>MJ</code> as
 <code>cohort_stock_mal_annual_nondemo = cohort_stock_annual_nondemographic</code></p></li>
-</ul><p>These entrant counts are merged with herd-level non-demographic timing inputs
-such as:</p><ul><li><p><code>rest_between_nondemo_cycles_duration</code></p></li>
-<li><p><code>phase1_nondemo_fem_duration_days</code></p></li>
-<li><p><code>phase2_nondemo_fem_duration_days</code></p></li>
-<li><p><code>phase1_nondemo_mal_duration_days</code></p></li>
-<li><p><code>phase2_nondemo_mal_duration_days</code></p></li>
 </ul><p>After the selected modules run, the function combines their cohort-level
 outputs using <code>data.table::rbindlist(..., use.names = TRUE, fill = TRUE)</code>.
 This allows demographic and non-demographic rows to share a common schema.</p>
@@ -535,7 +520,8 @@ proportionally from the unscaled cohort stock to the scaled cohort stock</p></li
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="run_gleam.html">run_gleam()</a></code>,
+    <div class="dont-index"><p><code><a href="check_required_parameter.html">check_required_parameter()</a></code>,
+<code><a href="run_gleam.html">run_gleam()</a></code>,
 <code><a href="run_demographic_herd_module.html">run_demographic_herd_module()</a></code>,
 <code><a href="run_nondemographic_herd_module.html">run_nondemographic_herd_module()</a></code>,
 <code><a href="rescale_x_to_y.html">rescale_x_to_y()</a></code></p></div>

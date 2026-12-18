@@ -7,12 +7,12 @@
 calc_nitrogen_intake(ration_intake, ration_nitrogen)
 }
 \arguments{
-\item{ration_intake}{Numeric. Average daily dry matter intake of feed (kg DM/head/day).}
+\item{ration_intake}{Numeric. Finite, nonnegative daily dry matter intake of feed (kg DM/head/day).}
 
 \item{ration_nitrogen}{Numeric. Average nitrogen content of diet (kg N/kg DM).}
 }
 \value{
-Numeric. Daily nitrogen intake (kg N/head/day).
+Numeric. Finite, nonnegative daily nitrogen intake (kg N/head/day).
 }
 \description{
 Calculates the daily nitrogen intake per head (kg N/head/day) as the product of feed dry matter

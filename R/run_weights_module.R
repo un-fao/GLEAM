@@ -7,7 +7,8 @@
 #' gain over each cohort stage.
 #'
 #' @param cohort_level_data A \code{data.table} in long format with one row per
-#'   herd \eqn{\times} cohort. Must include:
+#'   herd and cohort, with one row per productive phase for \code{FN} and
+#'   \code{MN}. Must include:
 #'   \describe{
 #'     \item{herd_id}{Character. Unique identifier for the herd, repeated for each cohort belonging to the same herd.}
 #'     \item{cohort_short}{Character. Sex-specific cohort code describing the age and/or
@@ -22,16 +23,17 @@
 #'         \item \code{FN}: non-demographic females
 #'         \item \code{MN}: non-demographic males
 #'       }}
-#'     \item{cohort_duration_days}{Numeric. Amount of time that each animal spends in a specific cohort (days). For \code{CHK}, suggested value for \code{FJ} and \code{MJ} cohorts: 3 days.}
+#'     \item{cohort_duration_days}{Numeric. Amount of time that each animal spends in a specific cohort (days). For \code{CHK}, suggested value for \code{FJ} and \code{MJ} cohorts: 3 days.
+#'       For \code{FN} and \code{MN}, supply the duration on each productive
+#'       phase row. Omit the phase 2 row for a one-phase cycle.}
 #'     \item{offtake_rate}{Numeric. Annual proportion of animals removed from the herd for each sex-age cohort (fraction).}
-#'   }
-#'   Optional column:
-#'   \describe{
 #'     \item{nondemo_productive_phase_id}{Numeric. Productive phase identifier for
 #'     non-demographic cohorts (\code{FN}, \code{MN}). Takes value \code{1} for phase 1
-#'     and optionally \code{2} for phase 2. Demographic cohorts use \code{NA}.}
+#'     and optionally \code{2} for phase 2. Required for \code{FN} and \code{MN}.
+#'     Demographic cohorts use \code{NA}.}
 #'   }
-#' @param herd_level_data A \code{data.table} with one row per herd. Must include:
+#' @param herd_level_data A \code{data.table} with one row per herd. Include
+#'   \code{herd_id} and the weights required by the requested cohorts:
 #'   \itemize{
 #'     \item \code{herd_id} Character. Unique identifier for the herd.
 #'     \item \code{species_short} Character. Code identifying the livestock species.
@@ -55,13 +57,15 @@
 #'     \item \code{live_weight_female_nondemographic_end} Numeric. Live weight at the end of the female non-demographic cycle (kg), when \code{FN} is present.
 #'     \item \code{live_weight_male_nondemographic_start} Numeric. Live weight at the beginning of the male non-demographic cycle (kg), when \code{MN} is present.
 #'     \item \code{live_weight_male_nondemographic_end} Numeric. Live weight at the end of the male non-demographic cycle (kg), when \code{MN} is present.
-#'     \item \code{phase1_nondemo_fem_duration_days} Numeric. Productive phase 1 duration for \code{FN} (days), when \code{FN} is present.
-#'     \item \code{phase2_nondemo_fem_duration_days} Numeric. Productive phase 2 duration for \code{FN} (days), use \code{0} when there is no phase 2.
-#'     \item \code{phase1_nondemo_mal_duration_days} Numeric. Productive phase 1 duration for \code{MN} (days), when \code{MN} is present.
-#'     \item \code{phase2_nondemo_mal_duration_days} Numeric. Productive phase 2 duration for \code{MN} (days), use \code{0} when there is no phase 2.
 #'   }
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
 #'   Defaults to \code{TRUE}.
+#'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
 #'
 #' @return A named list with two \code{data.table}s:
 #'   \describe{
@@ -79,12 +83,9 @@
 #'     \item{herd_level_results}{A copy of the input \code{herd_level_data}.}
 #'   }
 #'
+#'
 #' @details
-#' Species is read from \code{herd_level_data$species_short}, matched to cohort
-#' rows by \code{herd_id}.
-#' Demographic weight columns may be omitted when the cohort table contains
-#' only \code{FN} and \code{MN}; their weights come from the non-demographic
-#' start/end weights and phase durations.
+#' Supply \code{species_short} in either input table.
 #'
 #' This function represents the intermediate module of the Global Livestock Environmental
 #' Assessment Model (GLEAM) computational pipeline [run_gleam()] to estimate animals' live
@@ -95,9 +96,9 @@
 #'     Herd-level biological parameters are matched to each cohort row by
 #'     \code{herd_id} via \code{data.table} joins. For non-demographic cohorts
 #'     (\code{FN}, \code{MN}), the function uses
-#'     \code{nondemo_productive_phase_id} together with herd-level start/end
-#'     live weights and phase durations to assign phase-specific initial and
-#'     final weights.
+#'     \code{nondemo_productive_phase_id} and \code{cohort_duration_days}
+#'     with herd-level start and end live weights to interpolate the weights
+#'     for each productive phase.
 #'
 #'   \item \strong{Calculation of average and final live weights (accounting for offtake)} using
 #'     \code{\link{calc_avg_weights}}. For non-demographic cohorts,
@@ -105,11 +106,13 @@
 #'     phase-specific potential final weight.
 #'
 #'   \item \strong{Calculation of average daily live weight gain} using
-#'     \code{\link{calc_daily_weight_gain}}.
+#'     \code{\link{calc_daily_weight_gain}} for demographic cohorts and the
+#'     interpolation slope for non-demographic cohorts.
 #' }
 #'
 #'
 #' @seealso
+#' \code{\link{check_required_parameter}},
 #' \code{\link{run_gleam}},
 #' \code{\link{calc_cohort_weights}},
 #' \code{\link{calc_avg_weights}},
@@ -140,8 +143,12 @@
 run_weights_module <- function(
     cohort_level_data,
     herd_level_data,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
+
   # --- Step 1: Validate Inputs -----------------------------------------------
   validate_run_weights_module_inputs(cohort_level_data, herd_level_data)
 
@@ -153,6 +160,11 @@ run_weights_module <- function(
   # --- Step 2: Create working copies -----------------------------------------
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
+  cohort_species <- if ("species_short" %in% names(cohort_level_data)) {
+    cohort_level_data$species_short
+  } else {
+    get_optional_parameters(herd_level_data, "species_short", cohort_level_data)$species_short
+  }
 
   # Validation requires the columns used by the cohorts present. Fill unused
   # weight columns so the shared scalar calculation can receive numeric NA.
@@ -166,47 +178,61 @@ run_weights_module <- function(
     "live_weight_female_nondemographic_start",
     "live_weight_male_nondemographic_start",
     "live_weight_female_nondemographic_end",
-    "live_weight_male_nondemographic_end",
-    "phase1_nondemo_fem_duration_days",
-    "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days",
-    "phase2_nondemo_mal_duration_days"
+    "live_weight_male_nondemographic_end"
   )
-  missing_herd_cols <- setdiff(optional_herd_cols, names(herd_level_data))
-  if (length(missing_herd_cols) > 0) {
-    herd_level_data[, (missing_herd_cols) := NA_real_]
-  }
+  herd_parameters <- get_optional_parameters(herd_level_data, optional_herd_cols, cohort_level_data)
 
-  if (!"nondemo_productive_phase_id" %in% names(cohort_level_data)) {
+  if (!"nondemo_productive_phase_id" %in% names(cohort_level_data) &&
+      "species_short" %in% names(herd_level_data)) {
     cohort_level_data[, nondemo_productive_phase_id := NA_real_]
+  }
+  cohort_phases <- get_optional_parameters(cohort_level_data, "nondemo_productive_phase_id")
+  nondemographic <- cohort_level_data$cohort_short %in% c("FN", "MN")
+  phase1_days <- phase2_days <- rep(NA_real_, nrow(cohort_level_data))
+  if (any(nondemographic)) {
+    # Both phases use the durations from their own herd and cohort.
+    phase_days <- cohort_level_data[
+      nondemographic,
+      .(
+        row = .I,
+        phase1_days = sum(as.numeric(cohort_duration_days[nondemo_productive_phase_id %in% 1])),
+        phase2_days = sum(as.numeric(cohort_duration_days[nondemo_productive_phase_id %in% 2]))
+      ),
+      by = .(herd_id, cohort_short)
+    ]
+    phase1_days[phase_days$row] <- phase_days$phase1_days
+    phase2_days[phase_days$row] <- phase_days$phase2_days
   }
 
   # --- Step 3: Calculate Cohort Weights --------------------------------------
+  weight_columns <- c(
+    "live_weight_mature_stage",
+    "live_weight_cohort_initial",
+    "live_weight_cohort_potential_final",
+    "live_weight_cohort_at_slaughter"
+  )
+  # Store fractional weights even when the first cohort returns integers.
+  cohort_level_data[, (weight_columns) := rep(NA_real_, .N)]
   cohort_level_data[
     ,
-    c(
-      "live_weight_mature_stage",
-      "live_weight_cohort_initial",
-      "live_weight_cohort_potential_final",
-      "live_weight_cohort_at_slaughter"
-    ) := calc_cohort_weights(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+    (weight_columns) := calc_cohort_weights(
+      species_short = cohort_species[.I],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      live_weight_female_adult = herd_level_data[.SD, on = "herd_id", x.live_weight_female_adult],
-      live_weight_male_adult = herd_level_data[.SD, on = "herd_id", x.live_weight_male_adult],
-      live_weight_at_birth = herd_level_data[.SD, on = "herd_id", x.live_weight_at_birth],
-      live_weight_female_at_slaughter = herd_level_data[.SD, on = "herd_id", x.live_weight_female_at_slaughter],
-      live_weight_male_at_slaughter = herd_level_data[.SD, on = "herd_id", x.live_weight_male_at_slaughter],
-      live_weight_at_weaning = herd_level_data[.SD, on = "herd_id", x.live_weight_at_weaning],
-      live_weight_female_nondemographic_start = herd_level_data[.SD, on = "herd_id", x.live_weight_female_nondemographic_start],
-      live_weight_male_nondemographic_start = herd_level_data[.SD, on = "herd_id", x.live_weight_male_nondemographic_start],
-      live_weight_female_nondemographic_end = herd_level_data[.SD, on = "herd_id", x.live_weight_female_nondemographic_end],
-      live_weight_male_nondemographic_end = herd_level_data[.SD, on = "herd_id", x.live_weight_male_nondemographic_end],
-      phase1_nondemo_fem_duration_days = herd_level_data[.SD, on = "herd_id", x.phase1_nondemo_fem_duration_days],
-      phase2_nondemo_fem_duration_days = herd_level_data[.SD, on = "herd_id", x.phase2_nondemo_fem_duration_days],
-      phase1_nondemo_mal_duration_days = herd_level_data[.SD, on = "herd_id", x.phase1_nondemo_mal_duration_days],
-      phase2_nondemo_mal_duration_days = herd_level_data[.SD, on = "herd_id", x.phase2_nondemo_mal_duration_days]
+      nondemo_productive_phase_id = cohort_phases$nondemo_productive_phase_id[.I],
+      live_weight_female_adult = herd_parameters$live_weight_female_adult[.I],
+      live_weight_male_adult = herd_parameters$live_weight_male_adult[.I],
+      live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
+      live_weight_female_at_slaughter = herd_parameters$live_weight_female_at_slaughter[.I],
+      live_weight_male_at_slaughter = herd_parameters$live_weight_male_at_slaughter[.I],
+      live_weight_at_weaning = herd_parameters$live_weight_at_weaning[.I],
+      live_weight_female_nondemographic_start = herd_parameters$live_weight_female_nondemographic_start[.I],
+      live_weight_male_nondemographic_start = herd_parameters$live_weight_male_nondemographic_start[.I],
+      live_weight_female_nondemographic_end = herd_parameters$live_weight_female_nondemographic_end[.I],
+      live_weight_male_nondemographic_end = herd_parameters$live_weight_male_nondemographic_end[.I],
+      phase1_nondemo_fem_duration_days = if (cohort_short == "FN") phase1_days[.I] else NA_real_,
+      phase2_nondemo_fem_duration_days = if (cohort_short == "FN") phase2_days[.I] else NA_real_,
+      phase1_nondemo_mal_duration_days = if (cohort_short == "MN") phase1_days[.I] else NA_real_,
+      phase2_nondemo_mal_duration_days = if (cohort_short == "MN") phase2_days[.I] else NA_real_
     ),
     by = .I
   ]
@@ -228,13 +254,29 @@ run_weights_module <- function(
   ]
 
   # --- Step 5: Calculate Daily Weight Gain -----------------------------------
+  cohort_level_data[, daily_weight_gain := rep(NA_real_, .N)]
   cohort_level_data[
     ,
-    daily_weight_gain := calc_daily_weight_gain(
-      live_weight_cohort_potential_final = live_weight_cohort_potential_final,
-      live_weight_cohort_initial = live_weight_cohort_initial,
-      cohort_duration_days = cohort_duration_days
-    ),
+    daily_weight_gain := {
+      if (nondemographic[.I]) {
+        start_weight <- switch(
+          cohort_short,
+          FN = herd_parameters$live_weight_female_nondemographic_start[.I],
+          MN = herd_parameters$live_weight_male_nondemographic_start[.I]
+        )
+        productive_days <- phase1_days[.I] + phase2_days[.I]
+        # Use the interpolation slope directly to avoid rounding at the gain limit.
+        gain <- (live_weight_mature_stage - start_weight) / productive_days
+        validate_param_range(gain, "daily_weight_gain", cohort_filter = cohort_short)
+        gain
+      } else {
+        calc_daily_weight_gain(
+          live_weight_cohort_potential_final = live_weight_cohort_potential_final,
+          live_weight_cohort_initial = live_weight_cohort_initial,
+          cohort_duration_days = cohort_duration_days
+        )
+      }
+    },
     by = .I
   ]
 

@@ -45,8 +45,8 @@
 #'
 #' @export
 calc_feed_digestibility_fraction <- function(
-    feed_digestible_energy_ruminant,
-    feed_digestible_energy_pigs,
+    feed_digestible_energy_ruminant = NA_real_,
+    feed_digestible_energy_pigs = NA_real_,
     feed_gross_energy,
     feed_metabolizable_energy_chicken = NA_real_
 ) {
@@ -56,21 +56,22 @@ calc_feed_digestibility_fraction <- function(
     feed_gross_energy,
     feed_metabolizable_energy_chicken
   )
+  validate_function_required_parameters("calc_feed_digestibility_fraction", environment())
 
   # Ratios are unitless and vectorized by default
-  # Treat missing numerator inputs as zero before division.
+  # Zero usable energy contributes zero digestibility, including mineral feeds.
   feed_digestibility_fraction_ruminant <- ifelse(
-    is.na(feed_digestible_energy_ruminant),
+    is.na(feed_digestible_energy_ruminant) | feed_digestible_energy_ruminant == 0,
     0,
     feed_digestible_energy_ruminant / feed_gross_energy
   )
   feed_digestibility_fraction_pigs <- ifelse(
-    is.na(feed_digestible_energy_pigs),
+    is.na(feed_digestible_energy_pigs) | feed_digestible_energy_pigs == 0,
     0,
     feed_digestible_energy_pigs / feed_gross_energy
   )
   feed_digestibility_fraction_chicken <- ifelse(
-    is.na(feed_metabolizable_energy_chicken),
+    is.na(feed_metabolizable_energy_chicken) | feed_metabolizable_energy_chicken == 0,
     0,
     feed_metabolizable_energy_chicken / feed_gross_energy
   )
@@ -146,6 +147,7 @@ calc_ration_digestibility <- function(
     feed_digestibility_fraction_pigs,
     feed_digestibility_fraction_chicken
   )
+  validate_function_required_parameters("calc_ration_digestibility", environment(), species_filter = species_short)
 
   # Apply the species-specific digestibility coefficient
   if (species_short %in% gleam_species_milk_producers) {
@@ -220,6 +222,7 @@ calc_ration_metabolizable_energy <- function(
     feed_metabolizable_energy_pigs,
     feed_metabolizable_energy_chicken
   )
+  validate_function_required_parameters("calc_ration_metabolizable_energy", environment(), species_filter = species_short)
 
   # Apply the species-specific metabolizable energy parameter
   if (species_short %in% gleam_species_milk_producers) {
@@ -258,6 +261,7 @@ calc_ration_metabolizable_energy <- function(
 #' @export
 calc_ration_gross_energy <- function(feed_ration_fraction, feed_gross_energy) {
   validate_ration_gross_energy_inputs(feed_ration_fraction, feed_gross_energy)
+  validate_function_required_parameters("calc_ration_gross_energy", environment())
   # Contribution is ration composition share multiplied by gross energy content
   ration_gross_energy <- feed_ration_fraction * feed_gross_energy
   return(ration_gross_energy)
@@ -282,6 +286,7 @@ calc_ration_gross_energy <- function(feed_ration_fraction, feed_gross_energy) {
 #' @export
 calc_ration_nitrogen_content <- function(feed_ration_fraction, feed_nitrogen_content) {
   validate_ration_nitrogen_inputs(feed_ration_fraction, feed_nitrogen_content)
+  validate_function_required_parameters("calc_ration_nitrogen_content", environment())
   # Contribution is ration composition share multiplied by nitrogen content
   ration_nitrogen <- feed_ration_fraction * feed_nitrogen_content
   return(ration_nitrogen)
@@ -350,6 +355,7 @@ calc_ration_urinary_energy_fraction <- function(
     feed_urinary_energy_pigs,
     feed_urinary_energy_chicken
   )
+  validate_function_required_parameters("calc_ration_urinary_energy_fraction", environment(), species_filter = species_short)
 
   # Apply the species-specific diet_urinary_energy
   if (species_short %in% gleam_species_milk_producers) {
@@ -389,6 +395,7 @@ calc_ration_urinary_energy_fraction <- function(
 #' @export
 calc_ration_ash <- function(feed_ration_fraction, feed_ash) {
   validate_ration_ash_inputs(feed_ration_fraction, feed_ash)
+  validate_function_required_parameters("calc_ration_ash", environment())
 
   # Contribution is ration composition share multiplied by feed_ash
   ration_ash <- feed_ration_fraction * feed_ash / 100

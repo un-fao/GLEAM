@@ -69,9 +69,9 @@
 #'       }}
 #'     \item{cohort_duration_days}{Numeric. Amount of time that each animal spends in a
 #'       specific cohort and production phase (days). For \code{CHK}, suggested value
-#'       for \code{FJ} and \code{MJ} cohorts: 3 days. Not required for \code{FN} and
-#'       \code{MN} when phase durations are supplied in the herd table; the code fills
-#'       it from the herd values, which override any cohort values.}
+#'       for \code{FJ} and \code{MJ} cohorts: 3 days. Supply it directly for each
+#'       \code{FN} and \code{MN} phase when \code{has_herd_structure = TRUE}.
+#'       When simulating the herd, supplied herd-level phase durations override cohort values.}
 #'     \item{offtake_rate}{Numeric. Annual proportion of animals removed from
 #'       the herd per cohort (fraction).}
 #'     \item{low_activity_fraction}{Numeric. Proportion of the assessment period
@@ -143,12 +143,12 @@
 #'     \item{milk_lactose_fraction_standard}{Numeric. Standard milk lactose
 #'       content for FPCM calculation (kg lactose/kg milk). Suggested: 0.048.}
 #'     \item{non_productive_duration}{Numeric. Period without productive
-#'       function (pregnancy/lactation) (days). Required for PGS.}
+#'       function (pregnancy/lactation) (days). Required for \code{PGS} \code{FA}.}
 #'     \item{pregnancy_duration}{Numeric. Pregnancy duration (days).}
 #'     \item{death_rate_juvenile}{Numeric. Fraction of deaths in a herd over a year
 #'       for juvenile cohorts (i.e. FJ and MJ), (fraction).}
 #'     \item{lactation_duration}{Numeric. Lactation period length (days).
-#'       Required for PGS.}
+#'       Required for \code{PGS} \code{FA}.}
 #'     \item{reproductive_rate}{Numeric. Average annual number of parturitions per
 #'       reproductive female (# parturitions/reproductive female/year). For chickens,
 #'       annual number of eggs laid for reproduction per breeding hen (# eggs/hen/year).}
@@ -207,6 +207,8 @@
 #'     \item{phase2_nondemo_mal_duration_days}{Numeric. Duration of productive
 #'       phase 2 for the male non-demographic cohort (`MN`) (days).}
 #'   }
+#'   During herd simulation, optional herd-level phase durations take precedence over the corresponding
+#'   \code{cohort_duration_days} and are assigned to the matching cohort rows.
 #'
 #' @param feed_rations data.table. Cohort-level feed ration shares, also used by
 #'   \code{\link{run_ration_quality_module}} and
@@ -374,6 +376,11 @@
 #'
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
 #'   Defaults to \code{TRUE}.
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
 #'
 #' @return A named list with four elements:
 #' \describe{
@@ -600,6 +607,8 @@
 #'
 #' All inputs containing \code{herd_id} must refer to the same herd set.
 #' Validation blocks variables that are expected to be produced internally.
+#' Use \code{\link{check_required_parameter}} to list required columns before
+#' preparing inputs for the selected species, cohorts, and herd workflow.
 #'
 #' @seealso
 #' \code{\link{run_all_herd_module}},
@@ -765,9 +774,11 @@ run_gleam <- function(
     manure_management_system_factors,
     simulation_duration = 365,
     global_warming_potential_set = "AR6",
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
-  nondemographic_cohorts <- setdiff(gleam_cohorts, gleam_cohorts_demographic)
+  restore_validation <- setup_validation(validate_inputs, new_cache = TRUE)
+  on.exit(restore_validation(), add = TRUE)
 
   # --- Step 1: Validate inputs ------------------------------------------------
   validate_run_gleam_inputs(
@@ -799,7 +810,8 @@ run_gleam <- function(
       simulation_duration = simulation_duration,
       show_indicator = show_indicator,
       run_demographic = run_demographic,
-      run_nondemographic = run_nondemographic
+      run_nondemographic = run_nondemographic,
+      validate_inputs = validate_inputs
     )
     gleam_chrt_data <- herd_results$cohort_level_results
     gleam_hrd_data <- herd_results$herd_level_results
@@ -811,10 +823,6 @@ run_gleam <- function(
     "prop_nondemo_fem_juv",
     "prop_nondemo_mal_juv",
     "rest_between_nondemo_cycles_duration",
-    "phase1_nondemo_fem_duration_days",
-    "phase2_nondemo_fem_duration_days",
-    "phase1_nondemo_mal_duration_days",
-    "phase2_nondemo_mal_duration_days",
     "live_weight_female_nondemographic_start",
     "live_weight_male_nondemographic_start",
     "live_weight_female_nondemographic_end",
@@ -825,31 +833,7 @@ run_gleam <- function(
     gleam_hrd_data[, (missing_optional_nondemo_cols) := NA_real_]
   }
 
-  # A blank phase 2 duration means no phase 2 for a block that has phase 1 rows only
-  if (!has_herd_structure && isTRUE(run_nondemographic)) {
-    phase1_only <- function(cohort) {
-      setdiff(
-        gleam_chrt_data[cohort_short == cohort & nondemo_productive_phase_id %in% 1, herd_id],
-        gleam_chrt_data[cohort_short == cohort & nondemo_productive_phase_id %in% 2, herd_id]
-      )
-    }
-    gleam_hrd_data[
-      herd_id %in% phase1_only("FN") & is.na(phase2_nondemo_fem_duration_days),
-      phase2_nondemo_fem_duration_days := 0
-    ]
-    gleam_hrd_data[
-      herd_id %in% phase1_only("MN") & is.na(phase2_nondemo_mal_duration_days),
-      phase2_nondemo_mal_duration_days := 0
-    ]
-  }
-
   if (!has_herd_structure && isTRUE(run_demographic) && isTRUE(run_nondemographic)) {
-    required_weight_cols <- c(
-      "live_weight_at_birth",
-      required_weaning_weight_column(gleam_chrt_data, gleam_hrd_data)
-    )
-    check_required_columns(gleam_hrd_data, required_weight_cols, "herd_level_data")
-
     # Diverted chicks enter fattening at hatch weight. Other animals enter at weaning weight.
     gleam_hrd_data[
       !is.na(prop_nondemo_mal_juv) & prop_nondemo_mal_juv > 0,
@@ -878,7 +862,8 @@ run_gleam <- function(
   weights_results <- run_weights_module(
     cohort_level_data = gleam_chrt_data,
     herd_level_data = gleam_hrd_data,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   gleam_chrt_data <- weights_results$cohort_level_results
@@ -887,7 +872,8 @@ run_gleam <- function(
   feed_rations_summary <- run_ration_quality_module(
     rations_share = feed_rations,
     feed_params = feed_params,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   ration_join_cols <- c("herd_id", "species_short", "cohort_short", "nondemo_productive_phase_id")
@@ -895,11 +881,9 @@ run_gleam <- function(
     !feed_rations_summary, on = ration_join_cols, ration_join_cols, with = FALSE
   ]
   if (nrow(missing_rations) > 0L) {
-    missing_keys <- do.call(paste, c(missing_rations, sep = " / "))
+    missing_keys <- format_missing_row_keys(missing_rations)
     cli::cli_abort(
-      "Missing feed rations for cohort rows
-      (herd_id / species_short / cohort_short / nondemo_productive_phase_id):
-      {.val {missing_keys}}. Supply rations for every cohort before running GLEAM."
+      "Missing feed rations for cohort rows {.val {missing_keys}}. Supply a ration for each listed cohort."
     )
   }
 
@@ -914,21 +898,24 @@ run_gleam <- function(
   gleam_chrt_data <- run_metabolic_energy_req_module(
     cohort_level_data = gleam_chrt_data,
     herd_level_data = gleam_hrd_data,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # --- Step 6: Run enteric methane direct emissions ---------------------------
   # ch4_mitigation_factor is optional cohort-level input
   gleam_chrt_data <- run_emissions_enteric_module(
     cohort_level_data = gleam_chrt_data,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # --- Step 7: Run nitrogen balance -------------------------------------------
   gleam_chrt_data <- run_nitrogen_balance_module(
     cohort_level_data = gleam_chrt_data,
     herd_level_data = gleam_hrd_data,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # --- Step 8: Run direct emissions from manure management systems ------------
@@ -936,14 +923,16 @@ run_gleam <- function(
     cohort_level_data = gleam_chrt_data,
     manure_management_system_fraction = manure_management_system_fraction,
     manure_management_system_factors = manure_management_system_factors,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # --- Step 9: Run feed emissions (diet-level emission factors) ---------------
   feed_emissions_summary <- run_emissions_ration_module(
     rations_share = feed_rations,
     feed_emissions = feed_emissions,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
   gleam_chrt_data <- merge(
     gleam_chrt_data,
@@ -956,7 +945,8 @@ run_gleam <- function(
     cohort_level_data = gleam_chrt_data,
     herd_level_data = gleam_hrd_data,
     simulation_duration = simulation_duration,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # --- Step 11: Run allocation (energy allocation terms and commodity shares) ------------
@@ -964,7 +954,8 @@ run_gleam <- function(
     cohort_level_data = gleam_chrt_data,
     herd_level_data = gleam_hrd_data,
     simulation_duration = simulation_duration,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
   gleam_chrt_data <- allocation_results$cohort_allocation_inputs
 
@@ -974,7 +965,8 @@ run_gleam <- function(
     allocation_herd_long = allocation_results$allocation_long,
     simulation_duration = simulation_duration,
     global_warming_potential_set = global_warming_potential_set,
-    show_indicator = show_indicator
+    show_indicator = show_indicator,
+    validate_inputs = validate_inputs
   )
 
   # Clear progress indicator if it was shown

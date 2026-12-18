@@ -22,7 +22,7 @@ calc_ration_gross_energy(feed_ration_fraction, feed_gross_energy)
 
   Numeric. Gross energy content of a feed component, representing the
   total chemical energy released upon complete combustion of the feed
-  (MJ/kg DM).
+  (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.
 
 ## Value
 

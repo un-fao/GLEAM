@@ -17,7 +17,8 @@ run_gleam(
   manure_management_system_factors,
   simulation_duration = 365,
   global_warming_potential_set = "AR6",
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -57,9 +58,9 @@ the production stage of the animals. Supported values include:
 }}
 \item{cohort_duration_days}{Numeric. Amount of time that each animal spends in a
 specific cohort and production phase (days). For \code{CHK}, suggested value
-for \code{FJ} and \code{MJ} cohorts: 3 days. Not required for \code{FN} and
-\code{MN} when phase durations are supplied in the herd table; the code fills
-it from the herd values, which override any cohort values.}
+for \code{FJ} and \code{MJ} cohorts: 3 days. Supply it directly for each
+\code{FN} and \code{MN} phase when \code{has_herd_structure = TRUE}.
+When simulating the herd, supplied herd-level phase durations override cohort values.}
 \item{offtake_rate}{Numeric. Annual proportion of animals removed from
 the herd per cohort (fraction).}
 \item{low_activity_fraction}{Numeric. Proportion of the assessment period
@@ -131,12 +132,12 @@ FPCM calculation (kg fat/kg milk). Suggested: 0.04.}
 \item{milk_lactose_fraction_standard}{Numeric. Standard milk lactose
 content for FPCM calculation (kg lactose/kg milk). Suggested: 0.048.}
 \item{non_productive_duration}{Numeric. Period without productive
-function (pregnancy/lactation) (days). Required for PGS.}
+function (pregnancy/lactation) (days). Required for \code{PGS} \code{FA}.}
 \item{pregnancy_duration}{Numeric. Pregnancy duration (days).}
 \item{death_rate_juvenile}{Numeric. Fraction of deaths in a herd over a year
 for juvenile cohorts (i.e. FJ and MJ), (fraction).}
 \item{lactation_duration}{Numeric. Lactation period length (days).
-Required for PGS.}
+Required for \code{PGS} \code{FA}.}
 \item{reproductive_rate}{Numeric. Average annual number of parturitions per
 reproductive female (# parturitions/reproductive female/year). For chickens,
 annual number of eggs laid for reproduction per breeding hen (# eggs/hen/year).}
@@ -194,7 +195,9 @@ phase 2 for the female non-demographic cohort (\code{FN}) (days).}
 for the male nondemographic cohort (\code{MN}) (days).}
 \item{phase2_nondemo_mal_duration_days}{Numeric. Duration of productive
 phase 2 for the male non-demographic cohort (\code{MN}) (days).}
-}}
+}
+During herd simulation, optional herd-level phase durations take precedence over the corresponding
+\code{cohort_duration_days} and are assigned to the matching cohort rows.}
 
 \item{feed_rations}{data.table. Cohort-level feed ration shares, also used by
 \code{\link{run_ration_quality_module}} and
@@ -362,6 +365,12 @@ N2O = 298.
 
 \item{show_indicator}{Logical. Whether to display progress indicators during calculations.
 Defaults to \code{TRUE}.}
+
+\item{validate_inputs}{Controls input validation (default \code{TRUE}).
+Set to \code{FALSE} to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.}
 }
 \value{
 A named list with four elements:
@@ -623,6 +632,8 @@ table.
 
 All inputs containing \code{herd_id} must refer to the same herd set.
 Validation blocks variables that are expected to be produced internally.
+Use \code{\link{check_required_parameter}} to list required columns before
+preparing inputs for the selected species, cohorts, and herd workflow.
 }
 \examples{
 # Example 1: You do NOT have herd structure — use combined demographic and

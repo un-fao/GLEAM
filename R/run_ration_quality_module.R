@@ -83,6 +83,12 @@
 #' @param show_indicator Logical. Whether to display progress indicators during calculations.
 #'   Defaults to \code{TRUE}.
 #'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
+#'
 #' @return data.table. Cohort-level nutritional metrics summarized by \code{herd_id},
 #'   \code{species_short}, \code{cohort_short}, and
 #'   \code{nondemo_productive_phase_id} when present, with the following columns:
@@ -100,6 +106,7 @@
 #'     \item{ration_ash}{Numeric. Average ash content of feed, calculated as a fraction
 #'     of the dry matter intake (kg ash/kg DM).}
 #'   }
+#'
 #'
 #' @details
 #' This function represents the intermediate module of the Global Livestock Environmental
@@ -165,8 +172,11 @@
 run_ration_quality_module <- function(
     rations_share,
     feed_params,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   # --- Step 1: Validate inputs -----------------------------------------------
   validate_run_ration_quality_module_inputs(rations_share, feed_params)
 
@@ -177,11 +187,18 @@ run_ration_quality_module <- function(
 
   # --- Step 2: Create working copies -----------------------------------------
   rations_share <- data.table::copy(rations_share)
-  feed_params <- data.table::copy(feed_params)
+  feed_params <- feed_params[feed_id %in% rations_share$feed_id]
   ration_group_cols <- c("herd_id", "species_short", "cohort_short")
   if ("nondemo_productive_phase_id" %in% names(rations_share)) {
     ration_group_cols <- c(ration_group_cols, "nondemo_productive_phase_id")
   }
+
+  feed_parameters <- get_optional_parameters(
+    feed_params, c(
+      "feed_digestible_energy_ruminant", "feed_digestible_energy_pigs",
+      "feed_gross_energy", "feed_metabolizable_energy_chicken"
+    )
+  )
 
   # --- Step 3: Compute digestibility ratios ----------------------------------
   feed_params[
@@ -191,10 +208,10 @@ run_ration_quality_module <- function(
       "feed_digestibility_fraction_pigs",
       "feed_digestibility_fraction_chicken"
     ) := calc_feed_digestibility_fraction(
-      feed_digestible_energy_ruminant = feed_digestible_energy_ruminant,
-      feed_digestible_energy_pigs = feed_digestible_energy_pigs,
-      feed_metabolizable_energy_chicken = feed_metabolizable_energy_chicken,
-      feed_gross_energy = feed_gross_energy
+      feed_digestible_energy_ruminant = feed_parameters$feed_digestible_energy_ruminant[.I],
+      feed_digestible_energy_pigs = feed_parameters$feed_digestible_energy_pigs[.I],
+      feed_metabolizable_energy_chicken = feed_parameters$feed_metabolizable_energy_chicken[.I],
+      feed_gross_energy = feed_parameters$feed_gross_energy[.I]
     ),
     by = .I
   ]
@@ -204,12 +221,22 @@ run_ration_quality_module <- function(
     feed_params,
     by = "feed_id",
   )
+  ration_parameters <- get_optional_parameters(
+    rations_detailed, c(
+      "feed_ration_fraction", "feed_gross_energy",
+      "feed_nitrogen_content", "feed_metabolizable_energy_ruminant",
+      "feed_metabolizable_energy_pigs", "feed_urinary_energy_ruminant",
+      "feed_urinary_energy_pigs", "feed_ash",
+      "feed_metabolizable_energy_chicken"
+    )
+  )
+
   # --- Step 5: Calculate cohort feed contributions ---------------------------
   rations_detailed[
     ,
     ration_gross_energy := calc_ration_gross_energy(
-      feed_ration_fraction = feed_ration_fraction,
-      feed_gross_energy = feed_gross_energy
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
+      feed_gross_energy = ration_parameters$feed_gross_energy[.I]
     ),
     by = .I
   ]
@@ -218,8 +245,8 @@ run_ration_quality_module <- function(
   rations_detailed[
     ,
     ration_nitrogen := calc_ration_nitrogen_content(
-      feed_ration_fraction = feed_ration_fraction,
-      feed_nitrogen_content = feed_nitrogen_content
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
+      feed_nitrogen_content = ration_parameters$feed_nitrogen_content[.I]
     ),
     by = .I
   ]
@@ -229,7 +256,7 @@ run_ration_quality_module <- function(
     ,
     ration_digestibility_fraction := calc_ration_digestibility(
       species_short = species_short,
-      feed_ration_fraction = feed_ration_fraction,
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_digestibility_fraction_ruminant = feed_digestibility_fraction_ruminant,
       feed_digestibility_fraction_pigs = feed_digestibility_fraction_pigs,
       feed_digestibility_fraction_chicken = feed_digestibility_fraction_chicken
@@ -242,10 +269,10 @@ run_ration_quality_module <- function(
     ,
     ration_metabolizable_energy := calc_ration_metabolizable_energy(
       species_short = species_short,
-      feed_ration_fraction = feed_ration_fraction,
-      feed_metabolizable_energy_ruminant = feed_metabolizable_energy_ruminant,
-      feed_metabolizable_energy_pigs = feed_metabolizable_energy_pigs,
-      feed_metabolizable_energy_chicken = feed_metabolizable_energy_chicken
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
+      feed_metabolizable_energy_ruminant = ration_parameters$feed_metabolizable_energy_ruminant[.I],
+      feed_metabolizable_energy_pigs = ration_parameters$feed_metabolizable_energy_pigs[.I],
+      feed_metabolizable_energy_chicken = ration_parameters$feed_metabolizable_energy_chicken[.I]
     ),
     by = .I
   ]
@@ -255,9 +282,9 @@ run_ration_quality_module <- function(
     ,
     ration_urinary_energy_fraction := calc_ration_urinary_energy_fraction(
       species_short = species_short,
-      feed_ration_fraction = feed_ration_fraction,
-      feed_urinary_energy_ruminant = feed_urinary_energy_ruminant,
-      feed_urinary_energy_pigs = feed_urinary_energy_pigs
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
+      feed_urinary_energy_ruminant = ration_parameters$feed_urinary_energy_ruminant[.I],
+      feed_urinary_energy_pigs = ration_parameters$feed_urinary_energy_pigs[.I]
     ),
     by = .I
   ]
@@ -265,8 +292,8 @@ run_ration_quality_module <- function(
   rations_detailed[
     ,
     ration_ash := calc_ration_ash(
-      feed_ration_fraction = feed_ration_fraction,
-      feed_ash = feed_ash
+      feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
+      feed_ash = ration_parameters$feed_ash[.I]
     ),
     by = .I
   ]

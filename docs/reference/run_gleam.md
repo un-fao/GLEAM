@@ -60,7 +60,8 @@ run_gleam(
   manure_management_system_factors,
   simulation_duration = 365,
   global_warming_potential_set = "AR6",
-  show_indicator = TRUE
+  show_indicator = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -128,9 +129,10 @@ run_gleam(
 
   :   Numeric. Amount of time that each animal spends in a specific
       cohort and production phase (days). For `CHK`, suggested value for
-      `FJ` and `MJ` cohorts: 3 days. Not required for `FN` and `MN` when
-      phase durations are supplied in the herd table; the code fills it
-      from the herd values, which override any cohort values.
+      `FJ` and `MJ` cohorts: 3 days. Supply it directly for each `FN`
+      and `MN` phase when `has_herd_structure = TRUE`. When simulating
+      the herd, supplied herd-level phase durations override cohort
+      values.
 
   offtake_rate
 
@@ -178,7 +180,8 @@ run_gleam(
   is_egg_producing
 
   :   Logical. Cohort-level flag identifying egg-producing `CHK`
-      cohorts. This can be `TRUE` only for `FA` and for `FN` with
+      cohorts. Required when `CHK` herds are present, optional
+      otherwise. This can be `TRUE` only for `FA` and for `FN` with
       `nondemo_productive_phase_id = 2`.
 
   ch4_mitigation_factor
@@ -277,7 +280,7 @@ run_gleam(
   non_productive_duration
 
   :   Numeric. Period without productive function (pregnancy/lactation)
-      (days). Required for PGS.
+      (days). Required for `PGS` `FA`.
 
   pregnancy_duration
 
@@ -290,7 +293,7 @@ run_gleam(
 
   lactation_duration
 
-  :   Numeric. Lactation period length (days). Required for PGS.
+  :   Numeric. Lactation period length (days). Required for `PGS` `FA`.
 
   reproductive_rate
 
@@ -413,6 +416,10 @@ run_gleam(
 
   :   Numeric. Duration of productive phase 2 for the male
       non-demographic cohort (`MN`) (days).
+
+  During herd simulation, optional herd-level phase durations take
+  precedence over the corresponding `cohort_duration_days` and are
+  assigned to the matching cohort rows.
 
 - feed_rations:
 
@@ -720,6 +727,14 @@ run_gleam(
 
   Logical. Whether to display progress indicators during calculations.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 
@@ -1373,6 +1388,10 @@ rations.
 
 All inputs containing `herd_id` must refer to the same herd set.
 Validation blocks variables that are expected to be produced internally.
+Use
+[`check_required_parameter`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
+to list required columns before preparing inputs for the selected
+species, cohorts, and herd workflow.
 
 ## See also
 
@@ -1523,7 +1542,7 @@ results <- run_gleam(
   manure_management_system_fraction = manure_management_system_fraction_dt,
   manure_management_system_factors = manure_management_system_factors_dt,
   simulation_duration = 365,
-  show_indicator = FALSE
+  show_indicator = TRUE
 )
 names(results)
 } # }

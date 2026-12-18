@@ -1,3 +1,26 @@
+# gleam (development version)
+
+- Added `validate_inputs` to `run_gleam()` and the run modules. Set it to
+  `FALSE` to skip input validation when the inputs have already been checked.
+- Added `check_required_parameter()` to list inputs by module, species, cohort,
+  and herd workflow, including inputs required by a cohort flag.
+- Replaced `data-raw/parameter_ranges.csv` with `data-raw/parameter_rules.csv`.
+  The internal `parameter_ranges` table has also been removed. The internal
+  `parameter_rules` table now combines required inputs, bounds, and comparisons.
+- The upper limit for gross, digestible, and metabolizable energy in feeds
+  and for gross and metabolizable energy in rations is now 45 MJ/kg dry matter.
+- Feed quality checks now apply only to feeds listed in the rations.
+- A feed with a positive ration share can have zero gross, digestible, or
+  metabolizable energy. Validation warns once per run, listing the affected
+  feeds, the zero values used by each species, and each feed's largest share.
+- Range errors for herd inputs now identify the herd by `herd_id`.
+- `check_required_parameter()` no longer lists weaning weight for chickens.
+  Chicks diverted to fattening start at hatch weight (`live_weight_at_birth`).
+- Validation now applies species- and cohort-specific limits. For example,
+  cattle pregnancy duration must be at least 260 days, juvenile diversion must
+  be below 100%, and active cohort durations must be more than one day.
+  A positive lactating fraction requires a positive milk yield.
+
 # gleam 0.8.0
 
 ## New Features
@@ -16,6 +39,8 @@
 
 ## Improvements
 
+- Herd simulations resolve herd-level phase durations to
+  `cohort_duration_days` on the matching `FN` and `MN` rows for downstream modules.
 - Switched vignette math rendering to KaTeX for improved portability.
 - Improved code readability and variable naming consistency across all modules.
 - Corrected cohort-level result assignment in the aggregation module

@@ -18,7 +18,8 @@ run_all_herd_module(
   simulation_duration = 365,
   show_indicator = TRUE,
   run_demographic = TRUE,
-  run_nondemographic = TRUE
+  run_nondemographic = TRUE,
+  validate_inputs = TRUE
 )
 ```
 
@@ -66,10 +67,8 @@ run_all_herd_module(
 
     :   Numeric. Amount of time that each animal spends in a specific
         cohort and production phase (days). For `CHK`, suggested value
-        for `FJ` and `MJ` cohorts: 3 days. Not required for `FN` and
-        `MN` when phase durations are supplied in the herd table; the
-        code fills it from the herd values, which override any cohort
-        values.
+        for `FJ` and `MJ` cohorts: 3 days. For `FN` and `MN`, supply
+        this value for phases without a herd-level duration.
 
     `offtake_rate`
 
@@ -214,26 +213,6 @@ run_all_herd_module(
         non-demographic cycles (days). Use `0` when there is no rest
         between cycles.
 
-    `phase1_nondemo_fem_duration_days`
-
-    :   Numeric. Duration of productive phase 1 for the female
-        non-demographic cohort (`FN`) (days).
-
-    `phase2_nondemo_fem_duration_days`
-
-    :   Numeric. Duration of productive phase 2 for the female
-        non-demographic cohort (`FN`) (days).
-
-    `phase1_nondemo_mal_duration_days`
-
-    :   Numeric. Duration of productive phase 1 for the male
-        nondemographic cohort (`MN`) (days).
-
-    `phase2_nondemo_mal_duration_days`
-
-    :   Numeric. Duration of productive phase 2 for the male
-        non-demographic cohort (`MN`) (days).
-
   - **Case 3 - when `run_demographic = TRUE` and
     `run_nondemographic = TRUE`:** `herd_level_data` must contain the
     demographic herd inputs required by
@@ -289,30 +268,33 @@ run_all_herd_module(
         non-demographic cycles (days). Use `0` when there is no rest
         between cycles.
 
-    `phase1_nondemo_fem_duration_days`
-
-    :   Numeric. Duration of productive phase 1 for the female
-        non-demographic cohort (`FN`) (days).
-
-    `phase2_nondemo_fem_duration_days`
-
-    :   Numeric. Duration of productive phase 2 for the female
-        non-demographic cohort (`FN`) (days).
-
-    `phase1_nondemo_mal_duration_days`
-
-    :   Numeric. Duration of productive phase 1 for the male
-        nondemographic cohort (`MN`) (days).
-
-    `phase2_nondemo_mal_duration_days`
-
-    :   Numeric. Duration of productive phase 2 for the male
-        non-demographic cohort (`MN`) (days).
-
     In this combined mode, `cohort_stock_fem_annual_nondemo` and
     `cohort_stock_mal_annual_nondemo` are omitted because derived
     internally from the demographic output and therefore do not need to
     be supplied as primary herd-level inputs.
+
+  Optional columns for non-demographic simulation. Supplied values take
+  precedence over the corresponding `cohort_duration_days`.
+
+  `phase1_nondemo_fem_duration_days`
+
+  :   Numeric. Duration of productive phase 1 for the female
+      non-demographic cohort (`FN`) (days).
+
+  `phase2_nondemo_fem_duration_days`
+
+  :   Numeric. Duration of productive phase 2 for the female
+      non-demographic cohort (`FN`) (days).
+
+  `phase1_nondemo_mal_duration_days`
+
+  :   Numeric. Duration of productive phase 1 for the male
+      nondemographic cohort (`MN`) (days).
+
+  `phase2_nondemo_mal_duration_days`
+
+  :   Numeric. Duration of productive phase 2 for the male
+      non-demographic cohort (`MN`) (days).
 
 - simulation_duration:
 
@@ -332,6 +314,11 @@ run_all_herd_module(
 
   Logical. If `TRUE`, run
   [`run_nondemographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_nondemographic_herd_module.md).
+
+- validate_inputs:
+
+  Logical. Whether to validate inputs. Defaults to `TRUE`. Setting this
+  to `FALSE` skips input validation and issues a warning.
 
 ## Value
 
@@ -474,19 +461,6 @@ blocks are derived from the demographic output:
 - male entrants to `MN` are taken from demographic cohort `MJ` as
   `cohort_stock_mal_annual_nondemo = cohort_stock_annual_nondemographic`
 
-These entrant counts are merged with herd-level non-demographic timing
-inputs such as:
-
-- `rest_between_nondemo_cycles_duration`
-
-- `phase1_nondemo_fem_duration_days`
-
-- `phase2_nondemo_fem_duration_days`
-
-- `phase1_nondemo_mal_duration_days`
-
-- `phase2_nondemo_mal_duration_days`
-
 After the selected modules run, the function combines their cohort-level
 outputs using
 `data.table::rbindlist(..., use.names = TRUE, fill = TRUE)`. This allows
@@ -608,6 +582,7 @@ Without a herd-size target in non-demographic-only mode,
 
 ## See also
 
+[`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md),
 [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md),
 [`run_demographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_demographic_herd_module.md),
 [`run_nondemographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_nondemographic_herd_module.md),

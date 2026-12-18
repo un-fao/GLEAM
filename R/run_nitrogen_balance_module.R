@@ -73,6 +73,12 @@
 #' @param show_indicator Logical. Whether to display progress indicators during simulation.
 #'   Defaults to `TRUE`.
 #'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
+#'
 #' @return A \code{data.table} with the original cohort-level input columns plus the
 #'   following new variables. If \code{nondemo_productive_phase_id} is present in
 #'   the input, the returned table preserves phase-specific rows for \code{FN} and
@@ -132,8 +138,11 @@
 run_nitrogen_balance_module <- function(
     cohort_level_data,
     herd_level_data,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   cohort_level_data <- data.table::as.data.table(cohort_level_data)
   herd_level_data <- data.table::as.data.table(herd_level_data)
   # --- Step 1: Validate inputs ------------------------------------------------
@@ -146,6 +155,22 @@ run_nitrogen_balance_module <- function(
   # --- Step 2: Create working copies ------------------------------------------
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
+
+  # Resolve herd rows and unused inputs once for all requested cohorts.
+  herd_parameters <- get_optional_parameters(
+    herd_level_data, c(
+      "species_short", "milk_protein_fraction",
+      "milk_yield_day", "fibre_yield_year",
+      "offspring_per_reproductive_event", "reproductive_rate",
+      "live_weight_at_weaning", "live_weight_at_birth",
+      "pregnancy_duration", "egg_human_consumption_yield", "egg_average_weight"
+    ), cohort_level_data
+  )
+  cohort_parameters <- get_optional_parameters(
+    cohort_level_data, c(
+      "cohort_duration_days", "nondemo_productive_phase_id", "is_egg_producing"
+    )
+  )
 
   # --- Step 3: Intake – N consumed per head/day -------------------------------
   cohort_level_data[
@@ -161,22 +186,22 @@ run_nitrogen_balance_module <- function(
   cohort_level_data[
     ,
     nitrogen_retention := calc_nitrogen_retention(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      milk_protein_fraction = herd_level_data[.SD, on = "herd_id", x.milk_protein_fraction],
-      milk_yield_day = herd_level_data[.SD, on = "herd_id", x.milk_yield_day],
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
+      milk_protein_fraction = herd_parameters$milk_protein_fraction[.I],
+      milk_yield_day = herd_parameters$milk_yield_day[.I],
       daily_weight_gain = daily_weight_gain,
-      fibre_yield_year = herd_level_data[.SD, on = "herd_id", x.fibre_yield_year],
-      offspring_per_reproductive_event = herd_level_data[.SD, on = "herd_id", x.offspring_per_reproductive_event],
-      reproductive_rate = herd_level_data[.SD, on = "herd_id", x.reproductive_rate],
-      live_weight_at_weaning = herd_level_data[.SD, on = "herd_id", x.live_weight_at_weaning],
-      live_weight_at_birth = herd_level_data[.SD, on = "herd_id", x.live_weight_at_birth],
-      pregnancy_duration = herd_level_data[.SD, on = "herd_id", x.pregnancy_duration],
-      cohort_duration_days = cohort_duration_days,
-      egg_human_consumption_yield = herd_level_data[.SD, on = "herd_id", x.egg_human_consumption_yield],
-      egg_average_weight = herd_level_data[.SD, on = "herd_id", x.egg_average_weight],
-      is_egg_producing = is_egg_producing
+      fibre_yield_year = herd_parameters$fibre_yield_year[.I],
+      offspring_per_reproductive_event = herd_parameters$offspring_per_reproductive_event[.I],
+      reproductive_rate = herd_parameters$reproductive_rate[.I],
+      live_weight_at_weaning = herd_parameters$live_weight_at_weaning[.I],
+      live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
+      pregnancy_duration = herd_parameters$pregnancy_duration[.I],
+      cohort_duration_days = cohort_parameters$cohort_duration_days[.I],
+      egg_human_consumption_yield = herd_parameters$egg_human_consumption_yield[.I],
+      egg_average_weight = herd_parameters$egg_average_weight[.I],
+      is_egg_producing = cohort_parameters$is_egg_producing[.I]
     ),
     by = .I
   ]
@@ -185,7 +210,7 @@ run_nitrogen_balance_module <- function(
   cohort_level_data[
     ,
     nitrogen_excretion := calc_nitrogen_excretion(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       nitrogen_intake = nitrogen_intake,
       nitrogen_retention = nitrogen_retention
     ),

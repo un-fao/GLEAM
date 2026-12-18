@@ -132,7 +132,8 @@ age and/or the production stage of the animals. Supported values include:</p><ul
 <span>  <span class="va">manure_management_system_factors</span>,</span>
 <span>  simulation_duration <span class="op">=</span> <span class="fl">365</span>,</span>
 <span>  global_warming_potential_set <span class="op">=</span> <span class="st">"AR6"</span>,</span>
-<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -186,9 +187,9 @@ the production stage of the animals. Supported values include:</p><ul><li><p><co
 <dt>cohort_duration_days</dt>
 <dd><p>Numeric. Amount of time that each animal spends in a
 specific cohort and production phase (days). For <code>CHK</code>, suggested value
-for <code>FJ</code> and <code>MJ</code> cohorts: 3 days. Not required for <code>FN</code> and
-<code>MN</code> when phase durations are supplied in the herd table; the code fills
-it from the herd values, which override any cohort values.</p></dd>
+for <code>FJ</code> and <code>MJ</code> cohorts: 3 days. Supply it directly for each
+<code>FN</code> and <code>MN</code> phase when <code>has_herd_structure = TRUE</code>.
+When simulating the herd, supplied herd-level phase durations override cohort values.</p></dd>
 
 <dt>offtake_rate</dt>
 <dd><p>Numeric. Annual proportion of animals removed from
@@ -226,7 +227,7 @@ each cohort over the assessment period (# heads/assessment period).</p></dd>
 
 </dl><p>Optional column (both cases):</p><dl><dt>is_egg_producing</dt>
 <dd><p>Logical. Cohort-level flag identifying egg-producing
-<code>CHK</code> cohorts. This can be <code>TRUE</code> only for <code>FA</code> and for
+<code>CHK</code> cohorts. Required when <code>CHK</code> herds are present, optional otherwise. This can be <code>TRUE</code> only for <code>FA</code> and for
 <code>FN</code> with <code>nondemo_productive_phase_id = 2</code>.</p></dd>
 
 <dt>ch4_mitigation_factor</dt>
@@ -309,7 +310,7 @@ content for FPCM calculation (kg lactose/kg milk). Suggested: 0.048.</p></dd>
 
 <dt>non_productive_duration</dt>
 <dd><p>Numeric. Period without productive
-function (pregnancy/lactation) (days). Required for PGS.</p></dd>
+function (pregnancy/lactation) (days). Required for <code>PGS</code> <code>FA</code>.</p></dd>
 
 <dt>pregnancy_duration</dt>
 <dd><p>Numeric. Pregnancy duration (days).</p></dd>
@@ -320,7 +321,7 @@ for juvenile cohorts (i.e. FJ and MJ), (fraction).</p></dd>
 
 <dt>lactation_duration</dt>
 <dd><p>Numeric. Lactation period length (days).
-Required for PGS.</p></dd>
+Required for <code>PGS</code> <code>FA</code>.</p></dd>
 
 <dt>reproductive_rate</dt>
 <dd><p>Numeric. Average annual number of parturitions per
@@ -424,7 +425,8 @@ for the male nondemographic cohort (<code>MN</code>) (days).</p></dd>
 phase 2 for the male non-demographic cohort (<code>MN</code>) (days).</p></dd>
 
 
-</dl></dd>
+</dl><p>During herd simulation, optional herd-level phase durations take precedence over the corresponding
+<code>cohort_duration_days</code> and are assigned to the matching cohort rows.</p></dd>
 
 
 <dt id="arg-feed-rations">feed_rations<a class="anchor" aria-label="anchor" href="#arg-feed-rations"></a></dt>
@@ -683,6 +685,14 @@ N2O = 298.</p></li>
 <dt id="arg-show-indicator">show_indicator<a class="anchor" aria-label="anchor" href="#arg-show-indicator"></a></dt>
 <dd><p>Logical. Whether to display progress indicators during calculations.
 Defaults to <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Controls input validation (default <code>TRUE</code>).
+Set to <code>FALSE</code> to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -1113,7 +1123,9 @@ table.</p></li>
 </ol></div>
 
 <p>All inputs containing <code>herd_id</code> must refer to the same herd set.
-Validation blocks variables that are expected to be produced internally.</p>
+Validation blocks variables that are expected to be produced internally.
+Use <code><a href="check_required_parameter.html">check_required_parameter</a></code> to list required columns before
+preparing inputs for the selected species, cohorts, and herd workflow.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -1264,7 +1276,7 @@ Validation blocks variables that are expected to be produced internally.</p>
 <span class="r-in"><span>  manure_management_system_fraction <span class="op">=</span> <span class="va">manure_management_system_fraction_dt</span>,</span></span>
 <span class="r-in"><span>  manure_management_system_factors <span class="op">=</span> <span class="va">manure_management_system_factors_dt</span>,</span></span>
 <span class="r-in"><span>  simulation_duration <span class="op">=</span> <span class="fl">365</span>,</span></span>
-<span class="r-in"><span>  show_indicator <span class="op">=</span> <span class="cn">FALSE</span></span></span>
+<span class="r-in"><span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">results</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>

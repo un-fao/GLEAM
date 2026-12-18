@@ -13,7 +13,8 @@ calc_nitrogen_intake(ration_intake, ration_nitrogen)
 
 - ration_intake:
 
-  Numeric. Average daily dry matter intake of feed (kg DM/head/day).
+  Numeric. Finite, nonnegative daily dry matter intake of feed (kg
+  DM/head/day).
 
 - ration_nitrogen:
 
@@ -21,7 +22,7 @@ calc_nitrogen_intake(ration_intake, ration_nitrogen)
 
 ## Value
 
-Numeric. Daily nitrogen intake (kg N/head/day).
+Numeric. Finite, nonnegative daily nitrogen intake (kg N/head/day).
 
 ## Details
 
