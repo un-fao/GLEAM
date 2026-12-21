@@ -8,7 +8,8 @@ run_demographic_herd_module(
   cohort_level_data,
   herd_level_data,
   show_indicator = TRUE,
-  simulation_duration = 365
+  simulation_duration = 365,
+  validate_inputs = TRUE
 )
 }
 \arguments{
@@ -53,6 +54,12 @@ the number of eggs laid for reproduction (fraction).}
 Defaults to \code{TRUE}.}
 
 \item{simulation_duration}{Numeric. Length of the assessment period (days).}
+
+\item{validate_inputs}{Controls input validation (default \code{TRUE}).
+Set to \code{FALSE} to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.}
 }
 \value{
 A named list with two elements:

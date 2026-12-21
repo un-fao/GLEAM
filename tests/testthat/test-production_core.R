@@ -341,25 +341,76 @@ test_that("calc_egg_production validates egg-producing flag placement", {
   )
 })
 
+test_that("egg calculations enforce the shared weight limits in kilograms", {
+  calculations <- list(
+    function(weight) calc_egg_production(
+      species_short = "CHK", cohort_short = "FN", egg_average_weight = weight,
+      egg_human_consumption_yield = 365, simulation_duration = 365, cohort_stock_size = 100,
+      nondemo_productive_phase_id = 2, is_egg_producing = TRUE
+    ),
+    function(weight) calc_metabolic_energy_req_eggs(
+      species_short = "CHK", cohort_short = "FA", egg_average_weight = weight,
+      reproductive_rate = 120
+    ),
+    function(weight) calc_nitrogen_retention(
+      species_short = "CHK", cohort_short = "FA", egg_average_weight = weight,
+      reproductive_rate = 120, daily_weight_gain = 0
+    )
+  )
+  for (calculate in calculations) {
+    expect_no_error(calculate(0.002))
+    expect_no_error(calculate(0.454))
+    expect_error(calculate(0.0019), "egg_average_weight.*out of range")
+    expect_error(calculate(0.4541), "egg_average_weight.*out of range")
+  }
+})
+
+test_that("egg calculations enforce the shared yield limits only when the flag is true", {
+  calculations <- list(
+    function(yield, flag) calc_egg_production(
+      species_short = "CHK", cohort_short = "FN", egg_human_consumption_yield = yield,
+      egg_average_weight = 0.06, simulation_duration = 365, cohort_stock_size = 100,
+      nondemo_productive_phase_id = 2, is_egg_producing = flag
+    ),
+    function(yield, flag) calc_metabolic_energy_req_eggs(
+      species_short = "CHK", cohort_short = "FA", egg_human_consumption_yield = yield,
+      egg_average_weight = 0.06, reproductive_rate = 120, is_egg_producing = flag
+    ),
+    function(yield, flag) calc_nitrogen_retention(
+      species_short = "CHK", cohort_short = "FA", egg_human_consumption_yield = yield,
+      egg_average_weight = 0.06, reproductive_rate = 120, daily_weight_gain = 0,
+      is_egg_producing = flag
+    )
+  )
+  for (calculate in calculations) {
+    expect_no_error(calculate(0, FALSE))
+    expect_error(calculate(0, TRUE), "egg_human_consumption_yield.*out of range")
+    expect_no_error(calculate(365, TRUE))
+    expect_error(calculate(366, TRUE), "egg_human_consumption_yield.*out of range")
+  }
+})
+
 test_that("per-hen egg yield gives consistent energy, nitrogen and population totals", {
-  # One food egg per hen per day, with no reproductive eggs or live-weight gain.
+  # One food egg per hen per day, plus reproductive eggs for adult females.
   cohort <- c("FA", "FN")
   phase <- c(NA_real_, 2)
   stock <- c(40, 60)
   eggs <- numeric(2)
   for (i in seq_along(cohort)) {
+    reproductive_rate <- if (cohort[i] == "FA") 120 else NA_real_
+    eggs_per_day <- 1 + if (cohort[i] == "FA") reproductive_rate / 365 else 0
     expect_equal(calc_metabolic_energy_req_eggs(
       species_short = "CHK", cohort_short = cohort[i],
       egg_human_consumption_yield = 365, egg_average_weight = 0.06,
-      reproductive_rate = 0, nondemo_productive_phase_id = phase[i],
+      reproductive_rate = reproductive_rate, nondemo_productive_phase_id = phase[i],
       is_egg_producing = TRUE
-    ), 0.6024)
+    ), 0.6024 * eggs_per_day)
     expect_equal(calc_nitrogen_retention(
       species_short = "CHK", cohort_short = cohort[i], daily_weight_gain = 0,
       egg_human_consumption_yield = 365, egg_average_weight = 0.06,
-      reproductive_rate = 0, nondemo_productive_phase_id = phase[i],
+      reproductive_rate = reproductive_rate, nondemo_productive_phase_id = phase[i],
       is_egg_producing = TRUE
-    ), 0.0012)
+    ), 0.0012 * eggs_per_day)
     eggs[i] <- calc_egg_production(
       species_short = "CHK", cohort_short = cohort[i],
       egg_human_consumption_yield = 365, cohort_stock_size = stock[i],

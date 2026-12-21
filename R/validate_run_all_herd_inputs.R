@@ -12,6 +12,7 @@ validate_run_all_herd_module_inputs <- function(
     run_demographic,
     run_nondemographic
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
   if (!is.logical(run_demographic) || length(run_demographic) != 1L || is.na(run_demographic)) {
     cli::cli_abort("{.arg run_demographic} must be a single logical value (TRUE or FALSE).")
   }
@@ -28,7 +29,10 @@ validate_run_all_herd_module_inputs <- function(
   check_data_table(herd_level_data, "herd_level_data")
   if (!isTRUE(run_demographic) && isTRUE(run_nondemographic) &&
       "herd_size_total" %in% names(herd_level_data)) {
-    validate_param_range(herd_level_data$herd_size_total, "herd_size_total")
+    validate_param_range(
+      stats::setNames(herd_level_data$herd_size_total, parameter_row_labels(herd_level_data)),
+      "herd_size_total"
+    )
   }
 
   if (is.null(cohort_level_data)) {

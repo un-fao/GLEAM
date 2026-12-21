@@ -9,9 +9,9 @@ protein-corrected milk (FPCM) produced by the cohort.
 ``` r
 calc_milk_allocation_energy(
   milk_production_fpcm_cohort,
-  milk_protein_fraction_standard,
-  milk_fat_fraction_standard,
-  milk_lactose_fraction_standard
+  milk_protein_fraction_standard = NA_real_,
+  milk_fat_fraction_standard = NA_real_,
+  milk_lactose_fraction_standard = NA_real_
 )
 ```
 
@@ -51,6 +51,9 @@ cohorts=FA). All other species–cohort combinations are assigned a value
 of 0.
 
 ## Details
+
+Standard milk composition inputs may be omitted when milk production is
+zero.
 
 This function provides the milk-related energy term used in a
 biophysical allocation framework to apportion emissions between milk and

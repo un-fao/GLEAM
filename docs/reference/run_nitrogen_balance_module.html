@@ -46,7 +46,8 @@ by applying IPCC Tier 2 approach.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">run_nitrogen_balance_module</span><span class="op">(</span></span>
 <span>  <span class="va">cohort_level_data</span>,</span>
 <span>  <span class="va">herd_level_data</span>,</span>
-<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -162,6 +163,14 @@ annual number of eggs laid for reproduction per breeding hen (# eggs/hen/year).<
 <dt id="arg-show-indicator">show_indicator<a class="anchor" aria-label="anchor" href="#arg-show-indicator"></a></dt>
 <dd><p>Logical. Whether to display progress indicators during simulation.
 Defaults to <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Controls input validation (default <code>TRUE</code>).
+Set to <code>FALSE</code> to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.</p></dd>
 
 </dl></div>
     <div class="section level2">

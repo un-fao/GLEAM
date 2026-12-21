@@ -11,6 +11,7 @@ validate_run_demographic_herd_module_inputs <- function(
     cohort_level_data,
     herd_level_data
 ) {
+  if (!validation_enabled()) return(invisible(NULL))
 
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
@@ -18,7 +19,7 @@ validate_run_demographic_herd_module_inputs <- function(
   check_data_table(herd_level_data, "herd_level_data")
 
   # --- Required columns -------------------------------------------------------
-  # Verify all module-specific columns are present
+  # The connected herd simulation always needs its complete input schema.
   required_cohort_cols <- c(
     "herd_id", "cohort_short", "cohort_duration_days", "offtake_rate", "death_rate"
   )
@@ -26,8 +27,20 @@ validate_run_demographic_herd_module_inputs <- function(
     "herd_id", "reproductive_rate", "offspring_per_reproductive_event", "birth_fraction_female", "herd_size_total",
     "prop_nondemo_fem_juv", "prop_nondemo_mal_juv"
   )
-  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
-  check_required_columns(herd_level_data, required_herd_cols, "herd_level_data")
+  check_module_input_columns(
+    cohort_level_data, required_cohort_cols, "cohort_level_data",
+    "demographic", cohort_level_data, herd_level_data,
+    has_herd_structure_filter = FALSE, always_required = required_cohort_cols
+  )
+  check_module_input_columns(
+    herd_level_data, required_herd_cols, "herd_level_data",
+    "demographic", cohort_level_data, herd_level_data,
+    has_herd_structure_filter = FALSE, always_required = required_herd_cols
+  )
+  herd_labels <- parameter_row_labels(herd_level_data)
+  for (parameter in c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv")) {
+    validate_param_range(stats::setNames(herd_level_data[[parameter]], herd_labels), parameter)
+  }
 
   # --- Cohort: valid cohort_short, exactly 6 rows per herd_id -----------------
   # Must use valid GLEAM cohort codes; each herd must have all 6 cohorts

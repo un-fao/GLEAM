@@ -137,7 +137,8 @@ and \code{live_weight_cohort_initial = live_weight_male_adult} for \code{"MA"}
 \item \strong{Nondemographic cohorts} (\code{"FN"}, \code{"MN"}):
 \itemize{
 \item a linear live-weight gain is computed from the nondemographic start
-and end weights over the total nondemographic duration
+and end weights over the total nondemographic duration, which must be
+finite and positive
 \item for \code{nondemo_productive_phase_id = 1}, the initial weight is the
 nondemographic start weight and the potential final weight is the end
 of phase 1

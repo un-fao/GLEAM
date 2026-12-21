@@ -138,6 +138,10 @@ to represent different seasons with distinct variations in input data
 
 ## Quick Start
 
+Use [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md) to see which input tables and columns are required for your run.
+
+### Run the full pipeline
+
 The following example runs the full pipeline using the shipped
 **mixed-herd** inputs. Both herd modules are enabled: the demographic
 module simulates the breeding population and calculates juvenile
@@ -365,7 +369,7 @@ herd, non-demographic cohort and productive phase.
 | `herd_id` | Character | Unique herd identifier, repeated for each cohort |
 | `species_short` | Character | Livestock species code (see [species codes](#species-codes)) |
 | `cohort_short` | Character | Sex–age cohort code (see [cohort codes](#cohort-codes)) |
-| `cohort_duration_days` | Numeric | Amount of time that each animal spends in a specific cohort and production phase (days). For `CHK`, suggested value for `FJ` and `MJ` cohorts: 3 days. Not required for `FN` and `MN` when phase durations are supplied in the herd table; the code fills it from the herd values, which override any cohort values. |
+| `cohort_duration_days` | Numeric | Amount of time that each animal spends in a specific cohort and production phase (days). For `CHK`, suggested value for `FJ` and `MJ` cohorts: 3 days. Supply it on each `FN` and `MN` phase row when `has_herd_structure = TRUE`. During herd simulation, supplied herd-level phase durations take precedence. |
 | `offtake_rate` | Numeric | Annual proportion of animals removed from the herd per cohort (fraction) |
 | `death_rate` | Numeric | Death fraction: annual for demographic cohorts, per productive phase for FN/MN; required when `has_herd_structure = FALSE` |
 | `nondemo_productive_phase_id` | Numeric | Phase 1 or 2 for FN/MN; `NA` for demographic cohorts |

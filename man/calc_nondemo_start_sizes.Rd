@@ -17,7 +17,7 @@ for the assessed cohort block (\code{FN} or \code{MN})
 
 \item{total_nondemo_cycle_starts_to_distribute}{Integer. Total number of cycle starts
 within the fixed 365-day time horizon for the assessed non-demographic cohort
-(\code{FN} or \code{MN}) (# cycle starts).}
+(\code{FN} or \code{MN}). At least one cycle must start.}
 }
 \value{
 A named list with the following element:

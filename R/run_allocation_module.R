@@ -85,6 +85,12 @@
 #' @param show_indicator Logical. Whether to display progress indicators during simulation.
 #'   Defaults to `TRUE`.
 #'
+#' @param validate_inputs Controls input validation (default \code{TRUE}).
+#'   Set to \code{FALSE} to skip input validation. This is not recommended,
+#'   except for large datasets or repeated runs using inputs that have already
+#'   been validated. A warning is issued when validation is disabled. Invalid
+#'   inputs may lead to incorrect results or calculation errors.
+#'
 #' @return A named list of two `data.table` objects:
 #'   \describe{
 #'     \item{cohort_allocation_inputs}{A `data.table` with the original
@@ -248,8 +254,11 @@ run_allocation_module <- function(
     cohort_level_data,
     herd_level_data,
     simulation_duration = 365,
-    show_indicator = TRUE
+    show_indicator = TRUE,
+    validate_inputs = TRUE
 ) {
+  restore_validation <- setup_validation(validate_inputs)
+  on.exit(restore_validation(), add = TRUE)
   # --- Step 1: Coerce and validate inputs -------------------------------------
   cohort_level_data <- data.table::as.data.table(cohort_level_data)
   herd_level_data <- data.table::as.data.table(herd_level_data)
@@ -264,6 +273,19 @@ run_allocation_module <- function(
   cohort_level_data <- data.table::copy(cohort_level_data)
   herd_level_data <- data.table::copy(herd_level_data)
 
+  cohort_parameters <- get_optional_parameters(
+    cohort_level_data, c("nondemo_productive_phase_id", "is_egg_producing")
+  )
+
+  # Resolve herd rows and unused inputs once for all requested cohorts.
+  herd_parameters <- get_optional_parameters(
+    herd_level_data, c(
+      "species_short", "milk_protein_fraction_standard",
+      "milk_fat_fraction_standard", "milk_lactose_fraction_standard",
+      "live_weight_at_birth", "ratio_me_to_ne"
+    ), cohort_level_data
+  )
+
   # --- Step 3: Calculate cohort-level energy allocations ----------------------
   # Milk energy allocation: based on FPCM (fat- and protein-corrected milk) output
   cohort_level_data[
@@ -274,9 +296,9 @@ run_allocation_module <- function(
     } else {
       calc_milk_allocation_energy(
         milk_production_fpcm_cohort = milk_production_fpcm_cohort,
-        milk_protein_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_protein_fraction_standard],
-        milk_fat_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_fat_fraction_standard],
-        milk_lactose_fraction_standard = herd_level_data[.SD, on = "herd_id", x.milk_lactose_fraction_standard]
+        milk_protein_fraction_standard = herd_parameters$milk_protein_fraction_standard[.I],
+        milk_fat_fraction_standard = herd_parameters$milk_fat_fraction_standard[.I],
+        milk_lactose_fraction_standard = herd_parameters$milk_lactose_fraction_standard[.I]
       )
     },
     by = .I
@@ -286,14 +308,14 @@ run_allocation_module <- function(
   cohort_level_data[
     ,
     meat_allocation_energy := calc_meat_allocation_energy(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
-      is_egg_producing = is_egg_producing,
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
+      is_egg_producing = cohort_parameters$is_egg_producing[.I],
       live_weight_cohort_at_slaughter = live_weight_cohort_at_slaughter,
-      live_weight_at_birth = herd_level_data[.SD, on = "herd_id", x.live_weight_at_birth],
+      live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
       meat_production_live_weight_cohort = meat_production_live_weight_cohort,
-      ratio_me_to_ne = herd_level_data[.SD, on = "herd_id", x.ratio_me_to_ne]
+      ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I]
     ),
     by = .I
   ]
@@ -302,10 +324,10 @@ run_allocation_module <- function(
   cohort_level_data[
     ,
     fibre_allocation_energy := calc_fibre_allocation_energy(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_stock_size = cohort_stock_size,
       metabolic_energy_req_fibre_production = metabolic_energy_req_fibre_production,
-      ratio_me_to_ne = herd_level_data[.SD, on = "herd_id", x.ratio_me_to_ne],
+      ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I],
       simulation_duration = simulation_duration
     ),
     by = .I
@@ -315,10 +337,10 @@ run_allocation_module <- function(
   cohort_level_data[
     ,
     work_allocation_energy := calc_work_allocation_energy(
-      species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
+      species_short = herd_parameters$species_short[.I],
       cohort_stock_size = cohort_stock_size,
       metabolic_energy_req_work = metabolic_energy_req_work,
-      ratio_me_to_ne = herd_level_data[.SD, on = "herd_id", x.ratio_me_to_ne],
+      ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I],
       simulation_duration = simulation_duration
     ),
     by = .I
@@ -329,9 +351,9 @@ run_allocation_module <- function(
     egg_allocation_energy := calc_egg_allocation_energy(
       species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
       cohort_short = cohort_short,
-      nondemo_productive_phase_id = nondemo_productive_phase_id,
+      nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
       egg_production_mass_cohort = egg_production_mass_cohort,
-      is_egg_producing = is_egg_producing
+      is_egg_producing = cohort_parameters$is_egg_producing[.I]
     ),
     by = .I
   ]

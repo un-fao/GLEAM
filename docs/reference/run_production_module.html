@@ -50,7 +50,8 @@ The function returns milk, fibre, meat, and egg outputs for each cohort.</p>
 <span>  <span class="va">cohort_level_data</span>,</span>
 <span>  <span class="va">herd_level_data</span>,</span>
 <span>  simulation_duration <span class="op">=</span> <span class="fl">365</span>,</span>
-<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  show_indicator <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  validate_inputs <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -101,7 +102,7 @@ cohort over the assessment period (# heads/assessment period).</p></dd>
 
 <dt id="arg-herd-level-data">herd_level_data<a class="anchor" aria-label="anchor" href="#arg-herd-level-data"></a></dt>
 <dd><p>data.table. Herd-level input table (one row per <code>herd_id</code>) with the following data
-requirement. Milk-related columns and <code>fibre_yield_year</code> may be omitted
+requirements. Milk-related columns may be omitted
 when the cohort table contains only <code>FN</code> and <code>MN</code>:</p><dl><dt>herd_id</dt>
 <dd><p>Character. Unique identifier for the herd, repeated for each cohort belonging to the same herd.</p></dd>
 
@@ -160,7 +161,8 @@ Fat-protein-corrected milk (FPCM), (kg lactose/kg milk). Suggested value = 0.048
 
 <dt>fibre_yield_year</dt>
 <dd><p>Numeric. Annual production yield of fibre, such as wool, cashmere, mohair (kg/head/year).
-Required only for species = CML, SHP, and GTS.</p></dd>
+Required for CML, SHP, and GTS cohorts FA, FN, FS, MA, MN, and MS.
+For FN and MN, supply a finite nonnegative value.</p></dd>
 
 <dt>carcass_dressing_fraction</dt>
 <dd><p>Numeric. Ratio of a slaughtered animal's carcass weight to its live weight
@@ -183,6 +185,14 @@ Required only for species = CML, SHP, and GTS.</p></dd>
 <dt id="arg-show-indicator">show_indicator<a class="anchor" aria-label="anchor" href="#arg-show-indicator"></a></dt>
 <dd><p>Logical. Whether to display progress indicators during simulation.
 Defaults to <code>TRUE</code>.</p></dd>
+
+
+<dt id="arg-validate-inputs">validate_inputs<a class="anchor" aria-label="anchor" href="#arg-validate-inputs"></a></dt>
+<dd><p>Controls input validation (default <code>TRUE</code>).
+Set to <code>FALSE</code> to skip input validation. This is not recommended,
+except for large datasets or repeated runs using inputs that have already
+been validated. A warning is issued when validation is disabled. Invalid
+inputs may lead to incorrect results or calculation errors.</p></dd>
 
 </dl></div>
     <div class="section level2">

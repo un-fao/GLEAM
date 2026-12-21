@@ -51,6 +51,7 @@ reference:
   - title: "Main pipeline"
     contents:
       - run_gleam
+      - check_required_parameter
 
   - title: "Combined herd module"
     contents:

@@ -7,7 +7,11 @@ diet-specific methane conversion factors (ym).
 ## Usage
 
 ``` r
-run_emissions_enteric_module(cohort_level_data, show_indicator = TRUE)
+run_emissions_enteric_module(
+  cohort_level_data,
+  show_indicator = TRUE,
+  validate_inputs = TRUE
+)
 ```
 
 ## Arguments
@@ -97,6 +101,14 @@ run_emissions_enteric_module(cohort_level_data, show_indicator = TRUE)
 
   Logical. Whether to display progress indicators during calculations.
   Defaults to `TRUE`.
+
+- validate_inputs:
+
+  Controls input validation (default `TRUE`). Set to `FALSE` to skip
+  input validation. This is not recommended, except for large datasets
+  or repeated runs using inputs that have already been validated. A
+  warning is issued when validation is disabled. Invalid inputs may lead
+  to incorrect results or calculation errors.
 
 ## Value
 

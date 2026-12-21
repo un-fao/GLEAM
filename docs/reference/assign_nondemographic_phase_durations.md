@@ -1,8 +1,8 @@
 # Assign nondemographic phase durations to cohort rows
 
-Maps herd-level nondemographic phase-duration inputs onto the
-corresponding cohort-phase rows and fills `cohort_duration_days` for
-`FN` and `MN`.
+Converts herd-level phase durations to `cohort_duration_days` on the
+corresponding `FN` and `MN` cohort rows. Match each herd duration vector
+to the cohort rows by `herd_id` before calling.
 
 ## Usage
 
@@ -38,10 +38,7 @@ assign_nondemographic_phase_durations(
 - cohort_duration_days:
 
   Numeric. Amount of time that each animal spends in a specific cohort
-  and production phase (days). For `CHK`, suggested value for `FJ` and
-  `MJ` cohorts: 3 days. Not required for `FN` and `MN` when phase
-  durations are supplied in the herd table; the code fills it from the
-  herd values, which override any cohort values.
+  and production phase (days).
 
 - phase1_nondemo_fem_duration_days:
 
@@ -65,12 +62,8 @@ assign_nondemographic_phase_durations(
 
 ## Value
 
-Numeric vector. Updated `cohort_duration_days`. For non-demographic
-cohorts (`FN` and `MN`), `cohort_duration_days` is not required when
-phase durations are supplied in the herd table. The code fills it from
-the herd values, which override any cohort values. If a herd value is
-missing, the cohort value is used instead. All other cohorts keep their
-original values.
+Numeric vector. Values from the corresponding herd duration, when
+supplied for `FN` or `MN`, or the original cohort duration.
 
 ## See also
 

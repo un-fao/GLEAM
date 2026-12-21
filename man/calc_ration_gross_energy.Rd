@@ -13,7 +13,7 @@ each herd_id and cohort, proportions should sum to 1.}
 
 \item{feed_gross_energy}{Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).}
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.}
 }
 \value{
 Numeric. Contribution of the feed component to total diet gross energy content (MJ/kg DM).

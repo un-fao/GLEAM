@@ -41,8 +41,8 @@
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">calc_feed_digestibility_fraction</span><span class="op">(</span></span>
-<span>  <span class="va">feed_digestible_energy_ruminant</span>,</span>
-<span>  <span class="va">feed_digestible_energy_pigs</span>,</span>
+<span>  feed_digestible_energy_ruminant <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
+<span>  feed_digestible_energy_pigs <span class="op">=</span> <span class="cn">NA_real_</span>,</span>
 <span>  <span class="va">feed_gross_energy</span>,</span>
 <span>  feed_metabolizable_energy_chicken <span class="op">=</span> <span class="cn">NA_real_</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -67,7 +67,7 @@ losses (MJ/kg DM).</p></dd>
 <dt id="arg-feed-gross-energy">feed_gross_energy<a class="anchor" aria-label="anchor" href="#arg-feed-gross-energy"></a></dt>
 <dd><p>Numeric. Gross energy content of a feed component,
 representing the total chemical energy released upon complete combustion of
-the feed (MJ/kg DM).</p></dd>
+the feed (MJ/kg DM). Must be greater than 0 and at most 45 MJ/kg DM.</p></dd>
 
 
 <dt id="arg-feed-metabolizable-energy-chicken">feed_metabolizable_energy_chicken<a class="anchor" aria-label="anchor" href="#arg-feed-metabolizable-energy-chicken"></a></dt>
@@ -97,7 +97,9 @@ of metabolizable energy to gross energy content (fraction).</p></dd>
 $$feed\_digestibility\_fraction = usable\_energy / feed\_gross\_energy$$</p>
 <p>For ruminants and pigs, usable energy is represented by <code>digestible_energy</code> (DE),
 which accounts for fecal energy losses. For chickens, <code>metabolizable_energy</code>
-(ME) is used because urinary and fecal losses are excreted together.</p>
+(ME) is used because urinary and fecal losses are excreted together.
+Each supplied digestible or chicken metabolizable energy value must be at
+most the gross energy of the corresponding feed.</p>
 <p>This function is part of the <code><a href="run_ration_quality_module.html">run_ration_quality_module()</a></code>.</p>
     </div>
     <div class="section level2">

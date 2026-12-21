@@ -192,6 +192,7 @@ calc_cohort_weights <- function(
   } else if (cohort_short == "FN") {
     total_nondemographic_duration_days <- phase1_nondemo_fem_duration_days +
       phase2_nondemo_fem_duration_days
+    validate_param_range(total_nondemographic_duration_days)
     live_weight_gain_nondemo_fem <- (
       live_weight_female_nondemographic_end -
         live_weight_female_nondemographic_start
@@ -214,6 +215,7 @@ calc_cohort_weights <- function(
   } else if (cohort_short == "MN") {
     total_nondemographic_duration_days <- phase1_nondemo_mal_duration_days +
       phase2_nondemo_mal_duration_days
+    validate_param_range(total_nondemographic_duration_days)
     live_weight_gain_nondemo_mal <- (
       live_weight_male_nondemographic_end -
         live_weight_male_nondemographic_start
@@ -313,6 +315,7 @@ calc_avg_weights <- function(
     live_weight_cohort_at_slaughter,
     offtake_rate
   )
+  validate_function_required_parameters("calc_avg_weights", environment())
 
   if (cohort_short %in% c("FN", "MN")) {
     live_weight_cohort_final <- live_weight_cohort_potential_final
@@ -344,6 +347,8 @@ calc_avg_weights <- function(
 #' @param live_weight_cohort_potential_final Numeric. Potential final live weight attainable at the end of the cohort stage in the absence of offtake (kg). (For juveniles: equals weaning weight; For subadults: equals adult live weight; For adults: equals adult live weight)
 #' @param live_weight_cohort_initial Numeric. Live weight at the beginning of the cohort stage (kg).
 #' @param cohort_duration_days Numeric. Amount of time that each animal spends in a specific cohort (days). For \code{CHK}, suggested value for \code{FJ} and \code{MJ} cohorts: 3 days.
+#' @param nondemo_productive_phase_id Numeric. Optional phase identifier (1 or 2)
+#'   for a non-demographic productive phase.
 #'
 #' @return Numeric. Average live weight gain of the cohort over the cohort stage (kg/head/day).
 #'
@@ -371,6 +376,7 @@ calc_daily_weight_gain <- function(
     live_weight_cohort_initial,
     cohort_duration_days
   )
+  validate_function_required_parameters("calc_daily_weight_gain", environment())
 
   # Average daily gain over the period
   return(
