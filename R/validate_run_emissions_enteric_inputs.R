@@ -23,8 +23,8 @@ validate_run_emissions_enteric_module_inputs <- function(data) {
 
   # --- Valid cohort and species_short codes -----------------------------------
   # Must use valid GLEAM codes; each requested herd/cohort must be unique
-  validate_cohort_short_values(data$cohort_short, data_arg = "data")
-  validate_species_short_values(data$species_short, data_arg = "data")
+  validate_cohort_short_values(data$cohort_short, data_arg = "data", herd_ids = data$herd_id)
+  validate_species_short_values(data$species_short, data_arg = "data", herd_ids = data$herd_id)
 
   # --- Unique requested cohorts per herd_id ----------------------------------------
   # Each requested herd/cohort pair must have exactly one row

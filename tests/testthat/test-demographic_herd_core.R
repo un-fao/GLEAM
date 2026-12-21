@@ -73,7 +73,18 @@ test_that("herd-wide range checks use the herd ID even when herds are out of ord
     validate_run_demographic_herd_module_inputs(cohort, herd),
     "prop_nondemo_fem_juv.*herd=west.*out of range"
   )
+  herd[herd_id == "west", prop_nondemo_fem_juv := 0]
+  herd[herd_id == "east", birth_fraction_female := 1.1]
+  expect_error(
+    validate_run_demographic_herd_module_inputs(cohort, herd),
+    "birth_fraction_female.*herd=east.*out of range"
+  )
+  herd[herd_id == "east", birth_fraction_female := 0.5]
   herd[herd_id == "east", herd_size_total := 0]
+  expect_error(
+    validate_run_demographic_herd_module_inputs(cohort, herd),
+    "herd_size_total.*herd=east.*out of range"
+  )
   expect_error(
     validate_run_all_herd_module_inputs(cohort, herd, FALSE, TRUE),
     "herd_size_total.*herd=east.*out of range"

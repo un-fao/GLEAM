@@ -132,24 +132,24 @@ run_emissions_enteric_module <- function(
   # --- Step 3: Compute methane conversion factor (ym) -------------------------
   enteric_results[
     ,
-    ch4_conversion_factor_ym := calc_conversion_factor_ym(
+    ch4_conversion_factor_ym := with_herd_context(enteric_results, .I, calc_conversion_factor_ym(
       species_short = species_short,
       cohort_short = cohort_short,
       ration_digestibility_fraction = ration_digestibility_fraction
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 4: Compute enteric methane emissions (kg CH4/head/day) ------------
   enteric_results[
     ,
-    ch4_enteric := calc_ch4_enteric(
+    ch4_enteric := with_herd_context(enteric_results, .I, calc_ch4_enteric(
       species_short = species_short,
       ch4_conversion_factor_ym = ch4_conversion_factor_ym,
       ch4_mitigation_factor = ch4_mitigation_factor,
       ration_gross_energy = ration_gross_energy,
       ration_intake = ration_intake
-    ),
+    )),
     by = .I
   ]
 

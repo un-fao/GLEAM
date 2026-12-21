@@ -294,12 +294,12 @@ run_allocation_module <- function(
                                   isTRUE(milk_production_fpcm_cohort == 0)) {
       0
     } else {
-      calc_milk_allocation_energy(
+      with_herd_context(cohort_level_data, .I, calc_milk_allocation_energy(
         milk_production_fpcm_cohort = milk_production_fpcm_cohort,
         milk_protein_fraction_standard = herd_parameters$milk_protein_fraction_standard[.I],
         milk_fat_fraction_standard = herd_parameters$milk_fat_fraction_standard[.I],
         milk_lactose_fraction_standard = herd_parameters$milk_lactose_fraction_standard[.I]
-      )
+      ))
     },
     by = .I
   ]
@@ -307,7 +307,7 @@ run_allocation_module <- function(
   # Meat energy allocation: species- and cohort-specific formulas
   cohort_level_data[
     ,
-    meat_allocation_energy := calc_meat_allocation_energy(
+    meat_allocation_energy := with_herd_context(cohort_level_data, .I, calc_meat_allocation_energy(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
@@ -316,45 +316,45 @@ run_allocation_module <- function(
       live_weight_at_birth = herd_parameters$live_weight_at_birth[.I],
       meat_production_live_weight_cohort = meat_production_live_weight_cohort,
       ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I]
-    ),
+    )),
     by = .I
   ]
 
   # Fibre energy allocation: applies camelid conversion factor when needed
   cohort_level_data[
     ,
-    fibre_allocation_energy := calc_fibre_allocation_energy(
+    fibre_allocation_energy := with_herd_context(cohort_level_data, .I, calc_fibre_allocation_energy(
       species_short = herd_parameters$species_short[.I],
       cohort_stock_size = cohort_stock_size,
       metabolic_energy_req_fibre_production = metabolic_energy_req_fibre_production,
       ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I],
       simulation_duration = simulation_duration
-    ),
+    )),
     by = .I
   ]
 
   # Work energy allocation: applies camelid conversion factor when needed
   cohort_level_data[
     ,
-    work_allocation_energy := calc_work_allocation_energy(
+    work_allocation_energy := with_herd_context(cohort_level_data, .I, calc_work_allocation_energy(
       species_short = herd_parameters$species_short[.I],
       cohort_stock_size = cohort_stock_size,
       metabolic_energy_req_work = metabolic_energy_req_work,
       ratio_me_to_ne = herd_parameters$ratio_me_to_ne[.I],
       simulation_duration = simulation_duration
-    ),
+    )),
     by = .I
   ]
 
   cohort_level_data[
     ,
-    egg_allocation_energy := calc_egg_allocation_energy(
+    egg_allocation_energy := with_herd_context(cohort_level_data, .I, calc_egg_allocation_energy(
       species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
       egg_production_mass_cohort = egg_production_mass_cohort,
       is_egg_producing = cohort_parameters$is_egg_producing[.I]
-    ),
+    )),
     by = .I
   ]
 
@@ -389,14 +389,14 @@ run_allocation_module <- function(
       "fibre_share_allocation",
       "work_share_allocation",
       "eggs_share_allocation"
-    ) := calc_allocation_shares(
+    ) := with_herd_context(allocation_herd, .I, calc_allocation_shares(
       species_short = species_short,
       meat_allocation_energy = meat_allocation_energy,
       milk_allocation_energy = milk_allocation_energy,
       fibre_allocation_energy = fibre_allocation_energy,
       work_allocation_energy = work_allocation_energy,
       egg_allocation_energy = egg_allocation_energy
-    ),
+    )),
     by = .I
   ]
 

@@ -280,45 +280,51 @@ run_nondemographic_herd_module <- function(
       rest_between_nondemo_cycles_duration <- entrants_row$rest_between_nondemo_cycles_duration
       
       # Calculate cycle geometry over the fixed simulation horizon
-      geom <- calc_nondemo_cycle_geometry(phase1_nondemo_duration = phase1_nondemo_duration, 
-                                          phase2_nondemo_duration = phase2_nondemo_duration,
-                                          rest_between_nondemo_cycles_duration = rest_between_nondemo_cycles_duration)
-      
-      # Distribute entrants across cycle starts
-      start_size <- calc_nondemo_start_sizes(cohort_stock_nondemo_annual_entrants = cohort_stock_nondemo_annual_entrants,
-                                             total_nondemo_cycle_starts_to_distribute = geom$total_nondemo_cycle_starts_to_distribute)
-      
-      
-      # Simulate stock dynamics through productive phase 1
-      full_simulation_phase1 <- calc_nondemo_phase(cohort_stock_nondemo_start_by_phase = start_size$cohort_stock_nondemo_start_cycle, 
-                                                   productive_phase_nondemo_duration = phase1_nondemo_duration, 
-                                                   death_rate_nondemo_phase = death_rate_phase1, 
-                                                   max_simulation_days_nondemo_phase = phase1_nondemo_duration)
+      geom <- with_herd_context(entrants_row, 1L, calc_nondemo_cycle_geometry(
+        phase1_nondemo_duration = phase1_nondemo_duration,
+        phase2_nondemo_duration = phase2_nondemo_duration,
+        rest_between_nondemo_cycles_duration = rest_between_nondemo_cycles_duration
+      ))
 
-      
+      # Distribute entrants across cycle starts
+      start_size <- with_herd_context(entrants_row, 1L, calc_nondemo_start_sizes(
+        cohort_stock_nondemo_annual_entrants = cohort_stock_nondemo_annual_entrants,
+        total_nondemo_cycle_starts_to_distribute = geom$total_nondemo_cycle_starts_to_distribute
+      ))
+
+      # Simulate stock dynamics through productive phase 1
+      full_simulation_phase1 <- with_herd_context(r1, 1L, calc_nondemo_phase(
+        cohort_stock_nondemo_start_by_phase = start_size$cohort_stock_nondemo_start_cycle,
+        productive_phase_nondemo_duration = phase1_nondemo_duration,
+        death_rate_nondemo_phase = death_rate_phase1,
+        max_simulation_days_nondemo_phase = phase1_nondemo_duration
+      ))
+
       # Simulate productive phase 2 using the end stock of phase 1
       cohort_stock_start_phase2 <- full_simulation_phase1$cohort_stock_nondemo$end
-      
-      full_simulation_phase2 <- calc_nondemo_phase(cohort_stock_nondemo_start_by_phase = cohort_stock_start_phase2, 
-                                                   productive_phase_nondemo_duration = phase2_nondemo_duration, 
-                                                   death_rate_nondemo_phase = death_rate_phase2, 
-                                                   max_simulation_days_nondemo_phase = phase2_nondemo_duration)
 
-      
+      phase2_row <- if (has2) r2 else entrants_row
+      full_simulation_phase2 <- with_herd_context(phase2_row, 1L, calc_nondemo_phase(
+        cohort_stock_nondemo_start_by_phase = cohort_stock_start_phase2,
+        productive_phase_nondemo_duration = phase2_nondemo_duration,
+        death_rate_nondemo_phase = death_rate_phase2,
+        max_simulation_days_nondemo_phase = phase2_nondemo_duration
+      ))
+
       # Calculate average stock over the simulation horizon
-      cohort_stock_avg_phase1 <- calc_nondemo_avg_stock_phase_horizon(
+      cohort_stock_avg_phase1 <- with_herd_context(r1, 1L, calc_nondemo_avg_stock_phase_horizon(
         full_nondemo_phase = full_simulation_phase1,
         total_nondemo_cycle_starts_to_distribute = geom$total_nondemo_cycle_starts_to_distribute
-      )$cohort_stock_size_unscaled
-      
-      cohort_stock_avg_phase2 <- calc_nondemo_avg_stock_phase_horizon(
+      ))$cohort_stock_size_unscaled
+
+      cohort_stock_avg_phase2 <- with_herd_context(phase2_row, 1L, calc_nondemo_avg_stock_phase_horizon(
         full_nondemo_phase = full_simulation_phase2,
         total_nondemo_cycle_starts_to_distribute = geom$total_nondemo_cycle_starts_to_distribute
-      )$cohort_stock_size_unscaled
+      ))$cohort_stock_size_unscaled
 
       # Calculate offtake from the last existing productive phase
       # (phase 2 when present; otherwise phase 1)
-      off <- calc_nondemo_offtake_total_horizon(
+      off <- with_herd_context(entrants_row, 1L, calc_nondemo_offtake_total_horizon(
         cohort_stock_nondemo_end_phase1 = full_simulation_phase1$cohort_stock_nondemo$end,
         cohort_stock_nondemo_end_phase2 = full_simulation_phase2$cohort_stock_nondemo$end,
         cohort_stock_nondemo_annual_entrants = cohort_stock_nondemo_annual_entrants,
@@ -329,9 +335,8 @@ run_nondemographic_herd_module <- function(
         phase1_nondemo_duration = phase1_nondemo_duration,
         phase2_nondemo_duration = phase2_nondemo_duration,
         simulation_duration = simulation_duration
-        
-      )
-      
+      ))
+
       # Map phase 1 results back to the cohort-level table
       cohort_level_results[herd_id == herd_id_selected & cohort_short == r1$cohort_short & nondemo_productive_phase_id == 1, `:=`(
         offtake_rate = 1,

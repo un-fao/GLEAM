@@ -175,17 +175,17 @@ run_nitrogen_balance_module <- function(
   # --- Step 3: Intake – N consumed per head/day -------------------------------
   cohort_level_data[
     ,
-    nitrogen_intake := calc_nitrogen_intake(
+    nitrogen_intake := with_herd_context(cohort_level_data, .I, calc_nitrogen_intake(
       ration_intake = ration_intake,
       ration_nitrogen = ration_nitrogen
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 4: Retention – N allocated to growth, milk, reproduction, fibre ---
   cohort_level_data[
     ,
-    nitrogen_retention := calc_nitrogen_retention(
+    nitrogen_retention := with_herd_context(cohort_level_data, .I, calc_nitrogen_retention(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
@@ -202,18 +202,18 @@ run_nitrogen_balance_module <- function(
       egg_human_consumption_yield = herd_parameters$egg_human_consumption_yield[.I],
       egg_average_weight = herd_parameters$egg_average_weight[.I],
       is_egg_producing = cohort_parameters$is_egg_producing[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 5: Excretion – N lost (intake - retention) ------------------------
   cohort_level_data[
     ,
-    nitrogen_excretion := calc_nitrogen_excretion(
+    nitrogen_excretion := with_herd_context(cohort_level_data, .I, calc_nitrogen_excretion(
       species_short = herd_parameters$species_short[.I],
       nitrogen_intake = nitrogen_intake,
       nitrogen_retention = nitrogen_retention
-    ),
+    )),
     by = .I
   ]
 

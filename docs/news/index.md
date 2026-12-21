@@ -22,7 +22,15 @@
   metabolizable energy. Validation warns once per run, listing the
   affected feeds, the zero values used by each species, and each feed’s
   largest share.
-- Range errors for herd inputs now identify the herd by `herd_id`.
+- Ration intake requires positive gross energy and digestibility for
+  ruminants and positive metabolizable energy for pigs, camels, and
+  chickens. If a required value is zero, the error identifies the herd,
+  cohort, and phase when applicable.
+- Validation errors in [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
+  and individual modules now identify the affected herd by `herd_id`
+  whenever the input can be linked to a herd. Messages include the cohort,
+  phase, or feed where relevant. Feed table checks use the rations to
+  identify the herds using a shared feed.
 - [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
   no longer lists weaning weight for chickens. Chicks diverted to
   fattening start at hatch weight (`live_weight_at_birth`).

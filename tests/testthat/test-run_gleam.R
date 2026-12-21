@@ -268,7 +268,7 @@ test_that("both pipeline modes default missing mitigation to one and preserve su
     cohorts[, ch4_mitigation_factor := 1]
     cohorts[1L, ch4_mitigation_factor := NA_real_]
     expect_error(run_gleam_default(small, has_herd_structure = mode,
-      cohort_level_data = cohorts), "ch4_mitigation_factor")
+      cohort_level_data = cohorts), "(?s)ch4_mitigation_factor.*herd=1", perl = TRUE)
     cohorts[, ch4_mitigation_factor := rep(c(0, 0.5, 1), length.out = .N)]
     result <- run_gleam_default(small, has_herd_structure = mode, cohort_level_data = cohorts)
     actual <- result$cohort_level_results
@@ -1034,6 +1034,37 @@ test_that("herd 3 avoids the male share warning with a 1650-day adult male cohor
   )
 })
 
+test_that("common range errors identify the herd after joining herd inputs to cohorts", {
+  data <- subset_gleam_herds(d_gleam, c(1L, 2L))
+  data$herd <- data$herd[2:1]
+  invalid <- c(milk_yield_day = 101, live_weight_female_adult = -1, carcass_dressing_fraction = Inf)
+  for (parameter in names(invalid)) {
+    herd <- data.table::copy(data$herd)
+    herd[herd_id == 1L, (parameter) := invalid[[parameter]]]
+    expect_error(
+      run_gleam_with_structure(data, herd_level_data = herd),
+      paste0("(?s)", parameter, ".*out of range.*herd=1"), perl = TRUE
+    )
+  }
+})
+
+test_that("a zero-energy ration identifies the affected cohort before intake calculations", {
+  data <- subset_gleam_herds(d_gleam, 1L)
+  data$feed_rations <- data$feed_rations[cohort_short != "FA" | feed_id == "F221"]
+  data$feed_rations[cohort_short == "FA", feed_ration_fraction := 1]
+  energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(data$feed_params), value = TRUE)
+  data$feed_params[feed_id == "F221", (energy_columns) := 0]
+  for (mode in c(FALSE, TRUE)) {
+    expect_warning(
+      expect_error(
+        run_gleam_default(data, has_herd_structure = mode),
+        "ration_gross_energy.*herd=1, cohort=FA"
+      ),
+      "(?s)Zero energy.*F221.*Largest share 100%", perl = TRUE
+    )
+  }
+})
+
 test_that("the pipeline warns once for a zero-energy feed shared across cohorts and continues", {
   data <- subset_gleam_herds(d_gleam, 1L)
   energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(data$feed_params), value = TRUE)
@@ -1118,7 +1149,7 @@ test_that("unchecked runs skip egg input validation", {
 
   expect_error(
     suppressMessages(run_gleam_no_structure(data)),
-    "egg_human_consumption_yield.*out of range"
+    "(?s)egg_human_consumption_yield.*out of range.*herd=14", perl = TRUE
   )
   expect_warning(
     result <- suppressMessages(run_gleam_no_structure(data, validate_inputs = FALSE)),
@@ -1247,7 +1278,8 @@ test_that("standalone modules accept separate cohorts and omit unrelated externa
 test_that("pipeline catches missing applicable inputs before calculation", {
   bad <- data.table::copy(d_gleam$herd)
   bad[herd_id == 1, milk_yield_day := NA_real_]
-  expect_error(run_gleam_with_structure(d_gleam, herd_level_data = bad), "milk_yield_day.*missing values")
+  expect_error(run_gleam_with_structure(d_gleam, herd_level_data = bad),
+               "(?s)milk_yield_day.*missing values.*herd=1", perl = TRUE)
   demographic_only <- subset_gleam_herds(d_gleam, 2)
   expect_error(run_gleam_no_structure(demographic_only,
     cohort_level_data = demographic_only$cohort_no_structure[cohort_short == "FA"]), "exactly 6 rows")

@@ -310,12 +310,12 @@ run_emissions_manure_module <- function(
   # --- Step 3: Volatile solids (VS) -------------------------------------------
   cohort_level_data[
     ,
-    volatile_solids := calc_volatile_solids(
+    volatile_solids := with_herd_context(cohort_level_data, .I, calc_volatile_solids(
       ration_intake = ration_intake,
       ration_digestibility_fraction = ration_digestibility_fraction,
       ration_urinary_energy_fraction = ration_urinary_energy_fraction,
       ration_ash = ration_ash
-    ),
+    )),
     by = .I
   ]
 
@@ -327,7 +327,7 @@ run_emissions_manure_module <- function(
       "ch4_manure_burned",
       "ch4_manure_other",
       "ch4_manure_all_noburn"
-    ) := {
+    ) := with_herd_context(cohort_level_data, .I, {
       # Select MMS records for this herd/cohort (fractions + factors).
       current_herd_id <- herd_id
       current_cohort <- cohort_short
@@ -368,7 +368,7 @@ run_emissions_manure_module <- function(
         ch4$ch4_manure_other,
         ch4$ch4_manure_all_noburn
       )
-    },
+    }),
     by = .I
   ]
 
@@ -380,7 +380,7 @@ run_emissions_manure_module <- function(
       "n2o_manure_burned_direct",
       "n2o_manure_other_direct",
       "n2o_manure_all_noburn_direct"
-    ) := {
+    ) := with_herd_context(cohort_level_data, .I, {
       # Select MMS records for this herd/cohort (fractions + factors).
       current_herd_id <- herd_id
       current_cohort <- cohort_short
@@ -417,7 +417,7 @@ run_emissions_manure_module <- function(
         n2o_direct$n2o_manure_other_direct,
         n2o_direct$n2o_manure_all_noburn_direct
       )
-    },
+    }),
     by = .I
   ]
 
@@ -429,7 +429,7 @@ run_emissions_manure_module <- function(
       "n2o_manure_burned_vol",
       "n2o_manure_other_vol",
       "n2o_manure_all_noburn_vol"
-    ) := {
+    ) := with_herd_context(cohort_level_data, .I, {
       # Select MMS records for this herd/cohort (fractions + factors).
       current_herd_id <- herd_id
       current_cohort <- cohort_short
@@ -468,7 +468,7 @@ run_emissions_manure_module <- function(
         n2o_vol$n2o_manure_other_vol,
         n2o_vol$n2o_manure_all_noburn_vol
       )
-    },
+    }),
     by = .I
   ]
 
@@ -480,7 +480,7 @@ run_emissions_manure_module <- function(
       "n2o_manure_burned_leach",
       "n2o_manure_other_leach",
       "n2o_manure_all_noburn_leach"
-    ) := {
+    ) := with_herd_context(cohort_level_data, .I, {
       # Select MMS records for this herd/cohort (fractions + factors).
       current_herd_id <- herd_id
       current_cohort <- cohort_short
@@ -519,7 +519,7 @@ run_emissions_manure_module <- function(
         n2o_leach$n2o_manure_other_leach,
         n2o_leach$n2o_manure_all_noburn_leach
       )
-    },
+    }),
     by = .I
   ]
 
@@ -533,7 +533,7 @@ run_emissions_manure_module <- function(
       "n2o_manure_pasture_total",
       "n2o_manure_burned_total",
       "n2o_manure_other_total"
-    ) := {
+    ) := with_herd_context(cohort_level_data, .I, {
       totals <- calc_n2o_manure_total(
         n2o_manure_pasture_vol = n2o_manure_pasture_vol,
         n2o_manure_pasture_leach = n2o_manure_pasture_leach,
@@ -553,7 +553,7 @@ run_emissions_manure_module <- function(
         totals$n2o_manure_burned_total,
         totals$n2o_manure_other_total
       )
-    },
+    }),
     by = .I
   ]
 

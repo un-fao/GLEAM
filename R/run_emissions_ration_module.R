@@ -245,82 +245,82 @@ run_emissions_ration_module <- function(
   # --- Step 4: Calculate cohort feed contributions ----------------------------
   feed_emissions_detailed[
     ,
-    co2_ration_fertilizer := calc_co2_ration_fertilizer(
+    co2_ration_fertilizer := with_herd_context(feed_emissions_detailed, .I, calc_co2_ration_fertilizer(
       feed_ration_fraction = feed_ration_fraction,
       co2_feed_fertilizer = co2_feed_fertilizer
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    co2_ration_pesticides := calc_co2_ration_pesticides(
+    co2_ration_pesticides := with_herd_context(feed_emissions_detailed, .I, calc_co2_ration_pesticides(
       feed_ration_fraction = feed_ration_fraction,
       co2_feed_pesticides = co2_feed_pesticides
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    co2_ration_crop_activities := calc_co2_ration_crop_activities(
+    co2_ration_crop_activities := with_herd_context(feed_emissions_detailed, .I, calc_co2_ration_crop_activities(
       feed_ration_fraction = feed_ration_fraction,
       co2_feed_crop_activities = co2_feed_crop_activities
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    co2_ration_luc_nopeat := calc_co2_ration_luc_nopeat(
+    co2_ration_luc_nopeat := with_herd_context(feed_emissions_detailed, .I, calc_co2_ration_luc_nopeat(
       feed_ration_fraction = feed_ration_fraction,
       co2_feed_luc_nopeat = co2_feed_luc_nopeat
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    co2_ration_luc_peat := calc_co2_ration_luc_peat(
+    co2_ration_luc_peat := with_herd_context(feed_emissions_detailed, .I, calc_co2_ration_luc_peat(
       feed_ration_fraction = feed_ration_fraction,
       co2_feed_luc_peat = co2_feed_luc_peat
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    n2o_ration_fertilizer := calc_n2o_ration_fertilizer(
+    n2o_ration_fertilizer := with_herd_context(feed_emissions_detailed, .I, calc_n2o_ration_fertilizer(
       feed_ration_fraction = feed_ration_fraction,
       n2o_feed_fertilizer = n2o_feed_fertilizer
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    n2o_ration_manure_applied := calc_n2o_ration_manure(
+    n2o_ration_manure_applied := with_herd_context(feed_emissions_detailed, .I, calc_n2o_ration_manure(
       feed_ration_fraction = feed_ration_fraction,
       n2o_feed_manure_applied = n2o_feed_manure_applied
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    n2o_ration_crop_residues := calc_n2o_ration_crop_residues(
+    n2o_ration_crop_residues := with_herd_context(feed_emissions_detailed, .I, calc_n2o_ration_crop_residues(
       feed_ration_fraction = feed_ration_fraction,
       n2o_feed_crop_residues = n2o_feed_crop_residues
-    ),
+    )),
     by = .I
   ]
 
   feed_emissions_detailed[
     ,
-    ch4_ration_rice := calc_ch4_ration_rice(
+    ch4_ration_rice := with_herd_context(feed_emissions_detailed, .I, calc_ch4_ration_rice(
       feed_ration_fraction = feed_ration_fraction,
       ch4_feed_rice = ch4_feed_rice
-    ),
+    )),
     by = .I
   ]
 

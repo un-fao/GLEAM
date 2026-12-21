@@ -17,8 +17,8 @@ validate_run_allocation_module_inputs <- function(
   }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present

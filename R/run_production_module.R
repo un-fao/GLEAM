@@ -221,7 +221,7 @@ run_production_module <- function(
 
   cohort_level_data[
     ,
-    (milk_output_cols) := calc_milk_production(
+    (milk_output_cols) := with_herd_context(cohort_level_data, .I, calc_milk_production(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       milk_yield_day = herd_parameters$milk_yield_day[.I],
@@ -234,7 +234,7 @@ run_production_module <- function(
       milk_protein_fraction_standard = herd_parameters$milk_protein_fraction_standard[.I],
       milk_fat_fraction_standard = herd_parameters$milk_fat_fraction_standard[.I],
       milk_lactose_fraction_standard = herd_parameters$milk_lactose_fraction_standard[.I]
-    ),
+    )),
     by = .I
   ]
 
@@ -246,7 +246,7 @@ run_production_module <- function(
 
   cohort_level_data[
     ,
-    (egg_output_cols) := calc_egg_production(
+    (egg_output_cols) := with_herd_context(cohort_level_data, .I, calc_egg_production(
       species_short = herd_level_data[.SD, on = "herd_id", x.species_short],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
@@ -255,7 +255,7 @@ run_production_module <- function(
       cohort_stock_size = cohort_stock_size,
       egg_average_weight = herd_parameters$egg_average_weight[.I],
       simulation_duration = simulation_duration
-    ),
+    )),
     by = .I
   ]
 
@@ -263,13 +263,13 @@ run_production_module <- function(
   # The downstream energy requirements module expects annual fibre tonnage at the cohort level.
   cohort_level_data[
     ,
-    fibre_production_cohort := calc_fibre_production(
+    fibre_production_cohort := with_herd_context(cohort_level_data, .I, calc_fibre_production(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       fibre_yield_year = herd_parameters$fibre_yield_year[.I],
       simulation_duration = simulation_duration,
       cohort_stock_size = cohort_stock_size
-    ),
+    )),
     by = .I
   ]
 
@@ -283,13 +283,13 @@ run_production_module <- function(
 
   cohort_level_data[
     ,
-    (meat_output_cols) := calc_meat_production(
+    (meat_output_cols) := with_herd_context(cohort_level_data, .I, calc_meat_production(
       offtake_heads_assessment = offtake_heads_assessment,
       live_weight_cohort_at_slaughter = live_weight_cohort_at_slaughter,
       carcass_dressing_fraction = herd_parameters$carcass_dressing_fraction[.I],
       bone_free_meat_fraction = herd_parameters$bone_free_meat_fraction[.I],
       meat_protein_fraction = herd_parameters$meat_protein_fraction[.I]
-    ),
+    )),
     by = .I
   ]
 

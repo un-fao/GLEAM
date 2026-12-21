@@ -473,6 +473,17 @@ test_that("calc_egg_allocation_energy validates egg-producing flag placement", {
   )
 })
 
+test_that("a non-positive energy conversion ratio identifies the camel herd", {
+  path <- system.file("extdata/run_modules_examples", package = "gleam")
+  cohort <- data.table::fread(file.path(path, "allocation_input_chrt_data.csv"))[herd_id == 11L]
+  herd <- data.table::fread(file.path(path, "allocation_input_hrd_data.csv"))[herd_id == 11L]
+  herd[, ratio_me_to_ne := 0]
+  expect_error(
+    run_allocation_module(cohort, herd, show_indicator = FALSE),
+    "(?s)ratio_me_to_ne.*must be a positive numeric value.*herd=11", perl = TRUE
+  )
+})
+
 test_that("zero-milk allocation allows missing standard milk composition", {
   path <- system.file("extdata/run_modules_examples", package = "gleam")
   cohort <- data.table::fread(file.path(path, "allocation_input_chrt_data.csv"))[

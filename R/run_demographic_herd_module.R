@@ -290,11 +290,11 @@ run_demographic_herd_module <- function(
 
     # Calculate fecundity rates (herd-level)
     # Fecundity rates represent the daily number of births per adult female
-    fecundity_result <- calc_fecundity_rates(
+    fecundity_result <- with_herd_context(herd_params, 1L, calc_fecundity_rates(
       reproductive_rate = herd_params$reproductive_rate,
       offspring_per_reproductive_event = herd_params$offspring_per_reproductive_event,
       birth_fraction_female = herd_params$birth_fraction_female
-    )
+    ))
 
     fecundity_female <- fecundity_result$fecundity_female
     fecundity_male <- fecundity_result$fecundity_male
@@ -310,24 +310,24 @@ run_demographic_herd_module <- function(
 
     # Calculate transition probabilities
     # Converts annual rates to daily probabilities for death, offtake, survival, and growth
-    transition_result <- calc_transition_probabilities(
+    transition_result <- with_herd_context(herd_params, 1L, calc_transition_probabilities(
       cohort_duration_days = duration_vec,
       offtake_rate = offtake_rate_vec,
       death_rate = death_rate_vec
-    )
+    ))
 
     # Simulate steady-state population structure
     # Advance day by day until cohort shares are within the tolerance of their values a year earlier.
     # Warnings are re-raised with the herd they refer to.
     structure_result <- withCallingHandlers(
-      calc_steady_state_structure(
+      with_herd_context(herd_params, 1L, calc_steady_state_structure(
         fecundity_female = fecundity_female,
         fecundity_male = fecundity_male,
         probability_death = transition_result$probability_death,
         probability_offtake = transition_result$probability_offtake,
         probability_growth = transition_result$probability_growth,
         proportion_nondemographic = proportion_nondemographic
-      ),
+      )),
       warning = function(condition) {
         warning(paste0("Herd ", current_herd_id, ": ", conditionMessage(condition)), call. = FALSE)
         invokeRestart("muffleWarning")
@@ -336,7 +336,7 @@ run_demographic_herd_module <- function(
 
     # Project one year of population dynamics
     # Simulates a full year (366 days) under steady-state conditions
-    popsize_result <- calc_projected_population_size(
+    popsize_result <- with_herd_context(herd_params, 1L, calc_projected_population_size(
       herd_size_total = herd_params$herd_size_total,
       fecundity_female = fecundity_female,
       fecundity_male = fecundity_male,
@@ -347,16 +347,16 @@ run_demographic_herd_module <- function(
       herd_structure = structure_result$herd_structure,
       cohort_share = structure_result$cohort_share,
       proportion_nondemographic = proportion_nondemographic
-    )
+    ))
 
     # Calculate offtake summary statistics
-    offtake_result <- calc_summary_offtake(
+    offtake_result <- with_herd_context(herd_params, 1L, calc_summary_offtake(
       cohort_stock_start = popsize_result$cohort_stock_start,
       cohort_stock_end_projected = popsize_result$cohort_stock_end_projected,
       cohort_stock_average = popsize_result$cohort_stock_average,
       cohort_offtake_heads = popsize_result$cohort_offtake_heads,
       simulation_duration = simulation_duration
-    )
+    ))
     
     
 

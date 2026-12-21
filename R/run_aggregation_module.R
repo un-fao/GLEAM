@@ -232,7 +232,7 @@ run_aggregation_module <- function(
   if (validation_enabled() && length(available_vars) == 0) {
     cli::cli_abort(
       "No recognized variables found in {.arg cohort_level_data}.
-      Expected variables include: {.val {all_vars}}"
+      Expected variables include: {.val {all_vars}}{herd_suffix(cohort_level_data$herd_id)}"
     )
   }
 
@@ -266,7 +266,7 @@ run_aggregation_module <- function(
   # --- Step 4: Calculate totals by cohort -------------------------------------
   # Scale per-head-per-day values to cohort totals over simulation duration
   data_cohort_long[
-    , value_total := calc_cohort_totals(
+    , value_total := with_herd_context(data_cohort_long, .I, calc_cohort_totals(
       value = value,
       cohort_stock_size = cohort_stock_size,
       ration_intake = ration_intake,
@@ -274,7 +274,7 @@ run_aggregation_module <- function(
       simulation_duration = simulation_duration,
       variable_name = variable_name,
       variable_type = variable_type
-    ),
+    )),
     by = .I
   ]
 
@@ -310,10 +310,10 @@ run_aggregation_module <- function(
 
   # --- Step 8: Allocate emissions to commodities ------------------------------
   data_herd_long_emissions[
-    , value_total_allocated_gas := calc_allocated_emissions(
+    , value_total_allocated_gas := with_herd_context(data_herd_long_emissions, .I, calc_allocated_emissions(
       value = value_total_gas,
       allocation_share = allocation_share
-    ),
+    )),
     by = .I
   ]
 
@@ -328,11 +328,11 @@ run_aggregation_module <- function(
 
   # --- Step 10: Convert to CO2-equivalents ------------------------------------
   data_herd_long_emissions[
-    , c("value_total_allocated_co2eq", "gwp") := calc_co2eq(
+    , c("value_total_allocated_co2eq", "gwp") := with_herd_context(data_herd_long_emissions, .I, calc_co2eq(
       gas = gas,
       value_allocated = value_total_allocated_gas,
       global_warming_potential_set = global_warming_potential_set
-    ),
+    )),
     by = .I
   ]
 

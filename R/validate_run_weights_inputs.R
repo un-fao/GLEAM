@@ -14,8 +14,8 @@ validate_run_weights_module_inputs <- function(
   if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Structural columns
@@ -23,8 +23,9 @@ validate_run_weights_module_inputs <- function(
     "herd_id",
     "cohort_short"
   )
-  check_required_columns(cohort_level_data, structural_cohort_cols, "cohort_level_data")
-  check_required_columns(herd_level_data, "herd_id", "herd_level_data")
+  check_required_columns(cohort_level_data, structural_cohort_cols, "cohort_level_data",
+                         cohort_level_data$herd_id %||% herd_level_data$herd_id)
+  check_required_columns(herd_level_data, "herd_id", "herd_level_data", cohort_level_data$herd_id)
 
 
   if (!"species_short" %in% names(cohort_level_data)) {
@@ -36,12 +37,12 @@ validate_run_weights_module_inputs <- function(
   # --- Supported species and cohorts ----------------------------------------
   validate_species_short_values(
     cohort_level_data$species_short,
-    data_arg = "cohort_level_data"
+    data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id
   )
 
   validate_cohort_short_values(
     cohort_level_data$cohort_short,
-    data_arg = "cohort_level_data"
+    data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id
   )
 
   # Module-specific columns
@@ -49,8 +50,8 @@ validate_run_weights_module_inputs <- function(
   required_cohort_cols <- rules[input_table == "cohort_level_data", unique(variable)]
   required_herd_cols <- rules[input_table == "herd_level_data", unique(variable)]
 
-  check_required_columns(cohort_level_data, unique(c(structural_cohort_cols, required_cohort_cols)), "cohort_level_data")
-  check_required_columns(herd_level_data, unique(c("herd_id", required_herd_cols)), "herd_level_data")
+  check_rule_columns(cohort_level_data, required_cohort_cols, "cohort_level_data", cohort_level_data, rules)
+  check_rule_columns(herd_level_data, required_herd_cols, "herd_level_data", cohort_level_data, rules)
 
   input_columns <- setdiff(names(cohort_level_data), "daily_weight_gain")
   check_contextual_parameter_ranges(
@@ -64,7 +65,7 @@ validate_run_weights_module_inputs <- function(
     cli::cli_abort("Each herd_id must have a single species_short. Violation(s) for herd_id: {.val {mixed_species_herds}}")
   }
   if ("species_short" %in% names(herd_level_data)) {
-    validate_species_short_values(herd_level_data$species_short, data_arg = "herd_level_data")
+    validate_species_short_values(herd_level_data$species_short, data_arg = "herd_level_data", herd_ids = herd_level_data$herd_id)
     mismatched <- herd_species[!herd_level_data, on = .(herd_id, species_short), herd_id]
     if (length(mismatched) > 0L) {
       cli::cli_abort("species_short must agree between cohort_level_data and herd_level_data for herd_id: {.val {mismatched}}")

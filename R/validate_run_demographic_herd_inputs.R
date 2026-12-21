@@ -15,8 +15,8 @@ validate_run_demographic_herd_module_inputs <- function(
 
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   # --- Required columns -------------------------------------------------------
   # The connected herd simulation always needs its complete input schema.
@@ -38,13 +38,13 @@ validate_run_demographic_herd_module_inputs <- function(
     has_herd_structure_filter = FALSE, always_required = required_herd_cols
   )
   herd_labels <- parameter_row_labels(herd_level_data)
-  for (parameter in c("prop_nondemo_fem_juv", "prop_nondemo_mal_juv")) {
+  for (parameter in c("birth_fraction_female", "herd_size_total", "prop_nondemo_fem_juv", "prop_nondemo_mal_juv")) {
     validate_param_range(stats::setNames(herd_level_data[[parameter]], herd_labels), parameter)
   }
 
   # --- Cohort: valid cohort_short, exactly 6 rows per herd_id -----------------
   # Must use valid GLEAM cohort codes; each herd must have all 6 cohorts
-  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id)
   check_cohort_completeness(cohort_level_data, "cohort_level_data")
 
   # --- Herd: one row per herd_id -----------------------------------------------
