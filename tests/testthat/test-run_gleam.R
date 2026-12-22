@@ -106,6 +106,39 @@ run_gleam_with_structure <- function(d, ...) run_gleam_default(d, has_herd_struc
 res_with_structure <- run_gleam_with_structure(d_gleam)
 res_no_structure <- run_gleam_no_structure(d_gleam)
 
+test_that("module examples match the mixed herd pipeline", {
+  path <- system.file("extdata", "run_modules_examples", package = "gleam", mustWork = TRUE)
+  expect_example <- function(file, results, keys) {
+    stored <- data.table::fread(file.path(path, file))
+    expected <- results[, names(stored), with = FALSE]
+    data.table::setorderv(stored, keys)
+    data.table::setorderv(expected, keys)
+    expect_equal(
+      as.data.frame(stored), as.data.frame(expected), tolerance = 1e-8,
+      info = paste(file, "is out of date. Run Rscript data-raw/generate_module_examples.R")
+    )
+  }
+
+  cohorts <- res_no_structure$cohort_level_results
+  cohort_keys <- c("herd_id", "cohort_short", "nondemo_productive_phase_id")
+  for (module in c(
+    "weights", "metabolic_energy_req", "emissions_enteric", "nitrogen_balance",
+    "emissions_manure", "production", "allocation", "aggregation"
+  )) {
+    expect_example(paste0(module, "_input_chrt_data.csv"), cohorts, cohort_keys)
+  }
+
+  nondemo_ids <- unique(cohorts[cohort_short %in% c("FN", "MN"), herd_id])
+  expect_example(
+    "nondemographic_herd_input_hrd_data.csv",
+    res_no_structure$herd_level_results[herd_id %in% nondemo_ids], "herd_id"
+  )
+  expect_example(
+    "aggregation_allocation_input_data.csv", res_no_structure$allocation_long,
+    c("herd_id", "variable_name", "commodity_name", "commodity_type")
+  )
+})
+
 test_that("all run functions accept only TRUE or FALSE for validate_inputs", {
   run_functions <- grep("^run_", getNamespaceExports("gleam"), value = TRUE)
   for (function_name in run_functions) {
