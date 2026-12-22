@@ -103,7 +103,6 @@ utils::globalVariables(c(
   "feed_urinary_energy_ruminant", "feed_urinary_energy_pigs",
   "feed_digestibility_fraction_ruminant", "feed_digestibility_fraction_pigs",
   "feed_digestibility_fraction_chicken",
-  "feed_name_input", "feed_name_params",
   "ration_ash", "ration_digestibility_fraction", "ration_gross_energy",
   "ration_intake", "ration_metabolizable_energy",
   "ration_nitrogen", "ration_urinary_energy_fraction"
@@ -195,7 +194,7 @@ utils::globalVariables(c(
   "co2_ration_luc_nopeat", "co2_ration_luc_peat", "co2_ration_pesticides",
   "n2o_feed_crop_residues", "n2o_feed_fertilizer", "n2o_feed_manure_applied",
   "n2o_ration_crop_residues", "n2o_ration_fertilizer", "n2o_ration_manure_applied",
-  "feed_name_emissions", "n_ids",
+  "n_ids",
   "..cols_to_show", "..numeric_cols_feed", "..numeric_cols_rations"
 ))
 

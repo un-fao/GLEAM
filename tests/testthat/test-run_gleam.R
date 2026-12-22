@@ -1244,7 +1244,7 @@ test_that("run_gleam requires cohort timing for supplied herd structures", {
 matrix_inputs_for_cohort <- function(data, context, table_filter, module = NULL) {
   required <- unique(get_required_parameter_rules(context, module, table_filter, TRUE)$variable)
   external <- parameter_rules[requirement %in% c("R", "O") & input_table == table_filter, variable]
-  structural <- c("herd_id", "species_short", "cohort_short", "feed_id", "feed_name", "manure_management_system")
+  structural <- c("herd_id", "species_short", "cohort_short", "feed_id", "manure_management_system")
   # Current pig/camel equations use these fractions despite their matrix rows.
   code_required <- c("low_activity_fraction", "high_activity_fraction")
   remove <- setdiff(external, c(required, structural, code_required))

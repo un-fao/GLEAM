@@ -40,6 +40,8 @@
 <li>Replaced <code>data-raw/parameter_ranges.csv</code> with <code>data-raw/parameter_rules.csv</code>. The internal <code>parameter_ranges</code> table has also been removed. The internal <code>parameter_rules</code> table now combines required inputs, bounds, and comparisons.</li>
 <li>The upper limit for gross, digestible, and metabolizable energy in feeds and for gross and metabolizable energy in rations is now 45 MJ/kg dry matter.</li>
 <li>Feed quality checks now apply only to feeds listed in the rations.</li>
+<li>
+<code>feed_name</code> is now optional in <code><a href="../reference/run_gleam.html">run_gleam()</a></code> and <code><a href="../reference/run_emissions_ration_module.html">run_emissions_ration_module()</a></code>. Both functions match rations to emission factors by <code>feed_id</code>. If both tables supply a name for the same ID, the names must match.</li>
 <li>A feed with a positive ration share can have zero gross, digestible, or metabolizable energy. Validation warns once per run, listing the affected feeds, the zero values used by each species, and each feed’s largest share.</li>
 <li>Ration intake requires positive gross energy and digestibility for ruminants and positive metabolizable energy for pigs, camels, and chickens. If a required value is zero, the error identifies the herd, cohort, and phase when applicable.</li>
 <li>Validation errors in <code><a href="../reference/run_gleam.html">run_gleam()</a></code> and individual modules now identify the affected herd by <code>herd_id</code> whenever the input can be linked to a herd. Messages include the cohort, phase, or feed where relevant. Feed table checks use the rations to identify the herds using a shared feed.</li>

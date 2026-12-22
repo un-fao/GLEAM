@@ -1380,7 +1380,7 @@ check_module_input_columns <- function(
   # identifiers and values calculated by earlier pipeline steps.
   id_columns <- c(
     "herd_id", "species_short", "cohort_short",
-    "feed_id", "feed_name", "manure_management_system"
+    "feed_id", "manure_management_system"
   )
   external_parameters <- parameter_rules[
     requirement %in% c("R", "O") & input_table == input_table_filter, variable

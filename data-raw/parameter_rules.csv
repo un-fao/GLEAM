@@ -110,7 +110,7 @@ feed_metabolizable_energy_ruminant,feed_params,CML,ANY,ANY,R,Ruminant/camel-spec
 feed_metabolizable_energy_ruminant,feed_params,CTL,ANY,ANY,R,Ruminant/camel-specific feed quality parameter.,0,TRUE,45,TRUE,ANY,ANY,"","","","",,,"",X,"","","","","","","","",X,calc_feed_digestibility_fraction / calc_ration_metabolizable_energy / calc_ration_urinary_energy_fraction,,,,
 feed_metabolizable_energy_ruminant,feed_params,GTS,ANY,ANY,R,Ruminant/camel-specific feed quality parameter.,0,TRUE,45,TRUE,ANY,ANY,"","","","",,,"",X,"","","","","","","","",X,calc_feed_digestibility_fraction / calc_ration_metabolizable_energy / calc_ration_urinary_energy_fraction,,,,
 feed_metabolizable_energy_ruminant,feed_params,SHP,ANY,ANY,R,Ruminant/camel-specific feed quality parameter.,0,TRUE,45,TRUE,ANY,ANY,"","","","",,,"",X,"","","","","","","","",X,calc_feed_digestibility_fraction / calc_ration_metabolizable_energy / calc_ration_urinary_energy_fraction,,,,
-feed_name,feed_rations,ANY,ANY,ANY,R,,,,,,,,,,,,,,,,,,,,X,,,,X,run_gleam,,,,
+feed_name,feed_rations,ANY,ANY,ANY,O,,,,,,,,,,,,,,,,,,,,X,,,,X,run_gleam,,,,
 feed_nitrogen_content,feed_params,ANY,ANY,ANY,R,Ration nitrogen is computed for all species/cohorts and then used in N balance.,0,TRUE,0.15,TRUE,ANY,ANY,"","","","",,,"",X,"","",X,"","","","","",X,calc_ration_nitrogen_content; calc_nitrogen_intake,,,,
 feed_ration_fraction,feed_rations,ANY,ANY,ANY,R,Each requested cohort needs a ration; fractions weight feed quality and feed emission factors.,0,TRUE,1,TRUE,ANY,ANY,"","","","",,,"",X,"","","","",X,"","","",X,run_ration_quality_module; run_emissions_ration_module,,,,
 feed_urinary_energy_chicken,"",ANY,ANY,"","","",0,TRUE,0.5,TRUE,ANY,ANY,"","","","",,,"","","","","","","","","","","","",,,,

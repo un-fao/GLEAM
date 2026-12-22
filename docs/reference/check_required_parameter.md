@@ -139,7 +139,6 @@ required_inputs
 #>   species_short
 #>   feed_id
 #>   cohort_short
-#>   feed_name
 #>   feed_ration_fraction
 #>   nondemo_productive_phase_id
 #>

@@ -104,6 +104,39 @@ test_that("simulation errors identify the herd and the failing productive phase"
   expect_match(message, "cohort=FN, non_demographic_phase=2", fixed = TRUE)
 })
 
+test_that("feed emissions use feed_id with optional names in either table", {
+  rations <- data.table::data.table(
+    herd_id = "west", species_short = "CTL", cohort_short = "FA",
+    feed_id = c("b", "a"), feed_name = c("Grass", "Grain"), feed_ration_fraction = c(0.7, 0.3)
+  )
+  factors <- read_example("feed_emission_factors")[1:2]
+  factors[, `:=`(feed_id = c("a", "b"), feed_name = c("Grain", "Grass"))]
+  run <- function(rows, inputs) run_emissions_ration_module(rows, inputs, FALSE)
+  expected <- run(rations, factors)
+  ids <- rations[, !"feed_name"]
+  values <- factors[, !"feed_name"]
+  expect_equal(run(ids, values), expected)
+  expect_equal(run(ids, factors), expected)
+  expect_equal(run(rations, values), expected)
+
+  expect_equal(run(data.table::copy(rations)[, feed_name := NA_character_], factors), expected)
+  expect_equal(run(rations, data.table::copy(factors)[, feed_name := ""]), expected)
+  expect_west_error(run(data.table::copy(rations)[, feed_name := "Grass"], values), "duplicated.*feed_name")
+  expect_west_error(run(ids, data.table::copy(factors)[, feed_name := "Grass"]), "feed_name.*must be unique")
+
+  expect_error(run(ids[, !"feed_id"], values), "Missing required columns.*feed_id")
+  expect_error(run(ids, values[, !"feed_id"]), "Missing required columns.*feed_id")
+  expect_west_error(run(ids, values[1L]), "unknown.*feed_id")
+  expect_west_error(run(ids, rbind(values, values[1L])), "feed_id.*must be unique")
+  extra <- data.table::copy(values[1L])[, feed_id := " "]
+  expect_error(run(ids, rbind(values, extra)), "feed_id.*blank")
+  ids[1L, feed_id := "a"]
+  expect_west_error(run(ids, values), "duplicated.*feed_id")
+  ids[1L, feed_id := NA_character_]
+  values[2L, feed_id := NA_character_]
+  expect_west_error(run(ids, values), "feed_id.*missing")
+})
+
 test_that("manure, feed emissions and aggregation report the failing herd after joins", {
   cohorts <- read_example("emissions_manure_input_chrt_data")
   fractions <- read_example("manure_management_system_fraction")

@@ -10,6 +10,10 @@
 - The upper limit for gross, digestible, and metabolizable energy in feeds
   and for gross and metabolizable energy in rations is now 45 MJ/kg dry matter.
 - Feed quality checks now apply only to feeds listed in the rations.
+- `feed_name` is now optional in `run_gleam()` and
+  `run_emissions_ration_module()`. Both functions match rations to emission
+  factors by `feed_id`. If both tables supply a name for the same ID, the
+  names must match.
 - A feed with a positive ration share can have zero gross, digestible, or
   metabolizable energy. Validation warns once per run, listing the affected
   feeds, the zero values used by each species, and each feed's largest share.
