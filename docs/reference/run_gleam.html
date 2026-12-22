@@ -1013,7 +1013,9 @@ daily metabolizable energy requirement.</p></dd>
 <dd><p>A herd-level <code>data.table</code>. When
 <code>has_herd_structure = FALSE</code>, this is the output from
 <code><a href="run_all_herd_module.html">run_all_herd_module</a></code> and may therefore contain:</p><dl><dt>growth_rate_herd</dt>
-<dd><p>Numeric. Annualized growth rate at which the herd reaches steady state (fraction). Returned when the demographic herd module is run.</p></dd>
+<dd><p>Numeric. Annualized growth rate based on the change
+in total herd size over the final day of the demographic simulation (fraction).
+Returned when the demographic herd module is run.</p></dd>
 
 <dt>cohort_stock_fem_annual_nondemo</dt>
 <dd><p>Numeric. Annual number of female animals entering the non-demographic pathway (<code>FN</code>) over the 365-time horizon (# heads). When both demographic and non-demographic modules are run, this is derived internally from the demographic calculations.</p></dd>

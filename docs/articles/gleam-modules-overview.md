@@ -15,18 +15,10 @@ pages linked in each section below.
 [`run_demographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_demographic_herd_module.md)
 for full documentation.*
 
-The demographic herd module simulates herd population dynamics based on
-reproduction, mortality, and offtake (animals removed from the herd). It
-estimates the **sex–age structure of a herd at demographic steady
-state**, together with population growth and annual offtake. These
-results provide the herd structure needed for subsequent calculations in
-GLEAM.
-
-The module assumes that demographic parameters remain constant over
-time. Under this assumption, the herd eventually reaches a **stable
-sex–age structure**, meaning that the proportion of animals in each
-cohort remains constant, even if the total herd population grows or
-declines at a constant rate.
+The demographic herd module uses reproduction, mortality and offtake
+(animals removed from the herd) to estimate the **number of animals in
+each age and sex group**, annual herd growth and offtake. GLEAM uses the
+composition on the day the simulation stops for subsequent calculations.
 
 The herd is divided into six cohorts according to sex and age:
 
@@ -48,6 +40,55 @@ survival.
 This approach is conceptually based on the steady-state demographic
 model implemented in Dynmod *STEADY1* (Lesnoff, 2013), adapted to daily
 calculations.
+
+### When the simulation stops
+
+The module assumes that demographic parameters remain constant over
+time. Under this assumption, a herd can grow or decline in size while
+maintaining a stable age and sex composition.
+
+The model starts with 100 juveniles, 50 subadults and 30 adults of each
+sex. From day 365 onwards, it checks the following conditions each day,
+in order.
+
+1.  **Whole herd.** The model compares each of the six cohort shares
+    with its value 365 days earlier, counting newborns as juveniles of
+    the same sex. It stops if every share has changed by at most 0.1
+    percentage points. For example, a cohort that accounted for 30% of
+    the herd a year ago must now account for between 29.9% and 30.1%.
+2.  **Female age groups.** If the female population declines at least as
+    fast as a non-empty male cohort loses animals, the model also checks
+    each female age group as a share of all females. It stops if all
+    three shares meet the same yearly threshold. Under these conditions,
+    the model warns that male shares may keep changing even if the whole
+    herd passes the first check.
+3.  **Time limit.** If neither check passes within 100 simulated years
+    (36,500 days), the model issues a warning and returns the latest
+    shares.
+
+The threshold measures change over one year. A slowly changing herd can
+pass the check while its composition still depends on the starting
+counts. Changing `simulation_duration` adjusts the assessment period for
+offtake and leaves the stopping rules unchanged.
+
+### How results have changed
+
+The previous rule checked whether cohort growth rates had stabilised.
+Cohorts can grow or decline at different constant rates, so their shares
+can keep changing. With the same inputs for the bundled cattle herd 2,
+the estimated number of adult males fell from 1,612 to 82 out of 10,000
+animals (rounded). Changes in cohort sizes and offtake can affect
+production, feed requirements and emissions.
+
+To update an existing call to
+[`run_demographic_herd_module()`](https://un-fao.github.io/GLEAM/reference/run_demographic_herd_module.md),
+remove `initial_herd_structure`, `max_simulation_years` and
+`min_lambda_change`. For custom starting counts or a different yearly
+threshold, call
+[`calc_steady_state_structure()`](https://un-fao.github.io/GLEAM/reference/calc_steady_state_structure.md)
+directly with `initial_herd_structure` or `cohort_share_tolerance`
+(default `0.001`). Its result list now records the number of simulated
+days in `days_herd_simulation`, previously named `days_to_steady_state`.
 
 ### Linking to the non-demographic module
 
@@ -91,7 +132,9 @@ sex–age cohort, including:
   non-demographic pathway, where applicable.
 
 **`herd_level_results`** contains the original herd-level inputs and the
-estimated annual herd growth rate (`growth_rate_herd`).
+estimated annual herd growth rate (`growth_rate_herd`). The model
+compounds the growth in total herd size on the final simulated day over
+365 days.
 
 Cohort stock and offtake outputs are provided with both `_unscaled` and
 `_scaled` suffixes to support integration with the combined herd module.

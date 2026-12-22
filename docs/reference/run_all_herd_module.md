@@ -384,8 +384,8 @@ A named list with two elements:
 
   `growth_rate_herd`
 
-  :   Numeric. Annualized growth rate at which the herd reaches steady
-      state (fraction).
+  :   Numeric. Annualized growth rate based on the change in total herd
+      size over the final day of the demographic simulation (fraction).
 
   `cohort_stock_fem_annual_nondemo`
 

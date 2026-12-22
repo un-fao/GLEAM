@@ -1,14 +1,9 @@
 # Run Demographic Herd Module Pipeline
 
-This function takes herd- and cohort-level demographic inputs and
-estimates a steady-state sex–age herd structure compatible with
-downstream calculations in the Global Livestock Environmental Assessment
-Model (GLEAM) computational pipeline
-[`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md).
-In addition to cohort population sizes, it derives population growth
-rates, and offtake numbers. The steady state is defined as a constant
-sex–age cohort structure over time, with population size potentially
-growing or declining at a constant rate.
+Estimate the number of animals in each age and sex group, annual herd
+growth and offtake from herd- and cohort-level demographic inputs.
+[`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
+uses these estimates when the herd structure is unknown.
 
 ## Usage
 
@@ -16,9 +11,6 @@ growing or declining at a constant rate.
 run_demographic_herd_module(
   cohort_level_data,
   herd_level_data,
-  initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
-  max_simulation_years = 100,
-  min_lambda_change = 1e-09,
   show_indicator = TRUE,
   simulation_duration = 365,
   validate_inputs = TRUE
@@ -117,27 +109,6 @@ run_demographic_herd_module(
       non-demographic stream at the moment they transition to the next
       age class (fraction).
 
-- initial_herd_structure:
-
-  Named numeric vector of length 6. Initial number of individuals in
-  each of the 6 sex-age cohorts used to bootstrap the steady-state
-  simulation (# heads).These values are used as starting points for the
-  iterative simulation and do not affect the final steady-state results
-  (only convergence speed). Default is
-  `c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30)`.
-
-- max_simulation_years:
-
-  Numeric. Maximum number of years to simulate (years). Defaults to
-  `100`.
-
-- min_lambda_change:
-
-  Numeric. Convergence threshold for changes in cohort-specific growth
-  rates of sex–age cohort proportions (lambda). Iterations of the herd
-  simulation stop when the absolute change in lambda between successive
-  iterations falls below this threshold. Defaults to `1e-9`.
-
 - show_indicator:
 
   Logical. Whether to display progress indicators during simulation.
@@ -145,7 +116,8 @@ run_demographic_herd_module(
 
 - simulation_duration:
 
-  Numeric. Length of the assessment period (days).
+  Numeric. Length of the assessment period for offtake (days). The
+  stopping rules for herd composition are independent of this period.
 
 - validate_inputs:
 
@@ -173,8 +145,9 @@ A named list with two elements:
 
   `cohort_stock_size_scaled`
 
-  :   Numeric. Average population size of the assessed cohort, scaled to
-      the total livestock population (herd_size_total) (# heads).
+  :   Numeric. Number of animals in the cohort at the start of the
+      assessment, calculated by multiplying its share on the final
+      simulated day by `herd_size_total` (# heads).
 
   `offtake_heads_unscaled`
 
@@ -213,16 +186,15 @@ A named list with two elements:
 
   `growth_rate_herd`
 
-  :   Numeric. Annualized growth rate at which the herd size reaches
-      steady state (fraction).
+  :   Numeric. Annualized growth rate based on the change in total stock
+      over the final simulated day (fraction).
 
 ## Details
 
-The function operates under a **steady-state assumption**: demographic
-parameters are constant over time, so the population converges to a
-stable cohort composition and a constant annual growth rate. Once this
-regime is reached, the model computes cohort population sizes
-(start/end/average), cohort shares, and offtake totals.
+Demographic parameters are constant during the simulation. The model
+uses the composition at the stopping day to compute cohort population
+sizes (start/end/average), cohort shares, and offtake totals for the
+assessment.
 
 A key feature of this implementation is that it applies demography at a
 **daily** resolution. Annual mortality and offtake inputs are converted
@@ -322,25 +294,35 @@ Internally, the model:
 3.  Computes daily probabilities of death, offtake, and survival from
     the hazards.
 
-### Steady state
+### When the simulation stops
 
-Under constant parameters, the cohort structure converges to a stable
-composition and a stable population growth rate. This function seeks
-that steady state by iterating the demographic system (see
-[`calc_steady_state_structure`](https://un-fao.github.io/GLEAM/reference/calc_steady_state_structure.md))
-starting from `initial_herd_structure` until changes in cohort-specific
-growth rates of sex–age cohort proportions (\\\lambda\\) fall below
-`min_lambda_change`, or until `max_simulation_years` is reached.
+The simulation starts with 100 juveniles, 50 sub-adults and 30 adults of
+each sex. From day 365, it compares each cohort's share of the herd with
+its value 365 days earlier. It stops when all six shares have changed by
+at most 0.1 percentage points. Slowly changing shares may still depend
+on the starting counts.
+
+If the female population declines at least as fast as a non-empty male
+cohort loses animals, the simulation can also stop when the three female
+age groups, as shares of all females, meet the same yearly threshold. In
+this case the module warns that male shares may keep changing, even if
+all six shares pass the whole-herd check. If neither check passes in 100
+simulated years, the module warns and returns the latest composition.
+Both warnings identify the herd.
+
+See
+[`calc_steady_state_structure()`](https://un-fao.github.io/GLEAM/reference/calc_steady_state_structure.md)
+for the daily calculations and options for custom starting counts and
+tolerance.
 
 ### Projection of population size
 
-The steady-state solution obtained here provides:
+The estimated herd structure provides:
 
 - cohort shares used to scale herd-level population sizes,
 
-- a stable annual herd growth rate,
-
-- internally consistent death, offtake, and survival probabilities.
+- an annualized growth rate based on the change in total stock over the
+  final day.
 
 These outputs are subsequently used to project one year of population
 dynamics

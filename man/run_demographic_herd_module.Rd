@@ -53,7 +53,9 @@ the number of eggs laid for reproduction (fraction).}
 \item{show_indicator}{Logical. Whether to display progress indicators during simulation.
 Defaults to \code{TRUE}.}
 
-\item{simulation_duration}{Numeric. Length of the assessment period (days).}
+\item{simulation_duration}{Numeric. Length of the assessment period for
+offtake (days). The stopping rules for herd composition are independent
+of this period.}
 
 \item{validate_inputs}{Controls input validation (default \code{TRUE}).
 Set to \code{FALSE} to skip input validation. This is not recommended,
@@ -68,7 +70,9 @@ A named list with two elements:
 \code{cohort_level_data} columns plus the following simulation results:
 \describe{
 \item{\code{cohort_stock_size_unscaled}}{Numeric. Average population size of the assessed cohort, not scaled to the total livestock population (herd_size_total) (# heads).}
-\item{\code{cohort_stock_size_scaled}}{Numeric. Average population size of the assessed cohort, scaled to the total livestock population (herd_size_total) (# heads).}
+\item{\code{cohort_stock_size_scaled}}{Numeric. Number of animals in the cohort
+at the start of the assessment, calculated by multiplying its share on the
+final simulated day by \code{herd_size_total} (# heads).}
 \item{\code{offtake_heads_unscaled}}{Numeric. Total number of animals removed from
 each cohort over the full 365-day simulation horizon, not scaled to the
 cohort population at the start of the assessment (# heads).}
@@ -93,13 +97,9 @@ population at the start of the assessment (# heads/assessment period).}
 }
 }
 \description{
-This function takes herd- and cohort-level demographic inputs and estimates a steady-state
-sex–age herd structure compatible with downstream calculations in the Global Livestock
-Environmental Assessment Model (GLEAM) computational pipeline \code{\link[=run_gleam]{run_gleam()}}.
-In addition to cohort population sizes, it derives
-population growth rates, and offtake numbers.
-The steady state is defined as a constant sex–age cohort structure over time,
-with population size potentially growing or declining at a constant rate.
+Estimate the number of animals in each age and sex group, annual herd growth
+and offtake from herd- and cohort-level demographic inputs. \code{\link[=run_gleam]{run_gleam()}}
+uses these estimates when the herd structure is unknown.
 }
 \details{
 Demographic parameters are constant during the simulation. The model uses
@@ -194,15 +194,24 @@ Internally, the model:
 }
 }
 
-\subsection{Steady state}{
+\subsection{When the simulation stops}{
 
-This function advances the demographic system one day at a time using the
-Dynmod starting population of 100 juveniles, 50 sub-adults, and 30
-adults for each sex. It stops when every cohort share is
-within 0.1 percentage points of its value one year earlier. If a male cohort
-cannot reach a fixed share (it empties no faster than the breeding herd
-shrinks), it stops once the female cohorts have settled and warns, naming the herd.
-See \code{\link{calc_steady_state_structure}} for these defaults.
+The simulation starts with 100 juveniles, 50 sub-adults and 30 adults of
+each sex. From day 365, it compares each cohort's share of the herd with
+its value 365 days earlier. It stops when all six shares have changed by
+at most 0.1 percentage points. Slowly changing shares may still depend
+on the starting counts.
+
+If the female population declines at least as fast as a non-empty male
+cohort loses animals, the simulation can also stop when the three female
+age groups, as shares of all females, meet the same yearly threshold.
+In this case the module warns that male shares may keep changing, even
+if all six shares pass the whole-herd check. If neither check passes in
+100 simulated years, the module warns and returns the latest composition.
+Both warnings identify the herd.
+
+See \code{\link[=calc_steady_state_structure]{calc_steady_state_structure()}} for the daily calculations and
+options for custom starting counts and tolerance.
 }
 
 \subsection{Projection of population size}{

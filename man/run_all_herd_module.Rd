@@ -221,8 +221,8 @@ the demographic module, the non-demographic module, or the merged herd-level
 output of both modules. It includes the original herd-level input columns
 plus the following result variables when available:
 \describe{
-\item{\code{growth_rate_herd}}{Numeric. Annualized growth rate at which the
-herd reaches steady state (fraction).}
+\item{\code{growth_rate_herd}}{Numeric. Annualized growth rate based on the change
+in total herd size over the final day of the demographic simulation (fraction).}
 \item{\code{cohort_stock_fem_annual_nondemo}}{Numeric. Annual number of female animals entering the
 non-demographic pathway (\code{FN}) over the 365-time horizon (# heads).
 When both demographic and non-demographic modules are run, this is

@@ -25,8 +25,7 @@ sub-adults, and 30 adults for each sex.}
 \item{cohort_share_tolerance}{Numeric. Maximum absolute change in each of the six
 reported cohort shares between one day and the same day a year earlier (fraction of
 the herd), with newborns grouped into juveniles. Defaults to \code{0.001} (0.1 percentage points).
-This bounds the change over one year, not the remaining distance to the settled structure,
-which can be several times larger in slowly converging herds.}
+A slowly changing share can meet this yearly threshold while still far from its long-run value.}
 
 \item{fecundity_female}{Numeric. Daily number of female offspring per adult female (# offspring/day)}
 
@@ -46,11 +45,17 @@ which can be several times larger in slowly converging herds.}
 \value{
 A named list with:
 \describe{
-\item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share is within the tolerance of its value one year earlier (days). At least 365. A warning is raised when a male cohort cannot reach a fixed share because it empties no faster than the breeding herd shrinks (the simulation then stops once the female cohorts, as shares of the female herd, have settled), or when 100 simulated years are reached.}
-\item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
-\item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where \code{FJ = FB + FJ} and \code{MJ = MB + MJ}) (fraction). Shares should sum to 1.}
+\item{days_herd_simulation}{Numeric. Number of days simulated (365 to 36,500),
+including runs that stop with a warning.}
+\item{herd_structure}{Named numeric vector of length 8. Shares of the herd on the
+final simulated day, with newborns separate (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}).
+The shares sum to 1.}
+\item{cohort_share}{Named numeric vector of length 6. Shares on the final simulated
+day (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}), with newborns included in \code{FJ} and \code{MJ}.
+The shares sum to 1.}
 \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
-\item{size_unscaled}{Named numeric vector of length 6. Final steady-state population size by grouped demographic sex-age cohort before rescaling to the observed herd total (heads).}
+\item{size_unscaled}{Named numeric vector of length 6. Number of animals in each
+grouped cohort on the final simulated day, before scaling to the observed herd total.}
 }
 
 This function is part of the \code{\link[=run_demographic_herd_module]{run_demographic_herd_module()}}.
@@ -63,8 +68,8 @@ non-demographic herds such as fattening operations.
 }
 \details{
 A herd can grow or shrink while its age and sex composition
-remains the same. The function simulates the herd day by day
-until this composition becomes stable.
+remains the same. The function checks how much this composition
+changes over a year.
 
 \strong{Starting herd.} By default, the herd contains 100 juveniles,
 50 sub-adults and 30 adults of each sex. Births are calculated
@@ -94,10 +99,10 @@ in order each day:
 \item Stop if all six age and sex groups have stable shares
 of the whole herd. Newborns are counted as juveniles of
 the same sex.
-\item If the female herd declines as fast as or faster than
-at least one male group, check the age composition of
-females alone. Stop with a warning if all three female
-shares are stable.
+\item If the female population declines at least as fast as a
+non-empty male cohort loses animals, check each female age group
+as a share of all females. Stop with a warning if all three
+shares meet the same yearly threshold.
 \item If neither condition is met after 100 years
 (36,500 days), return the current shares with a warning.
 }

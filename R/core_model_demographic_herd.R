@@ -230,8 +230,7 @@ calc_transition_probabilities <- function(
 #' @param cohort_share_tolerance Numeric. Maximum absolute change in each of the six
 #'   reported cohort shares between one day and the same day a year earlier (fraction of
 #'   the herd), with newborns grouped into juveniles. Defaults to `0.001` (0.1 percentage points).
-#'   This bounds the change over one year, not the remaining distance to the settled structure,
-#'   which can be several times larger in slowly converging herds.
+#'   A slowly changing share can meet this yearly threshold while still far from its long-run value.
 #' @param fecundity_female Numeric. Daily number of female offspring per adult female (# offspring/day)
 #' @param fecundity_male Numeric. Daily number of male offspring per adult female (# offspring/day)
 #' @param probability_death Named numeric vector of length 10. Probability of animal dying within the model time interval for 10 cohorts (fraction)
@@ -244,19 +243,25 @@ calc_transition_probabilities <- function(
 #' 
 #' @return A named list with:
 #' \describe{
-#'   \item{days_herd_simulation}{Numeric. Number of daily transitions until every reported cohort share is within the tolerance of its value one year earlier (days). At least 365. A warning is raised when a male cohort cannot reach a fixed share because it empties no faster than the breeding herd shrinks (the simulation then stops once the female cohorts, as shares of the female herd, have settled), or when 100 simulated years are reached.}
-#'   \item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
-#'   \item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.}
+#'   \item{days_herd_simulation}{Numeric. Number of days simulated (365 to 36,500),
+#'     including runs that stop with a warning.}
+#'   \item{herd_structure}{Named numeric vector of length 8. Shares of the herd on the
+#'     final simulated day, with newborns separate (`FB`, `FJ`, `FS`, `FA`, `MB`, `MJ`, `MS`, `MA`).
+#'     The shares sum to 1.}
+#'   \item{cohort_share}{Named numeric vector of length 6. Shares on the final simulated
+#'     day (`FJ`, `FS`, `FA`, `MJ`, `MS`, `MA`), with newborns included in `FJ` and `MJ`.
+#'     The shares sum to 1.}
 #'   \item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in total stock over the final day (fraction).}
-#'   \item{size_unscaled}{Named numeric vector of length 6. Final steady-state population size by grouped demographic sex-age cohort before rescaling to the observed herd total (heads).}
+#'   \item{size_unscaled}{Named numeric vector of length 6. Number of animals in each
+#'     grouped cohort on the final simulated day, before scaling to the observed herd total.}
 #' }
 #'
 #' This function is part of the [run_demographic_herd_module()].
 #'
 #' @details
 #' A herd can grow or shrink while its age and sex composition
-#' remains the same. The function simulates the herd day by day
-#' until this composition becomes stable.
+#' remains the same. The function checks how much this composition
+#' changes over a year.
 #'
 #' **Starting herd.** By default, the herd contains 100 juveniles,
 #' 50 sub-adults and 30 adults of each sex. Births are calculated
@@ -286,10 +291,10 @@ calc_transition_probabilities <- function(
 #'   \item Stop if all six age and sex groups have stable shares
 #'     of the whole herd. Newborns are counted as juveniles of
 #'     the same sex.
-#'   \item If the female herd declines as fast as or faster than
-#'     at least one male group, check the age composition of
-#'     females alone. Stop with a warning if all three female
-#'     shares are stable.
+#'   \item If the female population declines at least as fast as a
+#'     non-empty male cohort loses animals, check each female age group
+#'     as a share of all females. Stop with a warning if all three
+#'     shares meet the same yearly threshold.
 #'   \item If neither condition is met after 100 years
 #'     (36,500 days), return the current shares with a warning.
 #' }
@@ -458,9 +463,14 @@ calc_steady_state_structure <- function(
 #' (cohorts= \code{FB}: Female Birth, \code{FJ}: Female Juvenile, \code{FS}: Female Sub-adult, \code{FA}: Female Adult, \code{FC}: Female Culling, \code{MB}: Male Birth, \code{MJ}: Male Juvenile, \code{MS}: Male Sub-adult, \code{MA}: Male Adult, \code{MC}: Male Culling).
 #' @param probability_growth Named numeric vector of length 10. Probability of growing into the next age class for 10 cohorts (fraction)
 #' (cohorts= \code{FB}: Female Birth, \code{FJ}: Female Juvenile, \code{FS}: Female Sub-adult, \code{FA}: Female Adult, \code{FC}: Female Culling, \code{MB}: Male Birth, \code{MJ}: Male Juvenile, \code{MS}: Male Sub-adult, \code{MA}: Male Adult, \code{MC}: Male Culling).
-#' @param growth_rate_herd Numeric. Annualized growth rate at which the herd reaches steady state (fraction)
-#' @param herd_structure Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.
-#' @param cohort_share Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.
+#' @param growth_rate_herd Numeric. Annualized growth rate based on the change in
+#'   total herd size over the final day simulated by [calc_steady_state_structure()] (fraction).
+#' @param herd_structure Named numeric vector of length 8. Herd shares at the start of
+#'   the projection, with newborns separate (`FB`, `FJ`, `FS`, `FA`, `MB`, `MJ`, `MS`, `MA`).
+#'   Shares should sum to 1.
+#' @param cohort_share Named numeric vector of length 6. Herd shares at the start of
+#'   the projection (`FJ`, `FS`, `FA`, `MJ`, `MS`, `MA`), with newborns included in
+#'   `FJ` and `MJ`. Shares should sum to 1.
 #' @param proportion_nondemographic Named numeric vector of length 6. Fraction of animals diverted from the demographic pathway into the non-demographic pathway for 6 demographic cohorts (fraction). (cohorts= \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}).
 #' 
 #' @return A named list with:

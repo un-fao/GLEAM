@@ -30,6 +30,38 @@
 - Demographic cohorts must last 2 to 8,000 days, inclusive. Each active
   non-demographic phase must last more than one day and has no upper limit.
 
+## Demographic herd simulation
+
+- The simulation now checks cohort shares directly. Starting on day 365,
+  it compares each of the six shares with its value 365 days earlier.
+  The default stopping threshold is a change of at most 0.1 percentage
+  points in every share. Slowly changing shares can still be far from
+  their long-run values.
+- If the female population declines at least as fast as a non-empty male
+  cohort loses animals, the model can stop when all three age groups
+  meet the same threshold as shares of the female herd. It warns that
+  male shares may keep changing, even if the whole herd passes the check.
+  If neither check passes within 100 simulated years, the model warns
+  and returns the latest composition.
+- The model now calculates `growth_rate_herd` by compounding the final
+  day's growth in total herd size over 365 days. With unchanged inputs,
+  estimates of cohort sizes, offtake, production, feed requirements and
+  emissions can change. For example, the estimated number of adult males
+  in the bundled 10,000-head cattle herd (herd 2) fell from 1,612 to 82.
+
+## Breaking changes to herd functions
+
+- Remove `initial_herd_structure`, `max_simulation_years` and
+  `min_lambda_change` from calls to `run_demographic_herd_module()`.
+  The module uses the Dynmod starting counts and a fixed 100-year limit.
+- `calc_steady_state_structure()` still accepts `initial_herd_structure`.
+  Remove `max_simulation_years` and `min_lambda_change` from direct calls.
+  Use `cohort_share_tolerance` (default `0.001`) to set the maximum
+  absolute change in each share over one year.
+- In the list returned by `calc_steady_state_structure()`, replace
+  `days_to_steady_state` with `days_herd_simulation`. This counts the
+  days simulated, including when the function stops with a warning.
+
 # gleam 0.8.0
 
 ## New Features

@@ -33,11 +33,16 @@ calc_projected_population_size(
 \item{probability_growth}{Named numeric vector of length 10. Probability of growing into the next age class for 10 cohorts (fraction)
 (cohorts= \code{FB}: Female Birth, \code{FJ}: Female Juvenile, \code{FS}: Female Sub-adult, \code{FA}: Female Adult, \code{FC}: Female Culling, \code{MB}: Male Birth, \code{MJ}: Male Juvenile, \code{MS}: Male Sub-adult, \code{MA}: Male Adult, \code{MC}: Male Culling).}
 
-\item{growth_rate_herd}{Numeric. Annualized growth rate at which the herd reaches steady state (fraction)}
+\item{growth_rate_herd}{Numeric. Annualized growth rate based on the change in
+total herd size over the final day simulated by \code{\link[=calc_steady_state_structure]{calc_steady_state_structure()}} (fraction).}
 
-\item{herd_structure}{Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}) (fraction). Shares should sum to 1.}
+\item{herd_structure}{Named numeric vector of length 8. Herd shares at the start of
+the projection, with newborns separate (\code{FB}, \code{FJ}, \code{FS}, \code{FA}, \code{MB}, \code{MJ}, \code{MS}, \code{MA}).
+Shares should sum to 1.}
 
-\item{cohort_share}{Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}, where \code{FJ = FB + FJ} and \code{MJ = MB + MJ}) (fraction). Shares should sum to 1.}
+\item{cohort_share}{Named numeric vector of length 6. Herd shares at the start of
+the projection (\code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}), with newborns included in
+\code{FJ} and \code{MJ}. Shares should sum to 1.}
 
 \item{proportion_nondemographic}{Named numeric vector of length 6. Fraction of animals diverted from the demographic pathway into the non-demographic pathway for 6 demographic cohorts (fraction). (cohorts= \code{FJ}, \code{FS}, \code{FA}, \code{MJ}, \code{MS}, \code{MA}).}
 }
