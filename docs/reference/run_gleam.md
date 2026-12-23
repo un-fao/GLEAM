@@ -374,8 +374,7 @@ run_gleam(
 
   herd_size_total
 
-  :   Numeric. Total demographic population size at the start of the
-      year, including all cohorts (# heads)
+  :   Numeric. Total population size, including all cohorts (# heads).
 
   prop_nondemo_fem_juv
 
@@ -1242,9 +1241,9 @@ A named list with four elements:
 
   growth_rate_herd
 
-  :   Numeric. Annualized growth rate at which the herd reaches steady
-      state (fraction). Returned when the demographic herd module is
-      run.
+  :   Numeric. Annualized growth rate based on the change in total herd
+      size over the final day of the demographic simulation (fraction).
+      Returned when the demographic herd module is run.
 
   cohort_stock_fem_annual_nondemo
 

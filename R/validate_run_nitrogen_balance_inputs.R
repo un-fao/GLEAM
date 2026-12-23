@@ -16,8 +16,8 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
   }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -50,13 +50,13 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
 
   # --- Cohort: valid, unique requested cohorts -----------------
   # Must use valid GLEAM cohort codes; each requested herd/cohort must be unique
-  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id)
   check_cohort_uniqueness(cohort_level_data, "cohort_level_data")
 
   # --- Herd: unique herd_id, valid species_short ------------------------------
   # One row per herd; species codes must be valid GLEAM codes
   check_herd_id_unique(herd_level_data, "herd_level_data")
-  validate_species_short_values(herd_level_data$species_short, data_arg = "herd_level_data")
+  validate_species_short_values(herd_level_data$species_short, data_arg = "herd_level_data", herd_ids = herd_level_data$herd_id)
 
   # --- Cross-table: same herd_id set ------------------------------------------
   # Cohort and herd tables must cover identical herd_id sets

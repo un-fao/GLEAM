@@ -251,17 +251,11 @@ section below.</p>
 </h2>
 <p><em>See <a href="../reference/run_demographic_herd_module.html"><code>run_demographic_herd_module()</code></a>
 for full documentation.</em></p>
-<p>The demographic herd module simulates herd population dynamics based
-on reproduction, mortality, and offtake (animals removed from the herd).
-It estimates the <strong>sex–age structure of a herd at demographic
-steady state</strong>, together with population growth and annual
-offtake. These results provide the herd structure needed for subsequent
-calculations in GLEAM.</p>
-<p>The module assumes that demographic parameters remain constant over
-time. Under this assumption, the herd eventually reaches a
-<strong>stable sex–age structure</strong>, meaning that the proportion
-of animals in each cohort remains constant, even if the total herd
-population grows or declines at a constant rate.</p>
+<p>The demographic herd module uses reproduction, mortality and offtake
+(animals removed from the herd) to estimate the <strong>number of
+animals in each age and sex group</strong>, annual herd growth and
+offtake. GLEAM uses the composition on the day the simulation stops for
+subsequent calculations.</p>
 <p>The herd is divided into six cohorts according to sex and age:</p>
 <table class="table">
 <thead><tr class="header">
@@ -296,6 +290,60 @@ offtake, and survival.</p>
 <p>This approach is conceptually based on the steady-state demographic
 model implemented in Dynmod <em>STEADY1</em> (Lesnoff, 2013), adapted to
 daily calculations.</p>
+<div class="section level3">
+<h3 id="when-the-simulation-stops">When the simulation stops<a class="anchor" aria-label="anchor" href="#when-the-simulation-stops"></a>
+</h3>
+<p>The module assumes that demographic parameters remain constant over
+time. Under this assumption, a herd can grow or decline in size while
+maintaining a stable age and sex composition.</p>
+<p>The model starts with 100 juveniles, 50 subadults and 30 adults of
+each sex. From day 365 onwards, it checks the following conditions each
+day, in order.</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Whole herd.</strong> The model compares each of the six
+cohort shares with its value 365 days earlier, counting newborns as
+juveniles of the same sex. It stops if every share has changed by at
+most 0.1 percentage points. For example, a cohort that accounted for 30%
+of the herd a year ago must now account for between 29.9% and
+30.1%.</li>
+<li>
+<strong>Female age groups.</strong> If the female population
+declines at least as fast as a non-empty male cohort loses animals, the
+model also checks each female age group as a share of all females. It
+stops if all three shares meet the same yearly threshold. Under these
+conditions, the model warns that male shares may keep changing even if
+the whole herd passes the first check.</li>
+<li>
+<strong>Time limit.</strong> If neither check passes within 100
+simulated years (36,500 days), the model issues a warning and returns
+the latest shares.</li>
+</ol>
+<p>The threshold measures change over one year. A slowly changing herd
+can pass the check while its composition still depends on the starting
+counts. Changing <code>simulation_duration</code> adjusts the assessment
+period for offtake and leaves the stopping rules unchanged.</p>
+</div>
+<div class="section level3">
+<h3 id="how-results-have-changed">How results have changed<a class="anchor" aria-label="anchor" href="#how-results-have-changed"></a>
+</h3>
+<p>The previous rule checked whether cohort growth rates had stabilised.
+Cohorts can grow or decline at different constant rates, so their shares
+can keep changing. With the same inputs for the bundled cattle herd 2,
+the estimated number of adult males fell from 1,612 to 82 out of 10,000
+animals (rounded). Changes in cohort sizes and offtake can affect
+production, feed requirements and emissions.</p>
+<p>To update an existing call to
+<code><a href="../reference/run_demographic_herd_module.html">run_demographic_herd_module()</a></code>, remove
+<code>initial_herd_structure</code>, <code>max_simulation_years</code>
+and <code>min_lambda_change</code>. For custom starting counts or a
+different yearly threshold, call <a href="../reference/calc_steady_state_structure.html"><code>calc_steady_state_structure()</code></a>
+directly with <code>initial_herd_structure</code> or
+<code>cohort_share_tolerance</code> (default <code>0.001</code>). Its
+result list now records the number of simulated days in
+<code>days_herd_simulation</code>, previously named
+<code>days_to_steady_state</code>.</p>
+</div>
 <div class="section level3">
 <h3 id="linking-to-the-non-demographic-module">Linking to the non-demographic module<a class="anchor" aria-label="anchor" href="#linking-to-the-non-demographic-module"></a>
 </h3>
@@ -347,7 +395,8 @@ the non-demographic pathway, where applicable.</li>
 </ul>
 <p><strong><code>herd_level_results</code></strong> contains the
 original herd-level inputs and the estimated annual herd growth rate
-(<code>growth_rate_herd</code>).</p>
+(<code>growth_rate_herd</code>). The model compounds the growth in total
+herd size on the final simulated day over 365 days.</p>
 <p>Cohort stock and offtake outputs are provided with both
 <code>_unscaled</code> and <code>_scaled</code> suffixes to support
 integration with the combined herd module.</p>

@@ -338,6 +338,7 @@ get_parameter_range_rules <- function(
 #' @param species_filter Optional species code for selecting range rules.
 #' @param cohort_filter Optional cohort code for selecting range rules.
 #' @param input_layout_filter Optional layout name for selecting bounds specific to that layout.
+#' @param row_labels Optional identifiers in input order, evaluated only on failure.
 #'
 #' @noRd
 validate_param_range <- function(
@@ -346,19 +347,22 @@ validate_param_range <- function(
     parameter_rules_data = parameter_rules,
     species_filter = NULL,
     cohort_filter = NULL,
-    input_layout_filter = NULL
+    input_layout_filter = NULL,
+    row_labels = names(x)
 ) {
   if (!validation_enabled()) return(invisible(NULL))
 
   # Check type, missing values, and infinities before comparing bounds.
   if (!is.numeric(x)) {
-    cli::cli_abort("{.arg {arg_name}} must be numeric.")
+    labels <- validation_suffix(row_labels)
+    cli::cli_abort("{.arg {arg_name}} must be numeric.{labels}")
   }
   if (anyNA(x)) {
-    cli::cli_abort("{.arg {arg_name}} must not contain missing values.")
+    labels <- validation_suffix(row_labels[is.na(x)])
+    cli::cli_abort("{.arg {arg_name}} must not contain missing values.{labels}")
   }
   if (any(is.infinite(x))) {
-    label_suffix <- range_value_label(x, which(is.infinite(x))[1L])
+    label_suffix <- range_value_label(x, which(is.infinite(x))[1L], row_labels)
     cli::cli_abort("{.arg {arg_name}}{label_suffix} is out of range. Values must be finite.")
   }
 
@@ -425,7 +429,7 @@ validate_param_range <- function(
   if (length(invalid_indices)) {
     first_index <- invalid_indices[1]
     invalid_value <- numeric_values[first_index]
-    label_suffix <- range_value_label(x, first_index)
+    label_suffix <- range_value_label(x, first_index, row_labels)
 
     lower_operator <- if (is_lower_strict) ">" else "\u2265"
     upper_operator <- if (is_upper_strict) "<" else "\u2264"
@@ -441,9 +445,9 @@ validate_param_range <- function(
 
 #' Identify the failing value in a range check
 #' @noRd
-range_value_label <- function(x, index) {
-  if (is.null(names(x)) && length(x) == 1L) return("")
-  paste0("[", names(x)[index] %||% index, "]")
+range_value_label <- function(x, index, labels = names(x)) {
+  if (is.null(labels) && length(x) == 1L) return("")
+  paste0("[", labels[index] %||% index, "]")
 }
 
 #' Validate comparisons between parameters from the shared rules table
@@ -456,7 +460,7 @@ range_value_label <- function(x, index) {
 #' @noRd
 validate_parameter_relations <- function(
     inputs, function_filter, species_filter = NULL, cohort_filter = NULL,
-    parameter_rules_data = parameter_rules
+    parameter_rules_data = parameter_rules, rations = NULL
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   validate_scalar_character(function_filter)
@@ -504,7 +508,12 @@ validate_parameter_relations <- function(
     complete <- !is.na(left) & !is.na(right)
     if (!any(complete)) next
     if (!is.numeric(left) || !is.numeric(right)) {
-      cli::cli_abort("{.arg {variable}} and {.arg {reference}} must be numeric for comparison.")
+      labels <- if (!is.null(inputs$herd_id)) {
+        herd_suffix(inputs$herd_id[complete])
+      } else {
+        feed_herds(rations, inputs$feed_id[complete])
+      }
+      cli::cli_abort("{.arg {variable}} and {.arg {reference}} must be numeric for comparison.{labels}")
     }
     operator <- rules$comparison_operator[i]
     valid <- switch(operator,
@@ -519,7 +528,7 @@ validate_parameter_relations <- function(
       label <- if ("herd_id" %in% names(inputs)) {
         paste0("herd ", inputs$herd_id[row])
       } else if ("feed_id" %in% names(inputs)) {
-        paste0("feed ", inputs$feed_id[row])
+        paste0("feed ", inputs$feed_id[row], feed_herds(rations, inputs$feed_id[row]))
       } else {
         paste0("position ", row)
       }
@@ -586,18 +595,20 @@ validate_cohort_code <- function(cohort_short) {
 #' @param data_arg String. Name of the data argument for error messages (e.g.
 #'   \code{"cohort_level_data"}, \code{"herd_level_data"}, \code{"data"}).
 #'
+#' @param herd_ids Optional herd identifiers in the same order as x.
 #' @noRd
 validate_species_short_values <- function(
     x,
     column_name = "species_short",
-    data_arg = "data"
+    data_arg = "data",
+    herd_ids = NULL
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   invalid <- setdiff(unique(x), gleam_species)
   if (length(invalid) > 0) {
     cli::cli_abort(
       "Invalid {.var {column_name}} values in {.arg {data_arg}}: {.val {invalid}}.
-      Must be one of: {.val {gleam_species}}"
+      Must be one of: {.val {gleam_species}}{herd_suffix(herd_ids[x %in% invalid])}"
     )
   }
 }
@@ -614,18 +625,20 @@ validate_species_short_values <- function(
 #' @param data_arg String. Name of the data argument for error messages (e.g.
 #'   \code{"cohort_level_data"}, \code{"herd_level_data"}, \code{"data"}).
 #'
+#' @param herd_ids Optional herd identifiers in the same order as x.
 #' @noRd
 validate_cohort_short_values <- function(
     x,
     column_name = "cohort_short",
-    data_arg = "data"
+    data_arg = "data",
+    herd_ids = NULL
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   invalid <- setdiff(unique(x), gleam_cohorts)
   if (length(invalid) > 0) {
     cli::cli_abort(
       "Invalid {.var {column_name}} values in {.arg {data_arg}}: {.val {invalid}}.
-      Must be one of: {.val {gleam_cohorts}}"
+      Must be one of: {.val {gleam_cohorts}}{herd_suffix(herd_ids[x %in% invalid])}"
     )
   }
 }
@@ -641,14 +654,16 @@ validate_cohort_short_values <- function(
 #'
 #' @param x Object to check.
 #' @param arg_name String. Argument name for error messages.
+#' @param related Companion table identifying the herds that need this input.
 #' @noRd
-check_data_table <- function(x, arg_name) {
+check_data_table <- function(x, arg_name, related = NULL) {
+  if (data.table::is.data.table(x) && nrow(x) > 0L) return(invisible(NULL))
+  ids <- if (is.data.frame(x)) x[["herd_id"]]
+  if (!length(ids) && is.data.frame(related)) ids <- related[["herd_id"]]
   if (!data.table::is.data.table(x)) {
-    cli::cli_abort("{.arg {arg_name}} must be a data.table.")
+    cli::cli_abort("{.arg {arg_name}} must be a data.table.{herd_suffix(ids)}")
   }
-  if (nrow(x) == 0) {
-    cli::cli_abort("{.arg {arg_name}} must contain at least one row.")
-  }
+  cli::cli_abort("{.arg {arg_name}} must contain at least one row.{herd_suffix(ids)}")
 }
 
 #' Check that a data.table has all required columns
@@ -658,14 +673,30 @@ check_data_table <- function(x, arg_name) {
 #' @param data data.table.
 #' @param required_cols Character vector of column names.
 #' @param arg_name String. Argument name for error messages.
+#' @param herd_ids Herds that require the missing columns.
 #' @noRd
-check_required_columns <- function(data, required_cols, arg_name) {
+check_required_columns <- function(data, required_cols, arg_name, herd_ids = data[["herd_id"]]) {
   missing <- setdiff(required_cols, names(data))
   if (length(missing) > 0) {
     cli::cli_abort(
-      "Missing required columns in {.arg {arg_name}}: {.val {missing}}"
+      "Missing required columns in {.arg {arg_name}}: {.val {missing}}{herd_suffix(herd_ids)}"
     )
   }
+}
+
+# Only report herds whose species, cohort or active flags require an absent column.
+check_rule_columns <- function(data, required_cols, arg_name, context, rules, conditional = NULL) {
+  missing <- setdiff(required_cols, names(data))
+  if (!length(missing)) return(invisible(NULL))
+  affected <- context$herd_id
+  if (all(missing %in% c(rules$variable, conditional$variable))) {
+    pairs <- unique(rules[variable %in% missing, .(species_short, cohort_short)])
+    affected <- context[pairs, on = .(species_short, cohort_short), nomatch = 0, herd_id]
+    if (length(conditional$variable)) {
+      affected <- c(affected, conditional[variable %in% missing, herd_id])
+    }
+  }
+  check_required_columns(data, required_cols, arg_name, affected)
 }
 
 #' Check cohort completeness: require all 6 demographic cohorts per herd_id
@@ -727,7 +758,7 @@ check_nondemographic_phase_completeness <- function(
     data_arg = "cohort_level_data"
 ) {
   if (!is.numeric(cohort_level_data$nondemo_productive_phase_id)) {
-    cli::cli_abort("{.var nondemo_productive_phase_id} in {.arg {data_arg}} must be numeric.")
+    cli::cli_abort("{.var nondemo_productive_phase_id} in {.arg {data_arg}} must be numeric.{herd_suffix(cohort_level_data$herd_id)}")
   }
   invalid_phase_rows <- cohort_level_data[!(nondemo_productive_phase_id %in% c(1, 2))]
   if (nrow(invalid_phase_rows) > 0) {
@@ -771,7 +802,7 @@ check_cohort_uniqueness <- function(cohort_level_data, data_arg = "cohort_level_
   }
   duplicates <- cohort_level_data[, .N, by = group_cols][N > 1L]
   if (nrow(duplicates)) {
-    cli::cli_abort("Each herd_id x cohort_short combination in {.arg {data_arg}} must be unique.")
+    cli::cli_abort("Each herd_id x cohort_short combination in {.arg {data_arg}} must be unique.{validation_rows(duplicates)}")
   }
 }
 
@@ -1116,8 +1147,8 @@ get_required_parameter_rules <- function(
 ) {
   check_data_table(cohort_level_data, "cohort_level_data")
   check_required_columns(cohort_level_data, c("species_short", "cohort_short"), "cohort_level_data")
-  validate_species_short_values(cohort_level_data$species_short)
-  validate_cohort_short_values(cohort_level_data$cohort_short)
+  validate_species_short_values(cohort_level_data$species_short, herd_ids = cohort_level_data$herd_id)
+  validate_cohort_short_values(cohort_level_data$cohort_short, herd_ids = cohort_level_data$herd_id)
   check_data_table(dependencies, "parameter_rules")
   check_required_columns(
     dependencies,
@@ -1189,7 +1220,11 @@ get_required_parameter_rules <- function(
 #' @noRd
 get_parameter_context <- function(cohort_level_data, herd_level_data = NULL, extra_columns = character()) {
   context <- data.table::as.data.table(cohort_level_data)
-  check_required_columns(context, c("herd_id", "cohort_short"), "cohort_level_data")
+  check_required_columns(context, c("herd_id", "cohort_short"), "cohort_level_data",
+                         context$herd_id %||% herd_level_data$herd_id)
+  if (!is.null(herd_level_data)) {
+    check_required_columns(herd_level_data, "herd_id", "herd_level_data", context$herd_id)
+  }
   keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id", extra_columns), names(context))
   context <- unique(context[, keys, with = FALSE])
   if (!"species_short" %in% names(context)) {
@@ -1203,8 +1238,9 @@ get_parameter_context <- function(cohort_level_data, herd_level_data = NULL, ext
     }
   } else if (!is.null(herd_level_data) && "species_short" %in% names(herd_level_data)) {
     species <- data.table::as.data.table(herd_level_data)[, .(herd_id, species_short)]
-    if (nrow(context[!species, on = .(herd_id, species_short)])) {
-      cli::cli_abort("species_short must agree between cohort_level_data and herd_level_data for each herd_id.")
+    mismatched <- context[!species, on = .(herd_id, species_short)]
+    if (nrow(mismatched)) {
+      cli::cli_abort("species_short must agree between cohort_level_data and herd_level_data for each herd_id.{validation_rows(mismatched)}")
     }
   }
   context
@@ -1266,6 +1302,56 @@ format_missing_row_keys <- function(keys) {
   formatted
 }
 
+# Keep table-wide messages unchanged when the input has no herd identifiers.
+validation_suffix <- function(labels) {
+  if (!length(labels)) return("")
+  paste0(" [", paste(unique(labels), collapse = " | "), "]")
+}
+
+herd_suffix <- function(ids) {
+  ids <- unique(ids[!is.na(ids)])
+  if (!length(ids)) return("")
+  validation_suffix(paste0("herd=", ids))
+}
+
+feed_herds <- function(rations, ids) {
+  herd_suffix(rations$herd_id[rations$feed_id %in% ids])
+}
+
+# Check columns used in table arithmetic before sum() or addition can fail.
+check_numeric_column <- function(data, column) {
+  if (!is.numeric(data[[column]])) {
+    cli::cli_abort("{.arg {column}} must be numeric.{herd_suffix(data$herd_id)}")
+  }
+}
+
+# Select identifiers from the same table and row used by the calculation.
+validation_rows <- function(data, rows = seq_len(nrow(data)), rations = NULL) {
+  columns <- intersect(c("herd_id", "cohort_short", "nondemo_productive_phase_id",
+                         "feed_id", "manure_management_system"), names(data))
+  if (!length(columns) || !length(rows)) return("")
+  keys <- data[rows, columns, with = FALSE]
+  if (!"herd_id" %in% columns && "feed_id" %in% columns) {
+    return(validation_suffix(parameter_row_labels(keys, rations)))
+  }
+  labels <- format_missing_row_keys(keys)
+  if (anyNA(keys$herd_id)) {
+    missing <- is.na(keys$herd_id)
+    labels[missing] <- paste0("row=", rows[missing], ", ", labels[missing])
+  }
+  validation_suffix(labels)
+}
+
+# Core calculations accept scalars, without the caller's row identifiers.
+# Resolve the keys only on error, retaining the original condition and trace.
+with_herd_context <- function(data, row, expr, rations = NULL) {
+  if (!validation_enabled()) return(expr)
+  tryCatch(expr, error = function(err) {
+    err$message <- paste0(err$message, validation_rows(data, row, rations))
+    stop(err)
+  })
+}
+
 #' Check external module inputs from the matrix and retain structural/derived checks
 #' @noRd
 check_module_input_columns <- function(
@@ -1294,7 +1380,7 @@ check_module_input_columns <- function(
   # identifiers and values calculated by earlier pipeline steps.
   id_columns <- c(
     "herd_id", "species_short", "cohort_short",
-    "feed_id", "feed_name", "manure_management_system"
+    "feed_id", "manure_management_system"
   )
   external_parameters <- parameter_rules[
     requirement %in% c("R", "O") & input_table == input_table_filter, variable
@@ -1305,14 +1391,14 @@ check_module_input_columns <- function(
   required_columns <- unique(c(
     structural_columns, required_parameters, always_required
   ))
-  check_required_columns(data, required_columns, arg_name)
+  check_rule_columns(data, required_columns, arg_name, context, rules, conditional_context)
 
   if (input_table_filter %in% c("feed_params", "feed_emissions") && "feed_id" %in% names(context)) {
-    check_required_columns(data, "feed_id", arg_name)
+    check_required_columns(data, "feed_id", arg_name, context$herd_id)
     missing_feed_ids <- setdiff(context$feed_id, data$feed_id)
     if (length(missing_feed_ids)) {
       cli::cli_abort(
-        "Missing required rows in {.arg {arg_name}} for unknown {.var feed_id} values {.val {missing_feed_ids}}."
+        "Missing required rows in {.arg {arg_name}} for unknown {.var feed_id} values {.val {missing_feed_ids}}.{feed_herds(context, missing_feed_ids)}"
       )
     }
   }
@@ -1352,8 +1438,10 @@ check_module_input_columns <- function(
     } else {
       seq_len(nrow(data))
     }
-    if (anyNA(data[[parameter]][rows])) {
-      cli::cli_abort("Required parameter {.var {parameter}} in {.arg {arg_name}} must not contain missing values for the requested species/cohorts.")
+    missing_values <- is.na(data[[parameter]][rows])
+    if (any(missing_values)) {
+      labels <- validation_rows(data, rows[missing_values], matching_context)
+      cli::cli_abort("Required parameter {.var {parameter}} in {.arg {arg_name}} must not contain missing values for the requested species/cohorts.{labels}")
     }
   }
   range_context <- context
@@ -1370,9 +1458,18 @@ check_module_input_columns <- function(
 
 #' Label values before selecting rows so range errors retain the input identifiers
 #' @noRd
-parameter_row_labels <- function(data) {
+parameter_row_labels <- function(data, rations = NULL) {
   if ("herd_id" %in% names(data)) return(paste0("herd=", data$herd_id))
-  if ("feed_id" %in% names(data)) return(paste0("feed_id=", data$feed_id))
+  if ("feed_id" %in% names(data)) {
+    labels <- paste0("feed_id=", data$feed_id)
+    if (is.null(rations$herd_id) || is.null(rations$feed_id)) return(labels)
+    herds <- split(rations$herd_id, rations$feed_id)
+    for (i in seq_along(labels)) {
+      ids <- unique(herds[[as.character(data$feed_id[i])]])
+      if (length(ids)) labels[i] <- paste0(labels[i], ", herd=", paste(ids, collapse = ", herd="))
+    }
+    return(labels)
+  }
   seq_len(nrow(data))
 }
 
@@ -1385,7 +1482,6 @@ check_contextual_parameter_ranges <- function(data, context, function_filter = N
   parameters <- intersect(names(data), scoped)
   if (length(parameters) == 0L && is.null(function_filter)) return(invisible(TRUE))
   candidate_ranges <- range_rules[variable %in% parameters]
-  row_labels <- parameter_row_labels(data)
   pairs <- unique(context[, .(species_short, cohort_short)])
   keys <- intersect(c("herd_id", "species_short", "cohort_short", "feed_id", "manure_management_system"),
                     intersect(names(data), names(context)))
@@ -1401,18 +1497,17 @@ check_contextual_parameter_ranges <- function(data, context, function_filter = N
       species_short %in% c("ANY", species) & cohort_short %in% c("ANY", cohort), variable
     ]
     for (parameter in intersect(parameters, matching_parameters)) {
-      values <- data[[parameter]][rows]
-      names(values) <- row_labels[rows]
       # Presence and required-value checks are handled separately.
-      values <- values[!is.na(values)]
-      if (length(values)) validate_param_range(
-        values, parameter,
-        species_filter = species, cohort_filter = cohort
+      present <- rows[!is.na(data[[parameter]][rows])]
+      if (length(present)) validate_param_range(
+        data[[parameter]][present], parameter,
+        species_filter = species, cohort_filter = cohort,
+        row_labels = parameter_row_labels(data, applicable)[present]
       )
     }
     if (!is.null(function_filter)) validate_parameter_relations(
       as.list(data[rows]), function_filter,
-      species_filter = species, cohort_filter = cohort
+      species_filter = species, cohort_filter = cohort, rations = applicable
     )
   }
   invisible(TRUE)

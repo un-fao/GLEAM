@@ -17,8 +17,8 @@ validate_run_production_module_inputs <- function(
   }
   # --- Basic type and structure checks ----------------------------------------
   # Ensure inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   # --- Required columns -------------------------------------------------------
   # Verify all module-specific columns are present
@@ -43,7 +43,7 @@ validate_run_production_module_inputs <- function(
 
   # --- Cohort: valid, unique requested cohorts -----------------
   # Must use valid GLEAM cohort codes; each requested herd/cohort must be unique
-  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id)
   check_cohort_uniqueness(cohort_level_data, "cohort_level_data")
 
   # --- Herd: one row per herd_id -----------------------------------------------

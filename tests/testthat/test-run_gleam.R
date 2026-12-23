@@ -106,6 +106,39 @@ run_gleam_with_structure <- function(d, ...) run_gleam_default(d, has_herd_struc
 res_with_structure <- run_gleam_with_structure(d_gleam)
 res_no_structure <- run_gleam_no_structure(d_gleam)
 
+test_that("module examples match the mixed herd pipeline", {
+  path <- system.file("extdata", "run_modules_examples", package = "gleam", mustWork = TRUE)
+  expect_example <- function(file, results, keys) {
+    stored <- data.table::fread(file.path(path, file))
+    expected <- results[, names(stored), with = FALSE]
+    data.table::setorderv(stored, keys)
+    data.table::setorderv(expected, keys)
+    expect_equal(
+      as.data.frame(stored), as.data.frame(expected), tolerance = 1e-8,
+      info = paste(file, "is out of date. Run Rscript data-raw/generate_module_examples.R")
+    )
+  }
+
+  cohorts <- res_no_structure$cohort_level_results
+  cohort_keys <- c("herd_id", "cohort_short", "nondemo_productive_phase_id")
+  for (module in c(
+    "weights", "metabolic_energy_req", "emissions_enteric", "nitrogen_balance",
+    "emissions_manure", "production", "allocation", "aggregation"
+  )) {
+    expect_example(paste0(module, "_input_chrt_data.csv"), cohorts, cohort_keys)
+  }
+
+  nondemo_ids <- unique(cohorts[cohort_short %in% c("FN", "MN"), herd_id])
+  expect_example(
+    "nondemographic_herd_input_hrd_data.csv",
+    res_no_structure$herd_level_results[herd_id %in% nondemo_ids], "herd_id"
+  )
+  expect_example(
+    "aggregation_allocation_input_data.csv", res_no_structure$allocation_long,
+    c("herd_id", "variable_name", "commodity_name", "commodity_type")
+  )
+})
+
 test_that("all run functions accept only TRUE or FALSE for validate_inputs", {
   run_functions <- grep("^run_", getNamespaceExports("gleam"), value = TRUE)
   for (function_name in run_functions) {
@@ -268,7 +301,7 @@ test_that("both pipeline modes default missing mitigation to one and preserve su
     cohorts[, ch4_mitigation_factor := 1]
     cohorts[1L, ch4_mitigation_factor := NA_real_]
     expect_error(run_gleam_default(small, has_herd_structure = mode,
-      cohort_level_data = cohorts), "ch4_mitigation_factor")
+      cohort_level_data = cohorts), "(?s)ch4_mitigation_factor.*herd=1", perl = TRUE)
     cohorts[, ch4_mitigation_factor := rep(c(0, 0.5, 1), length.out = .N)]
     result <- run_gleam_default(small, has_herd_structure = mode, cohort_level_data = cohorts)
     actual <- result$cohort_level_results
@@ -1018,6 +1051,53 @@ subset_gleam_herds <- function(data, herds) {
   })
 }
 
+test_that("herd 3 avoids the male share warning with a 1650-day adult male cohort", {
+  data <- subset_gleam_herds(d_gleam_mixed, 3)
+  cohort <- data$cohort_no_structure
+  expect_equal(cohort[cohort_short == "MA", cohort_duration_days], 1650)
+  expect_no_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE)
+  )
+
+  # The previous duration lets adult males outlast the shrinking breeding herd.
+  cohort[cohort_short == "MA", cohort_duration_days := 2090L]
+  expect_warning(
+    run_demographic_herd_module(cohort, data$herd, show_indicator = FALSE),
+    "Herd 3: .*male cohort shares may continue to change"
+  )
+})
+
+test_that("common range errors identify the herd after joining herd inputs to cohorts", {
+  data <- subset_gleam_herds(d_gleam, c(1L, 2L))
+  data$herd <- data$herd[2:1]
+  invalid <- c(milk_yield_day = 101, live_weight_female_adult = -1, carcass_dressing_fraction = Inf)
+  for (parameter in names(invalid)) {
+    herd <- data.table::copy(data$herd)
+    herd[herd_id == 1L, (parameter) := invalid[[parameter]]]
+    expect_error(
+      run_gleam_with_structure(data, herd_level_data = herd),
+      paste0("(?s)", parameter, ".*out of range.*herd=1"), perl = TRUE
+    )
+  }
+})
+
+test_that("a zero-energy ration identifies the affected cohort before intake calculations", {
+  data <- subset_gleam_herds(d_gleam, 1L)
+  data$feed_rations <- data$feed_rations[cohort_short != "FA" | feed_id == "F221"]
+  data$feed_rations[cohort_short == "FA", feed_ration_fraction := 1]
+  energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(data$feed_params), value = TRUE)
+  data$feed_params[feed_id == "F221", (energy_columns) := 0]
+  for (mode in c(FALSE, TRUE)) {
+    expect_warning(
+      expect_error(
+        run_gleam_default(data, has_herd_structure = mode),
+        "ration_gross_energy.*herd=1, cohort=FA"
+      ),
+      "(?s)Zero energy.*F221.*Largest share 100%", perl = TRUE
+    )
+  }
+})
+
 test_that("the pipeline warns once for a zero-energy feed shared across cohorts and continues", {
   data <- subset_gleam_herds(d_gleam, 1L)
   energy_columns <- grep("^feed_(gross|digestible|metabolizable)_energy", names(data$feed_params), value = TRUE)
@@ -1071,9 +1151,11 @@ test_that("sheep herds can carry MN cohorts", {
     prop_nondemo_mal_juv = 0.6,
     rest_between_nondemo_cycles_duration = 14
   )]
-  result <- suppressMessages(run_gleam_no_structure(data,
-    run_demographic = TRUE, run_nondemographic = TRUE
-  ))
+  expect_no_warning(
+    result <- suppressMessages(run_gleam_no_structure(data,
+      run_demographic = TRUE, run_nondemographic = TRUE
+    ))
+  )
   mn <- result$cohort_level_results[cohort_short == "MN"]
   expect_equal(nrow(mn), 2L)
   expect_true(all(mn$offtake_rate == 1))
@@ -1100,7 +1182,7 @@ test_that("unchecked runs skip egg input validation", {
 
   expect_error(
     suppressMessages(run_gleam_no_structure(data)),
-    "egg_human_consumption_yield.*out of range"
+    "(?s)egg_human_consumption_yield.*out of range.*herd=14", perl = TRUE
   )
   expect_warning(
     result <- suppressMessages(run_gleam_no_structure(data, validate_inputs = FALSE)),
@@ -1162,7 +1244,7 @@ test_that("run_gleam requires cohort timing for supplied herd structures", {
 matrix_inputs_for_cohort <- function(data, context, table_filter, module = NULL) {
   required <- unique(get_required_parameter_rules(context, module, table_filter, TRUE)$variable)
   external <- parameter_rules[requirement %in% c("R", "O") & input_table == table_filter, variable]
-  structural <- c("herd_id", "species_short", "cohort_short", "feed_id", "feed_name", "manure_management_system")
+  structural <- c("herd_id", "species_short", "cohort_short", "feed_id", "manure_management_system")
   # Current pig/camel equations use these fractions despite their matrix rows.
   code_required <- c("low_activity_fraction", "high_activity_fraction")
   remove <- setdiff(external, c(required, structural, code_required))
@@ -1229,7 +1311,8 @@ test_that("standalone modules accept separate cohorts and omit unrelated externa
 test_that("pipeline catches missing applicable inputs before calculation", {
   bad <- data.table::copy(d_gleam$herd)
   bad[herd_id == 1, milk_yield_day := NA_real_]
-  expect_error(run_gleam_with_structure(d_gleam, herd_level_data = bad), "milk_yield_day.*missing values")
+  expect_error(run_gleam_with_structure(d_gleam, herd_level_data = bad),
+               "(?s)milk_yield_day.*missing values.*herd=1", perl = TRUE)
   demographic_only <- subset_gleam_herds(d_gleam, 2)
   expect_error(run_gleam_no_structure(demographic_only,
     cohort_level_data = demographic_only$cohort_no_structure[cohort_short == "FA"]), "exactly 6 rows")

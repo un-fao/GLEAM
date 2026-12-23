@@ -174,8 +174,7 @@ Additional columns when \code{has_herd_structure = FALSE}:
 \describe{
 \item{birth_fraction_female}{Numeric. Probability that a newborn is
 female (fraction).}
-\item{herd_size_total}{Numeric. Total demographic population size at the start of
-the year, including all cohorts (# heads)}
+\item{herd_size_total}{Numeric. Total population size, including all cohorts (# heads).}
 \item{prop_nondemo_fem_juv}{Numeric. Fraction of female juveniles
 diverted into the non-demographic stream at the moment they transition
 to the next age class (fraction). Required when the demographic herd
@@ -513,7 +512,9 @@ daily metabolizable energy requirement.}
 \code{has_herd_structure = FALSE}, this is the output from
 \code{\link{run_all_herd_module}} and may therefore contain:
 \describe{
-\item{growth_rate_herd}{Numeric. Annualized growth rate at which the herd reaches steady state (fraction). Returned when the demographic herd module is run.}
+\item{growth_rate_herd}{Numeric. Annualized growth rate based on the change
+in total herd size over the final day of the demographic simulation (fraction).
+Returned when the demographic herd module is run.}
 \item{cohort_stock_fem_annual_nondemo}{Numeric. Annual number of female animals entering the non-demographic pathway (\code{FN}) over the 365-time horizon (# heads). When both demographic and non-demographic modules are run, this is derived internally from the demographic calculations.}
 \item{cohort_stock_mal_annual_nondemo}{Numeric. Annual number of male animals entering the non-demographic pathway (\code{MN}) over the 365-time horizon (# heads). When both demographic and non-demographic modules are run, this is derived internally from the demographic calculations.}
 \item{rest_between_nondemo_cycles_duration}{Numeric. Duration of the resting or

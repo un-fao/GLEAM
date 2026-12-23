@@ -167,8 +167,7 @@ run_all_herd_module(
 
     `herd_size_total`
 
-    :   Numeric. Total demographic population size at the start of the
-        year, including all cohorts (# heads)
+    :   Numeric. Total population size, including all cohorts (# heads).
 
     `prop_nondemo_mal_juv`
 
@@ -247,8 +246,7 @@ run_all_herd_module(
 
     `herd_size_total`
 
-    :   Numeric. Total demographic population size at the start of the
-        year, including all cohorts (# heads)
+    :   Numeric. Total population size, including all cohorts (# heads).
 
     `prop_nondemo_mal_juv`
 
@@ -386,8 +384,8 @@ A named list with two elements:
 
   `growth_rate_herd`
 
-  :   Numeric. Annualized growth rate at which the herd reaches steady
-      state (fraction).
+  :   Numeric. Annualized growth rate based on the change in total herd
+      size over the final day of the demographic simulation (fraction).
 
   `cohort_stock_fem_annual_nondemo`
 

@@ -82,13 +82,14 @@ test_that("non-demographic annual entrant counts accept zero and reject negative
     )
   )
 
-  for (parameter in c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo")) {
+  for (parameter in c("cohort_stock_fem_annual_nondemo", "cohort_stock_mal_annual_nondemo",
+                      "rest_between_nondemo_cycles_duration")) {
     herd_level_data[, (parameter) := 0]
     expect_no_error(validate_run_nondemographic_herd_module_inputs(cohort_level_data, herd_level_data))
     herd_level_data[, (parameter) := -1]
     expect_error(
       run_nondemographic_herd_module(cohort_level_data, herd_level_data, show_indicator = FALSE),
-      paste0(parameter, ".*out of range")
+      paste0(parameter, ".*herd=1.*out of range")
     )
     herd_level_data[, (parameter) := 100]
   }

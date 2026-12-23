@@ -237,7 +237,7 @@ run_metabolic_energy_req_module <- function(
   # --- Step 3: Maintenance energy (MJ/day) ------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_maintenance := calc_metabolic_energy_req_maintenance(
+    metabolic_energy_req_maintenance := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_maintenance(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       live_weight_cohort_average = live_weight_cohort_average,
@@ -252,28 +252,28 @@ run_metabolic_energy_req_module <- function(
         NA_real_
       ),
       is_egg_producing = cohort_parameters$is_egg_producing[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 4: Activity energy (MJ/day) ---------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_activity := calc_metabolic_energy_req_activity(
+    metabolic_energy_req_activity := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_activity(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
       live_weight_cohort_average = live_weight_cohort_average,
       low_activity_fraction = cohort_parameters$low_activity_fraction[.I],
       high_activity_fraction = cohort_parameters$high_activity_fraction[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 5: Growth energy (MJ/day) -----------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_growth := calc_metabolic_energy_req_growth(
+    metabolic_energy_req_growth := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_growth(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
@@ -285,14 +285,14 @@ run_metabolic_energy_req_module <- function(
       offtake_rate = cohort_parameters$offtake_rate[.I],
       cohort_duration_days = cohort_parameters$cohort_duration_days[.I],
       is_egg_producing = cohort_parameters$is_egg_producing[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 6: Lactation energy (MJ/day) --------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_lactation := calc_metabolic_energy_req_lactation(
+    metabolic_energy_req_lactation := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_lactation(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       lactating_females_fraction = herd_parameters$lactating_females_fraction[.I],
@@ -306,14 +306,14 @@ run_metabolic_energy_req_module <- function(
       live_weight_at_weaning = herd_parameters$live_weight_at_weaning[.I],
       lactation_duration = herd_parameters$lactation_duration[.I],
       reproductive_rate = herd_parameters$reproductive_rate[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 7: Work energy (MJ/day) ------------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_work := calc_metabolic_energy_req_work(
+    metabolic_energy_req_work := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_work(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
@@ -321,25 +321,25 @@ run_metabolic_energy_req_module <- function(
       draught_work_hours_male = herd_parameters$draught_work_hours_male[.I],
       draught_fraction_female = herd_parameters$draught_fraction_female[.I],
       draught_fraction_male = herd_parameters$draught_fraction_male[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 8: Fibre production energy (MJ/day) ------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_fibre_production := calc_metabolic_energy_req_fibre(
+    metabolic_energy_req_fibre_production := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_fibre(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       fibre_yield_year = herd_parameters$fibre_yield_year[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 10: Egg deposition energy (MJ/day) -------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_egg_deposition := calc_metabolic_energy_req_eggs(
+    metabolic_energy_req_egg_deposition := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_eggs(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       egg_human_consumption_yield = herd_parameters$egg_human_consumption_yield[.I],
@@ -347,14 +347,14 @@ run_metabolic_energy_req_module <- function(
       reproductive_rate = herd_parameters$reproductive_rate[.I],
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
       is_egg_producing = cohort_parameters$is_egg_producing[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 11: Pregnancy energy (MJ/day) -------------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_pregnancy := calc_metabolic_energy_req_pregnancy(
+    metabolic_energy_req_pregnancy := with_herd_context(cohort_level_data, .I, calc_metabolic_energy_req_pregnancy(
       species_short = herd_parameters$species_short[.I],
       cohort_short = cohort_short,
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
@@ -365,33 +365,33 @@ run_metabolic_energy_req_module <- function(
       lactation_duration = herd_parameters$lactation_duration[.I],
       cohort_duration_days = cohort_parameters$cohort_duration_days[.I],
       offtake_rate = cohort_parameters$offtake_rate[.I]
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 12: Diet NE fractions ---------------------------------------------
   cohort_level_data[
     ,
-    net_energy_maintenance_digestible_energy_ratio := calc_rem_maintenance(
+    net_energy_maintenance_digestible_energy_ratio := with_herd_context(cohort_level_data, .I, calc_rem_maintenance(
       species_short = herd_parameters$species_short[.I],
       ration_digestibility_fraction = ration_digestibility_fraction
-    ),
+    )),
     by = .I
   ]
 
   cohort_level_data[
     ,
-    net_energy_growth_digestible_energy_ratio := calc_reg_growth(
+    net_energy_growth_digestible_energy_ratio := with_herd_context(cohort_level_data, .I, calc_reg_growth(
       species_short = herd_parameters$species_short[.I],
       ration_digestibility_fraction = ration_digestibility_fraction
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 13: Total ME requirement (MJ/day) ---------------------------------
   cohort_level_data[
     ,
-    metabolic_energy_req_total := calc_total_metabolic_energy_req(
+    metabolic_energy_req_total := with_herd_context(cohort_level_data, .I, calc_total_metabolic_energy_req(
       species_short = herd_parameters$species_short[.I],
       metabolic_energy_req_maintenance = metabolic_energy_req_maintenance,
       metabolic_energy_req_activity = metabolic_energy_req_activity,
@@ -404,19 +404,19 @@ run_metabolic_energy_req_module <- function(
       metabolic_energy_req_egg_deposition = metabolic_energy_req_egg_deposition,
       net_energy_growth_digestible_energy_ratio = net_energy_growth_digestible_energy_ratio,
       ration_digestibility_fraction = ration_digestibility_fraction
-    ),
+    )),
     by = .I
   ]
 
   # --- Step 14: Dry matter intake (kg DM/day) ---------------------------------
   cohort_level_data[
     ,
-    ration_intake := calc_ration_intake(
+    ration_intake := with_herd_context(cohort_level_data, .I, calc_ration_intake(
       species_short = herd_parameters$species_short[.I],
       metabolic_energy_req_total = metabolic_energy_req_total,
       ration_gross_energy = ration_gross_energy,
       ration_metabolizable_energy = ration_metabolizable_energy
-    ),
+    )),
     by = .I
   ]
 

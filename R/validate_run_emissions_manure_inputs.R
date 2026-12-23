@@ -16,9 +16,9 @@ validate_run_emissions_manure_module_inputs <- function(
   if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
   # Ensure all inputs are data.tables with at least one row
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(manure_management_system_fraction, "manure_management_system_fraction")
-  check_data_table(manure_management_system_factors, "manure_management_system_factors")
+  check_data_table(cohort_level_data, "cohort_level_data", manure_management_system_fraction)
+  check_data_table(manure_management_system_fraction, "manure_management_system_fraction", cohort_level_data)
+  check_data_table(manure_management_system_factors, "manure_management_system_factors", cohort_level_data)
 
   # --- Required columns validation --------------------------------------------
   required_input_cols <- c(
@@ -43,30 +43,27 @@ validate_run_emissions_manure_module_inputs <- function(
   )
 
   # --- Missing key values -----------------------------------------------------
-  if (any(is.na(cohort_level_data$herd_id)) ||
-      any(is.na(cohort_level_data$cohort_short))) {
-    cli::cli_abort("{.arg cohort_level_data} must not contain missing herd_id or cohort_short.")
+  check_missing <- function(data, columns, arg_name) {
+    for (column in columns) {
+      missing <- which(is.na(data[[column]]))
+      if (length(missing)) {
+        cli::cli_abort("{.arg {arg_name}} must not contain missing {.var {column}}.{validation_rows(data, missing)}")
+      }
+    }
   }
-  if (any(is.na(cohort_level_data$ration_urinary_energy_fraction)) ||
-      any(is.na(cohort_level_data$ration_ash))) {
-    cli::cli_abort("{.arg cohort_level_data} must not contain missing ration_urinary_energy_fraction or ration_ash.")
-  }
-  if (any(is.na(manure_management_system_fraction$herd_id)) ||
-      any(is.na(manure_management_system_fraction$cohort_short)) ||
-      any(is.na(manure_management_system_fraction$manure_management_system))) {
-    cli::cli_abort("{.arg manure_management_system_fraction} must not contain missing herd_id, cohort_short, or manure_management_system.")
-  }
-  if (any(is.na(manure_management_system_factors$herd_id)) ||
-      any(is.na(manure_management_system_factors$manure_management_system))) {
-    cli::cli_abort("{.arg manure_management_system_factors} must not contain missing herd_id or manure_management_system.")
-  }
+  check_missing(cohort_level_data, c("herd_id", "cohort_short", "ration_urinary_energy_fraction", "ration_ash"),
+                "cohort_level_data")
+  check_missing(manure_management_system_fraction, c("herd_id", "cohort_short", "manure_management_system"),
+                "manure_management_system_fraction")
+  check_missing(manure_management_system_factors, c("herd_id", "manure_management_system"),
+                "manure_management_system_factors")
 
   # --- Cohort data validation -------------------------------------------------
   # Valid cohort codes in both cohort-level tables
-  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id)
   validate_cohort_short_values(
     manure_management_system_fraction$cohort_short,
-    data_arg = "manure_management_system_fraction"
+    data_arg = "manure_management_system_fraction", herd_ids = manure_management_system_fraction$herd_id
   )
 
   input_group_cols <- c("herd_id", "cohort_short")
@@ -81,7 +78,7 @@ validate_run_emissions_manure_module_inputs <- function(
       !"nondemo_productive_phase_id" %in% names(cohort_level_data)) {
     cli::cli_abort(
       "{.arg cohort_level_data} must contain {.field nondemo_productive_phase_id}
-      when {.arg manure_management_system_fraction} supplies phase-specific fractions."
+      when {.arg manure_management_system_fraction} supplies phase-specific fractions.{herd_suffix(manure_management_system_fraction[!is.na(nondemo_productive_phase_id), herd_id])}"
     )
   }
 
@@ -98,7 +95,7 @@ validate_run_emissions_manure_module_inputs <- function(
   ][N > 1]
   if (nrow(duplicate_input) > 0) {
     cli::cli_abort(
-      "Duplicate herd/cohort rows in {.arg cohort_level_data} for grouping columns {.val {input_group_cols}}."
+      "Duplicate herd/cohort rows in {.arg cohort_level_data} for grouping columns {.val {input_group_cols}}.{validation_rows(duplicate_input)}"
     )
   }
 
@@ -107,11 +104,12 @@ validate_run_emissions_manure_module_inputs <- function(
   ][N > 1]
   if (nrow(duplicate_fraction) > 0) {
     cli::cli_abort(
-      "Duplicate herd/cohort/manure-management rows in {.arg manure_management_system_fraction}."
+      "Duplicate herd/cohort/manure-management rows in {.arg manure_management_system_fraction}.{validation_rows(duplicate_fraction)}"
     )
   }
 
   # --- MMS fraction sum-to-one checks (per herd/cohort[/phase]) ---------------
+  check_numeric_column(manure_management_system_fraction, "manure_management_system_fraction")
   fraction_sums <- manure_management_system_fraction[
     ,
     .(total_fraction = sum(manure_management_system_fraction)),
@@ -121,15 +119,9 @@ validate_run_emissions_manure_module_inputs <- function(
     is.na(total_fraction) | abs(total_fraction - 1) > 1e-8
   ]
   if (nrow(invalid_sums) > 0) {
-    invalid_keys <- invalid_sums[
-      ,
-      do.call(paste, c(.SD, sep = " / ")),
-      .SDcols = manure_group_cols
-    ][[1]]
     cli::cli_abort(
       "For each herd/cohort group, the sum of MMS fractions in
-      {.arg manure_management_system_fraction} must equal 1.
-      \nInvalid groups: {.val {invalid_keys}}"
+      {.arg manure_management_system_fraction} must equal 1.{validation_rows(invalid_sums)}"
     )
   }
 
@@ -138,7 +130,7 @@ validate_run_emissions_manure_module_inputs <- function(
   ][N > 1]
   if (nrow(duplicate_factors) > 0) {
     cli::cli_abort(
-      "Duplicate herd_id + manure_management_system rows in {.arg manure_management_system_factors}."
+      "Duplicate herd_id + manure_management_system rows in {.arg manure_management_system_factors}.{validation_rows(duplicate_factors)}"
     )
   }
 

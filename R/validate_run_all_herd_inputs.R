@@ -26,7 +26,7 @@ validate_run_all_herd_module_inputs <- function(
     )
   }
 
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
   if (!isTRUE(run_demographic) && isTRUE(run_nondemographic) &&
       "herd_size_total" %in% names(herd_level_data)) {
     validate_param_range(
@@ -36,12 +36,13 @@ validate_run_all_herd_module_inputs <- function(
   }
 
   if (is.null(cohort_level_data)) {
-    cli::cli_abort("{.arg cohort_level_data} must be provided.")
+    cli::cli_abort("{.arg cohort_level_data} must be provided.{herd_suffix(herd_level_data$herd_id)}")
   }
-  check_data_table(cohort_level_data, "cohort_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
 
   if (!"cohort_short" %in% names(cohort_level_data)) {
-    cli::cli_abort("{.arg cohort_level_data} must contain {.var cohort_short}.")
+    ids <- cohort_level_data$herd_id %||% herd_level_data$herd_id
+    cli::cli_abort("{.arg cohort_level_data} must contain {.var cohort_short}.{herd_suffix(ids)}")
   }
 
   cohort_level_data_demographic <- cohort_level_data[
@@ -53,7 +54,7 @@ validate_run_all_herd_module_inputs <- function(
 
   if (isTRUE(run_demographic) && nrow(cohort_level_data_demographic) == 0L) {
     cli::cli_abort(
-      "{.arg run_demographic = TRUE} requires demographic rows in {.arg cohort_level_data}."
+      "{.arg run_demographic = TRUE} requires demographic rows in {.arg cohort_level_data}.{herd_suffix(herd_level_data$herd_id)}"
     )
   }
 

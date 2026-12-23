@@ -89,8 +89,7 @@
 #'       \item{`birth_fraction_female`}{Numeric. Female birth fraction,
 #'       defined as the probability that a newborn offspring is female
 #'       (fraction).}
-#'       \item{`herd_size_total`}{Numeric. Total demographic population size at the
-#'       start of the year, including all cohorts (# heads)}
+#'       \item{`herd_size_total`}{Numeric. Total population size, including all cohorts (# heads).}
 #'       \item{`prop_nondemo_mal_juv`}{Numeric. Fraction of male juveniles
 #'       diverted into the non-demographic stream at the moment they transition
 #'       to the next age class (fraction).}
@@ -134,8 +133,7 @@
 #'       \item{`birth_fraction_female`}{Numeric. Female birth fraction,
 #'       defined as the probability that a newborn offspring is female
 #'       (fraction).}
-#'       \item{`herd_size_total`}{Numeric. Total demographic population size at the
-#'       start of the year, including all cohorts (# heads)}
+#'       \item{`herd_size_total`}{Numeric. Total population size, including all cohorts (# heads).}
 #'       \item{`prop_nondemo_mal_juv`}{Numeric. Fraction of male juveniles
 #'       diverted into the non-demographic stream at the moment they transition
 #'       to the next age class (fraction).}
@@ -289,8 +287,8 @@
 #'   output of both modules. It includes the original herd-level input columns
 #'   plus the following result variables when available:
 #'   \describe{
-#'     \item{`growth_rate_herd`}{Numeric. Annualized growth rate at which the 
-#'     herd reaches steady state (fraction).}
+#'     \item{`growth_rate_herd`}{Numeric. Annualized growth rate based on the change
+#'     in total herd size over the final day of the demographic simulation (fraction).}
 #'     \item{`cohort_stock_fem_annual_nondemo`}{Numeric. Annual number of female animals entering the
 #'     non-demographic pathway (`FN`) over the 365-time horizon (# heads).
 #'     When both demographic and non-demographic modules are run, this is

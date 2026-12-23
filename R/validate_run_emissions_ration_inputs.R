@@ -13,23 +13,12 @@ validate_run_emissions_ration_module_inputs <- function(
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
-  if (!data.table::is.data.table(rations_share)) {
-    cli::cli_abort("{.arg rations_share} must be a data.table.")
-  }
-  if (!data.table::is.data.table(feed_emissions)) {
-    cli::cli_abort("{.arg feed_emissions} must be a data.table.")
-  }
-
-  if (nrow(rations_share) == 0) {
-    cli::cli_abort("{.arg rations_share} must contain at least one row.")
-  }
-  if (nrow(feed_emissions) == 0) {
-    cli::cli_abort("{.arg feed_emissions} must contain at least one row.")
-  }
+  check_data_table(rations_share, "rations_share")
+  check_data_table(feed_emissions, "feed_emissions", rations_share)
 
   # --- Required columns validation --------------------------------------------
   required_rations_cols <- c(
-    "herd_id", "species_short", "feed_name", "feed_id", "cohort_short",
+    "herd_id", "species_short", "feed_id", "cohort_short",
     "feed_ration_fraction"
   )
 
@@ -50,9 +39,23 @@ validate_run_emissions_ration_module_inputs <- function(
     rations_share, required_rations_cols, "rations_share", "feed_emissions",
     rations_share, input_table_filter = "feed_rations"
   )
+  # Missing identifiers can otherwise match each other in the feed_id join.
+  has_value <- function(x) !is.na(x) & nzchar(trimws(x))
+  missing_ids <- which(!has_value(rations_share$feed_id))
+  if (length(missing_ids)) {
+    cli::cli_abort(
+      "{.arg rations_share$feed_id} must not be missing or blank.{validation_rows(rations_share, missing_ids)}"
+    )
+  }
   check_module_input_columns(
     feed_emissions, required_emissions_cols, "feed_emissions", "feed_emissions", rations_share
   )
+  missing_ids <- which(!has_value(feed_emissions$feed_id))
+  if (length(missing_ids)) {
+    cli::cli_abort(
+      "{.arg feed_emissions$feed_id} must not be missing or blank in rows {.val {missing_ids}}."
+    )
+  }
 
   # --- Ration share consistency ------------------------------------------------
   ration_scope <- c("herd_id", "species_short", "cohort_short")
@@ -60,57 +63,20 @@ validate_run_emissions_ration_module_inputs <- function(
     ration_scope <- c(ration_scope, "nondemo_productive_phase_id")
   }
 
-  ration_sums <- rations_share[
-    ,
-    .(feed_ration_sum = sum(feed_ration_fraction)),
-    by = ration_scope
-  ]
-  invalid_ration_sums <- ration_sums[abs(feed_ration_sum - 1) > 1e-6]
-  if (nrow(invalid_ration_sums) > 0) {
-    cli::cli_abort(
-      "Feed emissions fractions must sum to 1 within each herd_id, species_short, cohort_short, and nondemo_productive_phase_id when provided."
+  check_ration_sums(rations_share, ration_scope, "Feed emissions fractions")
+
+  # Check each feed ID and any supplied names within the same ration and phase.
+  for (column in intersect(c("feed_id", "feed_name"), names(rations_share))) {
+    duplicates <- which(
+      duplicated(rations_share, by = c(ration_scope, column)) & has_value(rations_share[[column]])
     )
+    if (length(duplicates)) {
+      cli::cli_abort(
+        "{.arg rations_share} contains duplicated {.arg {column}} within a herd, species, cohort and phase.{validation_rows(rations_share, duplicates)}"
+      )
+    }
   }
 
-  # --- Rations_share key uniqueness -------------------------------------------
-  # Prevent duplicate feed lines within a herd/cohort.
-  # Expected grain: one row per feed per herd_id x species_short x cohort_short.
-  # 1) feed_id must be unique within herd/species/cohort
-  dup_feed_id_rows <- rations_share[
-    duplicated(rations_share[, c(ration_scope, "feed_id"), with = FALSE]) |
-      duplicated(rations_share[, c(ration_scope, "feed_id"), with = FALSE], fromLast = TRUE),
-    c(ration_scope, "feed_id"),
-    with = FALSE
-  ]
-
-  if (nrow(dup_feed_id_rows) > 0) {
-    preview <- utils::head(unique(dup_feed_id_rows), 10)
-    cli::cli_abort(c(
-      "{.arg rations_share} contains duplicated {.arg feed_id} within herd/cohort/species_short.",
-      "i" = "Expected unique rows by: {.val {c(ration_scope, 'feed_id')}}",
-      "i" = "Duplicate keys (first 10):",
-      "x" = paste(utils::capture.output(print(preview)), collapse = "\n")
-    ))
-  }
-
-  # 2) feed_name must be unique within herd/species/cohort
-  dup_feed_name_rows <- rations_share[
-    duplicated(rations_share[, c(ration_scope, "feed_name"), with = FALSE]) |
-      duplicated(rations_share[, c(ration_scope, "feed_name"), with = FALSE], fromLast = TRUE),
-    c(ration_scope, "feed_name"),
-    with = FALSE
-  ]
-
-  if (nrow(dup_feed_name_rows) > 0) {
-    preview <- utils::head(unique(dup_feed_name_rows), 10)
-    cli::cli_abort(c(
-      "{.arg rations_share} contains duplicated {.arg feed_name} within herd/cohort/species_short.",
-      "i" = "Expected unique rows by: {.val {c(ration_scope, 'feed_name')}}",
-      "i" = "Duplicate keys (first 10):",
-      "x" = paste(utils::capture.output(print(preview)), collapse = "\n")
-    ))
-
-  }
   # --- Feed emissions integrity checks ----------------------------------------
   dup_feed_ids <- feed_emissions[
     duplicated(feed_id) | duplicated(feed_id, fromLast = TRUE),
@@ -124,17 +90,16 @@ validate_run_emissions_ration_module_inputs <- function(
 
     cli::cli_abort(c(
       "{.arg feed_emissions$feed_id} must be unique.",
-      "i" = "Duplicated feed_id(s): {.val {dup_feed_ids}}",
+      "i" = "Duplicated feed_id(s): {.val {dup_feed_ids}}{feed_herds(rations_share, dup_feed_ids)}",
       "i" = "Offending rows (first 10):",
       "x" = paste(utils::capture.output(print(preview)), collapse = "\n")
     ))
   }
 
-  # 2) If feed_name is provided, it must be unique (show which ids share a name)
+  # Supplied feed names must be unique in the emission factors.
   if ("feed_name" %in% names(feed_emissions)) {
-
     dup_feed_names <- feed_emissions[
-      !is.na(feed_name) &
+      has_value(feed_name) &
         (duplicated(feed_name) | duplicated(feed_name, fromLast = TRUE)),
       unique(feed_name)
     ]
@@ -149,33 +114,26 @@ validate_run_emissions_ration_module_inputs <- function(
       ][order(-n_ids, feed_name)]
 
       preview <- utils::head(dup_map, 10)
+      affected <- feed_herds(rations_share, feed_emissions[feed_name %in% dup_feed_names, feed_id])
 
       cli::cli_abort(c(
         "{.arg feed_emissions$feed_name} must be unique.",
-        "i" = "Duplicated feed_name(s): {.val {dup_feed_names}}",
+        "i" = "Duplicated feed_name(s): {.val {dup_feed_names}}{affected}",
         "i" = "feed_name -> feed_id mapping (first 10 names):",
         "x" = paste(utils::capture.output(print(preview)), collapse = "\n")
       ))
     }
   }
-  # Cross-check feed_name consistency between rations_share and feed_emissions by feed_id
-  if ("feed_name" %in% names(feed_emissions)) {
-    feed_name_check <- merge(
-      rations_share[, .(feed_id, feed_name)],
-      unique(feed_emissions[, .(feed_id, feed_name)]),
-      by = "feed_id",
-      all.x = TRUE,
-      suffixes = c("_input", "_emissions")
-    )
 
-    mismatched_feed_names <- feed_name_check[
-      is.na(feed_name_emissions) | feed_name_input != feed_name_emissions,
-      unique(feed_id)
-    ]
-
-    if (length(mismatched_feed_names) > 0) {
+  # Compare labels only when both tables provide a name for the same feed ID.
+  if ("feed_name" %in% names(rations_share) && "feed_name" %in% names(feed_emissions)) {
+    ration_names <- as.character(rations_share$feed_name)
+    index <- match(rations_share$feed_id, feed_emissions$feed_id)
+    factor_names <- as.character(feed_emissions$feed_name[index])
+    mismatches <- which(has_value(ration_names) & has_value(factor_names) & ration_names != factor_names)
+    if (length(mismatches)) {
       cli::cli_abort(
-        "feed_id values with missing or mismatched feed_name in {.arg feed_emissions}: {.val {mismatched_feed_names}}"
+        "Found mismatched feed_name for the same feed_id in {.arg rations_share} and {.arg feed_emissions}.{validation_rows(rations_share, mismatches)}"
       )
     }
   }
@@ -187,7 +145,7 @@ validate_run_emissions_ration_module_inputs <- function(
   for (col in emissions_value_cols) {
     x <- feed_emissions[[col]]
     if (!is.numeric(x)) {
-      cli::cli_abort("{.arg {col}} must be a single numeric (scalar). NA is allowed.")
+      cli::cli_abort("{.arg {col}} must be numeric.{feed_herds(rations_share, feed_emissions$feed_id)}")
     }
   }
 }

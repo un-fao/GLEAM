@@ -13,19 +13,8 @@ validate_run_ration_quality_module_inputs <- function(
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
-  if (!data.table::is.data.table(rations_share)) {
-    cli::cli_abort("{.arg rations_share} must be a data.table.")
-  }
-  if (!data.table::is.data.table(feed_params)) {
-    cli::cli_abort("{.arg feed_params} must be a data.table.")
-  }
-
-  if (nrow(rations_share) == 0) {
-    cli::cli_abort("{.arg rations_share} must contain at least one row.")
-  }
-  if (nrow(feed_params) == 0) {
-    cli::cli_abort("{.arg feed_params} must contain at least one row.")
-  }
+  check_data_table(rations_share, "rations_share")
+  check_data_table(feed_params, "feed_params", rations_share)
 
   # --- Required columns validation --------------------------------------------
   required_rations_cols <- c(
@@ -49,11 +38,7 @@ validate_run_ration_quality_module_inputs <- function(
     feed_params, required_feed_cols, "feed_params", "ration_quality", rations_share
   )
   used_feed_params <- feed_params[feed_id %in% rations_share$feed_id]
-  validate_param_range(
-    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
-    "feed_gross_energy"
-  )
-  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
+  validate_used_feed_energy(used_feed_params, rations_share)
 
   # --- Ration share consistency ------------------------------------------------
   ration_group_cols <- c("herd_id", "species_short", "cohort_short")
@@ -61,31 +46,37 @@ validate_run_ration_quality_module_inputs <- function(
     ration_group_cols <- c(ration_group_cols, "nondemo_productive_phase_id")
   }
 
-  ration_sums <- rations_share[
-    ,
-    .(feed_ration_sum = sum(feed_ration_fraction)),
-    by = ration_group_cols
-  ]
-  invalid_ration_sums <- ration_sums[abs(feed_ration_sum - 1) > 1e-6]
-  if (nrow(invalid_ration_sums) > 0) {
-    cli::cli_abort(
-      "Feed rations must sum to 1 within each herd_id, species_short, cohort_short, and nondemo_productive_phase_id when provided."
-    )
-  }
+  check_ration_sums(rations_share, ration_group_cols, "Feed rations")
 
   # --- Feed parameter integrity checks ----------------------------------------
-  if (anyDuplicated(feed_params$feed_id) > 0) {
-    cli::cli_abort("{.arg feed_params$feed_id} must be unique.")
+  duplicate_ids <- unique(feed_params$feed_id[duplicated(feed_params$feed_id)])
+  if (length(duplicate_ids)) {
+    cli::cli_abort("{.arg feed_params$feed_id} must be unique. Duplicates include {.val {duplicate_ids}}.{feed_herds(rations_share, duplicate_ids)}")
   }
-  # nor for the rations_share table (by herd_id, species_short, cohort_short)
   ration_unique_cols <- c(ration_group_cols, "feed_id")
-  if (anyDuplicated(rations_share[, ..ration_unique_cols]) > 0) {
+  duplicates <- which(duplicated(rations_share, by = ration_unique_cols))
+  if (length(duplicates)) {
     cli::cli_abort(
-      "{.arg rations_share$feed_id} must be unique within each herd_id, species_short, cohort_short, and nondemo_productive_phase_id combination when nondemo_productive_phase_id is provided."
+      "{.arg rations_share$feed_id} must be unique within each herd, species, cohort and phase.{validation_rows(rations_share, duplicates)}"
     )
   }
 
   warn_zero_feed_energy(rations_share, used_feed_params, ration_group_cols)
+}
+
+validate_used_feed_energy <- function(feeds, rations) {
+  validate_param_range(feeds$feed_gross_energy, "feed_gross_energy",
+                       row_labels = parameter_row_labels(feeds, rations))
+  validate_parameter_relations(as.list(feeds), "calc_feed_digestibility_fraction", rations = rations)
+}
+
+check_ration_sums <- function(rations, group_cols, description) {
+  check_numeric_column(rations, "feed_ration_fraction")
+  sums <- rations[, .(feed_ration_sum = sum(feed_ration_fraction)), by = group_cols]
+  invalid <- sums[is.na(feed_ration_sum) | abs(feed_ration_sum - 1) > 1e-6]
+  if (nrow(invalid)) {
+    cli::cli_abort("{description} must sum to 1 within each herd, species, cohort and phase.{validation_rows(invalid)}")
+  }
 }
 
 # Warn once per run, even when a feed appears in many herds or phases.

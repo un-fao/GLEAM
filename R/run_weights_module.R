@@ -215,7 +215,7 @@ run_weights_module <- function(
   cohort_level_data[, (weight_columns) := rep(NA_real_, .N)]
   cohort_level_data[
     ,
-    (weight_columns) := calc_cohort_weights(
+    (weight_columns) := with_herd_context(cohort_level_data, .I, calc_cohort_weights(
       species_short = cohort_species[.I],
       cohort_short = cohort_short,
       nondemo_productive_phase_id = cohort_phases$nondemo_productive_phase_id[.I],
@@ -233,7 +233,7 @@ run_weights_module <- function(
       phase2_nondemo_fem_duration_days = if (cohort_short == "FN") phase2_days[.I] else NA_real_,
       phase1_nondemo_mal_duration_days = if (cohort_short == "MN") phase1_days[.I] else NA_real_,
       phase2_nondemo_mal_duration_days = if (cohort_short == "MN") phase2_days[.I] else NA_real_
-    ),
+    )),
     by = .I
   ]
 
@@ -243,13 +243,13 @@ run_weights_module <- function(
     c(
       "live_weight_cohort_average",
       "live_weight_cohort_final"
-    ) := calc_avg_weights(
+    ) := with_herd_context(cohort_level_data, .I, calc_avg_weights(
       cohort_short = cohort_short,
       live_weight_cohort_initial = live_weight_cohort_initial,
       live_weight_cohort_potential_final = live_weight_cohort_potential_final,
       live_weight_cohort_at_slaughter = live_weight_cohort_at_slaughter,
       offtake_rate = offtake_rate
-    ),
+    )),
     by = .I
   ]
 
@@ -257,7 +257,7 @@ run_weights_module <- function(
   cohort_level_data[, daily_weight_gain := rep(NA_real_, .N)]
   cohort_level_data[
     ,
-    daily_weight_gain := {
+    daily_weight_gain := with_herd_context(cohort_level_data, .I, {
       if (nondemographic[.I]) {
         start_weight <- switch(
           cohort_short,
@@ -276,7 +276,7 @@ run_weights_module <- function(
           cohort_duration_days = cohort_duration_days
         )
       }
-    },
+    }),
     by = .I
   ]
 

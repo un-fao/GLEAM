@@ -83,6 +83,7 @@ test_that("the report lists identifier columns first within each input table", {
   expect_identical(head(rules[input_table == "feed_rations", variable], 3L),
     c("herd_id", "species_short", "feed_id"))
   expect_identical(rules[input_table == "feed_params", variable][1L], "feed_id")
+  expect_false("feed_name" %in% rules$variable)
   expect_identical(head(rules[input_table == "herd_level_data", variable], 2L),
     c("herd_id", "species_short"))
 
@@ -103,6 +104,7 @@ test_that("standalone weight and feed reports place identifiers in their input t
     expect_true(all(c("herd_id", "species_short", "feed_id", "cohort_short") %in%
       report[input_table == "feed_rations", variable]))
     expect_true("feed_id" %in% report[input_table == feed_table, variable])
+    expect_false("feed_name" %in% report$variable)
   }
 })
 

@@ -27,8 +27,7 @@ calc_projected_population_size(
 
 - herd_size_total:
 
-  Numeric. Total demographic population size at the start of the year,
-  including all cohorts (# heads)
+  Numeric. Total population size, including all cohorts (# heads).
 
 - fecundity_female:
 
@@ -67,20 +66,22 @@ calc_projected_population_size(
 
 - growth_rate_herd:
 
-  Numeric. Annualized growth rate at which the herd reaches steady state
-  (fraction)
+  Numeric. Annualized growth rate based on the change in total herd size
+  over the final day simulated by
+  [`calc_steady_state_structure()`](https://un-fao.github.io/GLEAM/reference/calc_steady_state_structure.md)
+  (fraction).
 
 - herd_structure:
 
-  Named numeric vector of length 8. Final steady-state share of each of
-  8 sex-age cohorts (`FB`, `FJ`, `FS`, `FA`, `MB`, `MJ`, `MS`, `MA`)
-  (fraction). Shares should sum to 1.
+  Named numeric vector of length 8. Herd shares at the start of the
+  projection, with newborns separate (`FB`, `FJ`, `FS`, `FA`, `MB`,
+  `MJ`, `MS`, `MA`). Shares should sum to 1.
 
 - cohort_share:
 
-  Named numeric vector of length 6. Final steady-state share of 6
-  grouped sex-age cohorts (`FJ`, `FS`, `FA`, `MJ`, `MS`, `MA`, where
-  `FJ = FB + FJ` and `MJ = MB + MJ`) (fraction). Shares should sum to 1.
+  Named numeric vector of length 6. Herd shares at the start of the
+  projection (`FJ`, `FS`, `FA`, `MJ`, `MS`, `MA`), with newborns
+  included in `FJ` and `MJ`. Shares should sum to 1.
 
 - proportion_nondemographic:
 

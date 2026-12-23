@@ -810,6 +810,33 @@ test_that("calc_total_metabolic_energy_req handles chickens", {
   expect_equal(result, 1.5 + 0.3 + 0.4 + 0.7)
 })
 
+test_that("the energy module checks only the ration values each species divides by", {
+  path <- system.file("extdata/run_modules_examples", package = "gleam")
+  cohorts <- data.table::fread(file.path(path, "metabolic_energy_req_input_chrt_data.csv"))[
+    herd_id %in% c(1L, 9L) & cohort_short == "MN"
+  ]
+  herds <- data.table::fread(file.path(path, "metabolic_energy_req_input_hrd_data.csv"))[
+    herd_id %in% c(1L, 9L)
+  ][2:1]
+  # Cattle use gross energy and digestibility. Pigs use metabolizable energy.
+  cohorts[herd_id == 1L, ration_metabolizable_energy := 0]
+  cohorts[herd_id == 9L, `:=`(ration_gross_energy = 0, ration_digestibility_fraction = 0)]
+  result <- run_metabolic_energy_req_module(cohorts, herds, FALSE)
+  expect_true(all(is.finite(result$ration_intake)))
+
+  pigs <- data.table::copy(cohorts)
+  pigs[herd_id == 9L & nondemo_productive_phase_id == 2, ration_metabolizable_energy := 0]
+  expect_error(
+    run_metabolic_energy_req_module(pigs, herds, FALSE),
+    "ration_metabolizable_energy.*herd=9, cohort=MN, non_demographic_phase=2"
+  )
+  cohorts[herd_id == 1L & nondemo_productive_phase_id == 1, ration_digestibility_fraction := 0]
+  expect_error(
+    run_metabolic_energy_req_module(cohorts, herds, FALSE),
+    "ration_digestibility_fraction.*herd=1, cohort=MN, non_demographic_phase=1"
+  )
+})
+
 # ---- test calc_ration_intake ----
 test_that("ration intake requires positive energy density for the denominator used", {
   for (species in gleam_species_ruminants) {

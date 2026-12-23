@@ -17,19 +17,8 @@ validate_run_aggregation_module_inputs <- function(
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   # --- Basic type and structure checks ----------------------------------------
-  if (!data.table::is.data.table(cohort_level_data)) {
-    cli::cli_abort("{.arg cohort_level_data} must be a data.table.")
-  }
-  if (!data.table::is.data.table(allocation_herd_long)) {
-    cli::cli_abort("{.arg allocation_herd_long} must be a data.table.")
-  }
-
-  if (nrow(cohort_level_data) == 0) {
-    cli::cli_abort("{.arg cohort_level_data} must contain at least one row.")
-  }
-  if (nrow(allocation_herd_long) == 0) {
-    cli::cli_abort("{.arg allocation_herd_long} must contain at least one row.")
-  }
+  check_data_table(cohort_level_data, "cohort_level_data", allocation_herd_long)
+  check_data_table(allocation_herd_long, "allocation_herd_long", cohort_level_data)
 
   # --- Required columns: cohort level -----------------------------------------
   required_cohort_cols <- c("herd_id", "species_short", "cohort_short", "cohort_stock_size")
@@ -42,12 +31,8 @@ validate_run_aggregation_module_inputs <- function(
     "herd_id", "species_short", "variable_name",
     "commodity_name", "allocation_share"
   )
-  missing_allocation_cols <- setdiff(required_allocation_cols, names(allocation_herd_long))
-  if (length(missing_allocation_cols) > 0) {
-    cli::cli_abort(
-      "Missing required columns in {.arg allocation_herd_long}: {.val {missing_allocation_cols}}"
-    )
-  }
+  check_required_columns(allocation_herd_long, required_allocation_cols, "allocation_herd_long",
+                         allocation_herd_long$herd_id %||% cohort_level_data$herd_id)
 
   # --- simulation_duration validation -----------------------------------------
   if (!is.numeric(simulation_duration) || length(simulation_duration) != 1L || is.na(simulation_duration)) {
@@ -71,10 +56,10 @@ validate_run_aggregation_module_inputs <- function(
   }
 
   # --- allocation_share bounds ------------------------------------------------
-  if (any(allocation_herd_long$allocation_share < 0, na.rm = TRUE) ||
-      any(allocation_herd_long$allocation_share > 1, na.rm = TRUE)) {
+  invalid <- which(allocation_herd_long$allocation_share < 0 | allocation_herd_long$allocation_share > 1)
+  if (length(invalid)) {
     cli::cli_abort(
-      "{.var allocation_share} in {.arg allocation_herd_long} must be between 0 and 1."
+      "{.var allocation_share} in {.arg allocation_herd_long} must be between 0 and 1.{validation_rows(allocation_herd_long, invalid)}"
     )
   }
 
@@ -107,18 +92,19 @@ validate_run_aggregation_module_inputs <- function(
   missing_keys <- setdiff(cohort_keys, allocation_keys)
   if (length(missing_keys) > 0) {
     cli::cli_abort(
-      "Some (herd_id, species_short) combinations in {.arg cohort_level_data} have no ",
-      "entries in {.arg allocation_herd_long}: {.val {missing_keys}}"
+      "Some (herd_id, species_short) combinations in {.arg cohort_level_data} have no
+      entries in {.arg allocation_herd_long}: {.val {missing_keys}}"
     )
   }
 
   # --- Valid cohort_short values ----------------------------------------------
-  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data")
+  validate_cohort_short_values(cohort_level_data$cohort_short, data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id)
 
   # --- cohort_stock_size non-negative ----------------------------------------
-  if (any(cohort_level_data$cohort_stock_size < 0, na.rm = TRUE)) {
+  invalid <- which(cohort_level_data$cohort_stock_size < 0)
+  if (length(invalid)) {
     cli::cli_abort(
-      "{.var cohort_stock_size} in {.arg cohort_level_data} must be non-negative."
+      "{.var cohort_stock_size} in {.arg cohort_level_data} must be non-negative.{validation_rows(cohort_level_data, invalid)}"
     )
   }
   check_cohort_uniqueness(cohort_level_data, "cohort_level_data")

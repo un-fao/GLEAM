@@ -1,18 +1,13 @@
 #' Run Demographic Herd Module Pipeline
 #'
-#' This function takes herd- and cohort-level demographic inputs and estimates a steady-state
-#' sex–age herd structure compatible with downstream calculations in the Global Livestock
-#' Environmental Assessment Model (GLEAM) computational pipeline [run_gleam()]. 
-#' In addition to cohort population sizes, it derives
-#' population growth rates, and offtake numbers.
-#' The steady state is defined as a constant sex–age cohort structure over time,
-#' with population size potentially growing or declining at a constant rate. 
+#' Estimate the number of animals in each age and sex group, annual herd growth
+#' and offtake from herd- and cohort-level demographic inputs. [run_gleam()]
+#' uses these estimates when the herd structure is unknown.
 #'
 #' @details
-#' The function operates under a \strong{steady-state assumption}: demographic parameters
-#' are constant over time, so the population converges to a stable cohort composition and
-#' a constant annual growth rate. Once this regime is reached, the model
-#' computes cohort population sizes (start/end/average), cohort shares, and offtake totals.
+#' Demographic parameters are constant during the simulation. The model uses
+#' the composition at the stopping day to compute cohort population sizes
+#' (start/end/average), cohort shares, and offtake totals for the assessment.
 #'
 #' A key feature of this implementation is that it applies demography at a \strong{daily}
 #' resolution. Annual mortality and offtake inputs are converted into daily hazards and
@@ -99,21 +94,31 @@
 #'   \item Computes daily probabilities of death, offtake, and survival from the hazards.
 #' }
 #'
-#' ## Steady state
+#' ## When the simulation stops
 #'
-#' Under constant parameters, the cohort structure converges to a stable composition and a
-#' stable population growth rate. This function seeks that steady state by
-#' iterating the demographic system (see \code{\link{calc_steady_state_structure}}) starting from \code{initial_herd_structure} until changes 
-#' in cohort-specific growth rates of sex–age cohort proportions (\eqn{\lambda}) fall below \code{min_lambda_change},
-#' or until \code{max_simulation_years} is reached.
+#' The simulation starts with 100 juveniles, 50 sub-adults and 30 adults of
+#' each sex. From day 365, it compares each cohort's share of the herd with
+#' its value 365 days earlier. It stops when all six shares have changed by
+#' at most 0.1 percentage points. Slowly changing shares may still depend
+#' on the starting counts.
+#'
+#' If the female population declines at least as fast as a non-empty male
+#' cohort loses animals, the simulation can also stop when the three female
+#' age groups, as shares of all females, meet the same yearly threshold.
+#' In this case the module warns that male shares may keep changing, even
+#' if all six shares pass the whole-herd check. If neither check passes in
+#' 100 simulated years, the module warns and returns the latest composition.
+#' Both warnings identify the herd.
+#'
+#' See [calc_steady_state_structure()] for the daily calculations and
+#' options for custom starting counts and tolerance.
 #'
 #' ## Projection of population size
 #' 
-#' The steady-state solution obtained here provides:
+#' The estimated herd structure provides:
 #' \itemize{
 #'   \item cohort shares used to scale herd-level population sizes,
-#'   \item a stable annual herd growth rate,
-#'   \item internally consistent death, offtake, and survival probabilities.
+#'   \item an annualized growth rate based on the change in total stock over the final day.
 #' }
 #'
 #' These outputs are subsequently used to project one year of population dynamics 
@@ -159,20 +164,15 @@
 #'     eggs laid for reproduction, calculated as the number of chicks hatched divided by
 #'     the number of eggs laid for reproduction (fraction).}
 #'     \item{`birth_fraction_female`}{Numeric. Female birth fraction, defined as the probability that a newborn offspring is female (fraction). Can be calculated  as the number of female offspring born divided by the total number of offspring born.}
-#'     \item{`herd_size_total`}{Numeric. Total demographic population size at the start
-#'     of the year, including all cohorts (# heads)}
+#'     \item{`herd_size_total`}{Numeric. Total population size, including all cohorts (# heads).}
 #'     \item{`prop_nondemo_mal_juv`}{Numeric. Fraction of male juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
 #'     \item{`prop_nondemo_fem_juv`}{Numeric. Fraction of female juveniles diverted into the non-demographic stream at the moment they transition to the next age class (fraction).}
 #'   }
-#' @param initial_herd_structure Named numeric vector of length 6. Initial number of individuals in each of the 6 sex-age cohorts used 
-#' to bootstrap the steady-state simulation (# heads).These values are used as starting points for the iterative simulation and 
-#' do not affect the final steady-state results (only convergence speed). Default is `c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30)`. 
-#' @param max_simulation_years Numeric. Maximum number of years to simulate (years). Defaults to `100`.
-#' @param min_lambda_change Numeric. Convergence threshold for changes in cohort-specific growth rates of sex–age cohort proportions (lambda).
-#' Iterations of the herd simulation stop when the absolute change in lambda between successive iterations falls below this threshold. Defaults to `1e-9`.
 #' @param show_indicator Logical. Whether to display progress indicators during simulation.
 #'   Defaults to `TRUE`.
-#' @param simulation_duration Numeric. Length of the assessment period (days).
+#' @param simulation_duration Numeric. Length of the assessment period for
+#'   offtake (days). The stopping rules for herd composition are independent
+#'   of this period.
 #'
 #' @param validate_inputs Controls input validation (default \code{TRUE}).
 #'   Set to \code{FALSE} to skip input validation. This is not recommended,
@@ -186,7 +186,9 @@
 #'       `cohort_level_data` columns plus the following simulation results:
 #'       \describe{
 #'         \item{`cohort_stock_size_unscaled`}{Numeric. Average population size of the assessed cohort, not scaled to the total livestock population (herd_size_total) (# heads).}
-#'         \item{`cohort_stock_size_scaled`}{Numeric. Average population size of the assessed cohort, scaled to the total livestock population (herd_size_total) (# heads).}
+#'         \item{`cohort_stock_size_scaled`}{Numeric. Number of animals in the cohort
+#'         at the start of the assessment, calculated by multiplying its share on the
+#'         final simulated day by `herd_size_total` (# heads).}
 #'         \item{`offtake_heads_unscaled`}{Numeric. Total number of animals removed from
 #'         each cohort over the full 365-day simulation horizon, not scaled to the
 #'         cohort population at the start of the assessment (# heads).}
@@ -205,7 +207,7 @@
 #'     \item{`herd_level_results`}{A `data.table` with one row per herd containing all original
 #'       `herd_level_data` columns plus the following herd-level simulation results:
 #'       \describe{
-#'         \item{`growth_rate_herd`}{Numeric. Annualized growth rate at which the herd size reaches steady state (fraction).}
+#'         \item{`growth_rate_herd`}{Numeric. Annualized growth rate based on the change in total stock over the final simulated day (fraction).}
 #'       }
 #'     }
 #'   }
@@ -244,9 +246,6 @@
 run_demographic_herd_module <- function(
     cohort_level_data,
     herd_level_data,
-    initial_herd_structure = c(FJ = 100, FS = 50, FA = 30, MJ = 100, MS = 50, MA = 30),
-    max_simulation_years = 100,
-    min_lambda_change = 1e-9,
     show_indicator = TRUE,
     simulation_duration = 365,
     validate_inputs = TRUE
@@ -300,11 +299,11 @@ run_demographic_herd_module <- function(
 
     # Calculate fecundity rates (herd-level)
     # Fecundity rates represent the daily number of births per adult female
-    fecundity_result <- calc_fecundity_rates(
+    fecundity_result <- with_herd_context(herd_params, 1L, calc_fecundity_rates(
       reproductive_rate = herd_params$reproductive_rate,
       offspring_per_reproductive_event = herd_params$offspring_per_reproductive_event,
       birth_fraction_female = herd_params$birth_fraction_female
-    )
+    ))
 
     fecundity_female <- fecundity_result$fecundity_female
     fecundity_male <- fecundity_result$fecundity_male
@@ -320,29 +319,33 @@ run_demographic_herd_module <- function(
 
     # Calculate transition probabilities
     # Converts annual rates to daily probabilities for death, offtake, survival, and growth
-    transition_result <- calc_transition_probabilities(
+    transition_result <- with_herd_context(herd_params, 1L, calc_transition_probabilities(
       cohort_duration_days = duration_vec,
       offtake_rate = offtake_rate_vec,
       death_rate = death_rate_vec
-    )
+    ))
 
     # Simulate steady-state population structure
-    # Runs iterative simulation until population growth rates stabilize
-    structure_result <- calc_steady_state_structure(
-      initial_herd_structure = initial_herd_structure,
-      max_simulation_years = max_simulation_years,
-      min_lambda_change = min_lambda_change,
-      fecundity_female = fecundity_female,
-      fecundity_male = fecundity_male,
-      probability_death = transition_result$probability_death,
-      probability_offtake = transition_result$probability_offtake,
-      probability_growth = transition_result$probability_growth,
-      proportion_nondemographic = proportion_nondemographic
+    # Advance day by day until cohort shares are within the tolerance of their values a year earlier.
+    # Warnings are re-raised with the herd they refer to.
+    structure_result <- withCallingHandlers(
+      with_herd_context(herd_params, 1L, calc_steady_state_structure(
+        fecundity_female = fecundity_female,
+        fecundity_male = fecundity_male,
+        probability_death = transition_result$probability_death,
+        probability_offtake = transition_result$probability_offtake,
+        probability_growth = transition_result$probability_growth,
+        proportion_nondemographic = proportion_nondemographic
+      )),
+      warning = function(condition) {
+        warning(paste0("Herd ", current_herd_id, ": ", conditionMessage(condition)), call. = FALSE)
+        invokeRestart("muffleWarning")
+      }
     )
 
     # Project one year of population dynamics
     # Simulates a full year (366 days) under steady-state conditions
-    popsize_result <- calc_projected_population_size(
+    popsize_result <- with_herd_context(herd_params, 1L, calc_projected_population_size(
       herd_size_total = herd_params$herd_size_total,
       fecundity_female = fecundity_female,
       fecundity_male = fecundity_male,
@@ -353,16 +356,16 @@ run_demographic_herd_module <- function(
       herd_structure = structure_result$herd_structure,
       cohort_share = structure_result$cohort_share,
       proportion_nondemographic = proportion_nondemographic
-    )
+    ))
 
     # Calculate offtake summary statistics
-    offtake_result <- calc_summary_offtake(
+    offtake_result <- with_herd_context(herd_params, 1L, calc_summary_offtake(
       cohort_stock_start = popsize_result$cohort_stock_start,
       cohort_stock_end_projected = popsize_result$cohort_stock_end_projected,
       cohort_stock_average = popsize_result$cohort_stock_average,
       cohort_offtake_heads = popsize_result$cohort_offtake_heads,
       simulation_duration = simulation_duration
-    )
+    ))
     
     
 

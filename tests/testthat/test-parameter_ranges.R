@@ -104,14 +104,27 @@ test_that("non-demographic fibre calculations require finite non-negative yield"
   }
 })
 
-test_that("active cohort durations must exceed one day", {
-  expect_no_error(validate_param_range(c(1.01, 8000), "cohort_duration_days"))
-  expect_error(validate_param_range(1, "cohort_duration_days"), "cohort_duration_days.*out of range")
-  expect_error(
-    validate_param_range(1, "cohort_duration_days", cohort_filter = "FN",
-                         input_layout_filter = "nondemographic"),
-    "cohort_duration_days.*out of range"
-  )
+test_that("demographic cohort durations range from 2 to 8000 days inclusive", {
+  expect_no_error(validate_param_range(c(2, 8000), "cohort_duration_days"))
+  for (days in c(1, 1.01, 8001)) {
+    expect_error(validate_param_range(days, "cohort_duration_days"), "cohort_duration_days.*out of range")
+  }
+})
+
+test_that("active non-demographic phases accept finite durations over one day", {
+  for (cohort in c("FN", "MN")) {
+    expect_no_error(validate_param_range(
+      c(1.01, 2, 8000, 8001), "cohort_duration_days",
+      cohort_filter = cohort, input_layout_filter = "nondemographic"
+    ))
+    for (days in c(1, Inf)) {
+      expect_error(
+        validate_param_range(days, "cohort_duration_days",
+                             cohort_filter = cohort, input_layout_filter = "nondemographic"),
+        "cohort_duration_days.*out of range"
+      )
+    }
+  }
 })
 
 test_that("bounds on dependency rows keep their independent range scope", {

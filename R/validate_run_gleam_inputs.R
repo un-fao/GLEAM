@@ -76,37 +76,33 @@ validate_run_gleam_inputs <- function(
   }
 
   # --- Direct input tables must be provided (non-null, data.frame) -------------
-  if (is.null(cohort_level_data) || !is.data.frame(cohort_level_data)) {
-    cli::cli_abort("{.arg cohort_level_data} must be a data frame (e.g. data.table).")
+  check_frame <- function(data, arg_name, related = cohort_level_data) {
+    if (!is.data.frame(data)) {
+      ids <- if (is.data.frame(related)) related$herd_id
+      cli::cli_abort("{.arg {arg_name}} must be a data frame (e.g. data.table).{herd_suffix(ids)}")
+    }
   }
-  if (is.null(herd_level_data) || !is.data.frame(herd_level_data)) {
-    cli::cli_abort("{.arg herd_level_data} must be a data frame (e.g. data.table).")
-  }
-  if (is.null(feed_rations) || !is.data.frame(feed_rations)) {
-    cli::cli_abort("{.arg feed_rations} must be a data frame (e.g. data.table).")
-  }
-  if (is.null(feed_params) || !is.data.frame(feed_params)) {
-    cli::cli_abort("{.arg feed_params} must be a data frame (e.g. data.table).")
-  }
-  if (is.null(feed_emissions) || !is.data.frame(feed_emissions)) {
-    cli::cli_abort("{.arg feed_emissions} must be a data frame (e.g. data.table).")
-  }
-  if (is.null(manure_management_system_fraction) || !is.data.frame(manure_management_system_fraction)) {
-    cli::cli_abort("{.arg manure_management_system_fraction} must be a data frame (e.g. data.table).")
-  }
-  if (is.null(manure_management_system_factors) || !is.data.frame(manure_management_system_factors)) {
-    cli::cli_abort("{.arg manure_management_system_factors} must be a data frame (e.g. data.table).")
-  }
+  check_frame(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_frame(herd_level_data, "herd_level_data")
+  check_frame(feed_rations, "feed_rations")
+  check_frame(feed_params, "feed_params", feed_rations)
+  check_frame(feed_emissions, "feed_emissions", feed_rations)
+  check_frame(manure_management_system_fraction, "manure_management_system_fraction")
+  check_frame(manure_management_system_factors, "manure_management_system_factors")
 
   # --- Required columns in cohort_level_data ----------------------------------
   required_cohort_cols <- c("herd_id", "species_short", "cohort_short")
   missing_cohort_cols <- setdiff(required_cohort_cols, names(cohort_level_data))
   if (length(missing_cohort_cols) > 0L) {
+    ids <- cohort_level_data$herd_id %||% herd_level_data$herd_id
     cli::cli_abort(
       "Missing required columns in {.arg cohort_level_data}: {.val {missing_cohort_cols}}.
-      {.var species_short} (e.g. CTL, BFL, SHP) must be present for each cohort."
+      {.var species_short} (e.g. CTL, BFL, SHP) must be present for each cohort.{herd_suffix(ids)}"
     )
   }
+  check_required_columns(herd_level_data, "herd_id", "herd_level_data", cohort_level_data$herd_id)
+  check_required_columns(feed_rations, c(required_cohort_cols, "feed_id"), "feed_rations",
+                         feed_rations$herd_id %||% cohort_level_data$herd_id)
 
   # --- Non-demographic cohort presence must match positive diversion props ----
   if (!has_herd_structure &&
@@ -205,9 +201,14 @@ validate_run_gleam_inputs <- function(
     if (is.null(data) || !is.data.frame(data)) return(invisible(NULL))
     provided_calc <- intersect(blocklist, names(data))
     if (length(provided_calc) > 0L) {
+      affected <- if ("herd_id" %in% names(data)) {
+        herd_suffix(data$herd_id)
+      } else {
+        feed_herds(feed_rations, data$feed_id)
+      }
       cli::cli_abort(
         "Do not provide these variables in {.var {source_name}}: {.val {provided_calc}}.
-        GLEAM calculates them; they are not expected as inputs."
+        GLEAM calculates them internally.{affected}"
       )
     }
   }
@@ -304,9 +305,5 @@ validate_run_gleam_inputs <- function(
     )
   }
   used_feed_params <- data.table::as.data.table(feed_params)[feed_id %in% feed_rations$feed_id]
-  validate_param_range(
-    stats::setNames(used_feed_params$feed_gross_energy, used_feed_params$feed_id),
-    "feed_gross_energy"
-  )
-  validate_parameter_relations(as.list(used_feed_params), "calc_feed_digestibility_fraction")
+  validate_used_feed_energy(used_feed_params, feed_rations)
 }

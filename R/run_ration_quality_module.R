@@ -207,12 +207,12 @@ run_ration_quality_module <- function(
       "feed_digestibility_fraction_ruminant",
       "feed_digestibility_fraction_pigs",
       "feed_digestibility_fraction_chicken"
-    ) := calc_feed_digestibility_fraction(
+    ) := with_herd_context(feed_params, .I, calc_feed_digestibility_fraction(
       feed_digestible_energy_ruminant = feed_parameters$feed_digestible_energy_ruminant[.I],
       feed_digestible_energy_pigs = feed_parameters$feed_digestible_energy_pigs[.I],
       feed_metabolizable_energy_chicken = feed_parameters$feed_metabolizable_energy_chicken[.I],
       feed_gross_energy = feed_parameters$feed_gross_energy[.I]
-    ),
+    ), rations = rations_share),
     by = .I
   ]
   # --- Step 4: Merge ration shares with feed parameters ----------------------
@@ -234,67 +234,67 @@ run_ration_quality_module <- function(
   # --- Step 5: Calculate cohort feed contributions ---------------------------
   rations_detailed[
     ,
-    ration_gross_energy := calc_ration_gross_energy(
+    ration_gross_energy := with_herd_context(rations_detailed, .I, calc_ration_gross_energy(
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_gross_energy = ration_parameters$feed_gross_energy[.I]
-    ),
+    )),
     by = .I
   ]
 
   # Calculate nitrogen contribution
   rations_detailed[
     ,
-    ration_nitrogen := calc_ration_nitrogen_content(
+    ration_nitrogen := with_herd_context(rations_detailed, .I, calc_ration_nitrogen_content(
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_nitrogen_content = ration_parameters$feed_nitrogen_content[.I]
-    ),
+    )),
     by = .I
   ]
 
   # Calculate digestibility fraction
   rations_detailed[
     ,
-    ration_digestibility_fraction := calc_ration_digestibility(
+    ration_digestibility_fraction := with_herd_context(rations_detailed, .I, calc_ration_digestibility(
       species_short = species_short,
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_digestibility_fraction_ruminant = feed_digestibility_fraction_ruminant,
       feed_digestibility_fraction_pigs = feed_digestibility_fraction_pigs,
       feed_digestibility_fraction_chicken = feed_digestibility_fraction_chicken
-    ),
+    )),
     by = .I
   ]
 
   # Calculate metabolizable energy contribution
   rations_detailed[
     ,
-    ration_metabolizable_energy := calc_ration_metabolizable_energy(
+    ration_metabolizable_energy := with_herd_context(rations_detailed, .I, calc_ration_metabolizable_energy(
       species_short = species_short,
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_metabolizable_energy_ruminant = ration_parameters$feed_metabolizable_energy_ruminant[.I],
       feed_metabolizable_energy_pigs = ration_parameters$feed_metabolizable_energy_pigs[.I],
       feed_metabolizable_energy_chicken = ration_parameters$feed_metabolizable_energy_chicken[.I]
-    ),
+    )),
     by = .I
   ]
 
   # Calculate urinary energy fraction
   rations_detailed[
     ,
-    ration_urinary_energy_fraction := calc_ration_urinary_energy_fraction(
+    ration_urinary_energy_fraction := with_herd_context(rations_detailed, .I, calc_ration_urinary_energy_fraction(
       species_short = species_short,
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_urinary_energy_ruminant = ration_parameters$feed_urinary_energy_ruminant[.I],
       feed_urinary_energy_pigs = ration_parameters$feed_urinary_energy_pigs[.I]
-    ),
+    )),
     by = .I
   ]
 
   rations_detailed[
     ,
-    ration_ash := calc_ration_ash(
+    ration_ash := with_herd_context(rations_detailed, .I, calc_ration_ash(
       feed_ration_fraction = ration_parameters$feed_ration_fraction[.I],
       feed_ash = ration_parameters$feed_ash[.I]
-    ),
+    )),
     by = .I
   ]
 

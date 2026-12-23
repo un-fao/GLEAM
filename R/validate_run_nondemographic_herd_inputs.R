@@ -13,8 +13,8 @@ validate_run_nondemographic_herd_module_inputs <- function(
     herd_level_data
 ) {
   if (!validation_enabled()) return(invisible(NULL))
-  check_data_table(cohort_level_data, "cohort_level_data")
-  check_data_table(herd_level_data, "herd_level_data")
+  check_data_table(cohort_level_data, "cohort_level_data", herd_level_data)
+  check_data_table(herd_level_data, "herd_level_data", cohort_level_data)
 
   required_cohort_cols <- c(
     "herd_id", "cohort_short", "nondemo_productive_phase_id", "death_rate"
@@ -26,8 +26,10 @@ validate_run_nondemographic_herd_module_inputs <- function(
     "rest_between_nondemo_cycles_duration"
   )
 
-  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data")
-  check_required_columns(herd_level_data, required_herd_cols, "herd_level_data")
+  check_required_columns(cohort_level_data, required_cohort_cols, "cohort_level_data",
+                         cohort_level_data$herd_id %||% herd_level_data$herd_id)
+  check_required_columns(herd_level_data, required_herd_cols, "herd_level_data",
+                         herd_level_data$herd_id %||% cohort_level_data$herd_id)
 
   numeric_herd_cols <- c(
     annual_entrant_cols,
@@ -35,18 +37,18 @@ validate_run_nondemographic_herd_module_inputs <- function(
   )
 
   if (!is.numeric(cohort_level_data$death_rate)) {
-    cli::cli_abort("{.arg cohort_level_data$death_rate} must be numeric.")
+    cli::cli_abort("{.arg cohort_level_data$death_rate} must be numeric.{herd_suffix(cohort_level_data$herd_id)}")
   }
 
   for (col_name in numeric_herd_cols) {
     if (!is.numeric(herd_level_data[[col_name]])) {
-      cli::cli_abort("{.arg herd_level_data${col_name}} must be numeric.")
+      cli::cli_abort("{.arg herd_level_data${col_name}} must be numeric.{herd_suffix(herd_level_data$herd_id)}")
     }
   }
 
   validate_cohort_short_values(
     cohort_level_data$cohort_short,
-    data_arg = "cohort_level_data"
+    data_arg = "cohort_level_data", herd_ids = cohort_level_data$herd_id
   )
   invalid_nondemographic_cohorts <- setdiff(
     unique(cohort_level_data$cohort_short),
@@ -55,7 +57,7 @@ validate_run_nondemographic_herd_module_inputs <- function(
   if (length(invalid_nondemographic_cohorts) > 0) {
     cli::cli_abort(
       "Invalid {.var cohort_short} values in {.arg cohort_level_data}: {.val {invalid_nondemographic_cohorts}}.
-      Non-demographic inputs must use only {.val {c('FN', 'MN')}}."
+      Non-demographic inputs must use only {.val {c('FN', 'MN')}}.{validation_rows(cohort_level_data[cohort_short %in% invalid_nondemographic_cohorts])}"
     )
   }
   check_nondemographic_phase_completeness(
@@ -71,9 +73,9 @@ validate_run_nondemographic_herd_module_inputs <- function(
     "herd_level_data"
   )
   herd_labels <- parameter_row_labels(herd_level_data)
-  for (col_name in annual_entrant_cols) {
-    entrants <- stats::setNames(herd_level_data[[col_name]], herd_labels)
-    validate_param_range(entrants[!is.na(entrants)], col_name)
+  for (col_name in numeric_herd_cols) {
+    values <- stats::setNames(herd_level_data[[col_name]], herd_labels)
+    validate_param_range(values[!is.na(values)], col_name)
   }
 
   supplied <- intersect(
@@ -92,12 +94,12 @@ validate_run_nondemographic_herd_module_inputs <- function(
   for (column in supplied) {
     values <- herd_level_data[[column]]
     if (!is.numeric(values) && any(!is.na(values))) {
-      cli::cli_abort("{.arg herd_level_data${column}} must be numeric.")
+      cli::cli_abort("{.arg herd_level_data${column}} must be numeric.{herd_suffix(herd_level_data$herd_id[!is.na(values)])}")
     }
   }
   durations <- cohort_level_data[["cohort_duration_days"]]
   if (!is.null(durations) && !is.numeric(durations) && any(!is.na(durations))) {
-    cli::cli_abort("{.arg cohort_duration_days} must be numeric.")
+    cli::cli_abort("{.arg cohort_duration_days} must be numeric.{validation_rows(cohort_level_data, which(!is.na(durations)))}")
   }
   cohorts <- cohort_level_data[, .(herd_id, cohort_short, nondemo_productive_phase_id)]
   check_nondemographic_phase2_rows(cohorts, herd_level_data)

@@ -65,7 +65,7 @@ sex–age cohort structure over time, with population size potentially growing o
 
 
 <dl><dt id="arg-herd-size-total">herd_size_total<a class="anchor" aria-label="anchor" href="#arg-herd-size-total"></a></dt>
-<dd><p>Numeric. Total demographic population size at the start of the year, including all cohorts (# heads)</p></dd>
+<dd><p>Numeric. Total population size, including all cohorts (# heads).</p></dd>
 
 
 <dt id="arg-fecundity-female">fecundity_female<a class="anchor" aria-label="anchor" href="#arg-fecundity-female"></a></dt>
@@ -92,15 +92,20 @@ sex–age cohort structure over time, with population size potentially growing o
 
 
 <dt id="arg-growth-rate-herd">growth_rate_herd<a class="anchor" aria-label="anchor" href="#arg-growth-rate-herd"></a></dt>
-<dd><p>Numeric. Annualized growth rate at which the herd reaches steady state (fraction)</p></dd>
+<dd><p>Numeric. Annualized growth rate based on the change in
+total herd size over the final day simulated by <code><a href="calc_steady_state_structure.html">calc_steady_state_structure()</a></code> (fraction).</p></dd>
 
 
 <dt id="arg-herd-structure">herd_structure<a class="anchor" aria-label="anchor" href="#arg-herd-structure"></a></dt>
-<dd><p>Named numeric vector of length 8. Final steady-state share of each of 8 sex-age cohorts (<code>FB</code>, <code>FJ</code>, <code>FS</code>, <code>FA</code>, <code>MB</code>, <code>MJ</code>, <code>MS</code>, <code>MA</code>) (fraction). Shares should sum to 1.</p></dd>
+<dd><p>Named numeric vector of length 8. Herd shares at the start of
+the projection, with newborns separate (<code>FB</code>, <code>FJ</code>, <code>FS</code>, <code>FA</code>, <code>MB</code>, <code>MJ</code>, <code>MS</code>, <code>MA</code>).
+Shares should sum to 1.</p></dd>
 
 
 <dt id="arg-cohort-share">cohort_share<a class="anchor" aria-label="anchor" href="#arg-cohort-share"></a></dt>
-<dd><p>Named numeric vector of length 6. Final steady-state share of 6 grouped sex-age cohorts  (<code>FJ</code>, <code>FS</code>, <code>FA</code>, <code>MJ</code>, <code>MS</code>, <code>MA</code>, where <code>FJ = FB + FJ</code> and <code>MJ = MB + MJ</code>) (fraction). Shares should sum to 1.</p></dd>
+<dd><p>Named numeric vector of length 6. Herd shares at the start of
+the projection (<code>FJ</code>, <code>FS</code>, <code>FA</code>, <code>MJ</code>, <code>MS</code>, <code>MA</code>), with newborns included in
+<code>FJ</code> and <code>MJ</code>. Shares should sum to 1.</p></dd>
 
 
 <dt id="arg-proportion-nondemographic">proportion_nondemographic<a class="anchor" aria-label="anchor" href="#arg-proportion-nondemographic"></a></dt>
