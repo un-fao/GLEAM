@@ -333,6 +333,9 @@ With `emissions_scope = "direct"`, GLEAM skips feed production emissions
 (step 8). You can also skip step 3 by [supplying ration quality in the cohort table](#input-data).
 
 For either scope, `emission_factors_only = TRUE` skips steps 9 to 11.
+You can omit inputs used only in those steps, such as standard milk composition
+and carcass dressing fraction. Milk yield may still be needed to calculate
+energy requirements and nitrogen retention.
 
 Each module validates its inputs before execution, checking for required
 columns, valid value ranges, and consistency across data tables. This ensures
@@ -419,11 +422,17 @@ omit both `feed_rations` and `feed_params` if `cohort_level_data` contains
 all six ration quality columns for each cohort and productive phase. These are
 `ration_gross_energy`, `ration_metabolizable_energy`, `ration_nitrogen`,
 `ration_digestibility_fraction`, `ration_urinary_energy_fraction` and `ration_ash`.
+For each supplied ration, metabolizable energy must be at most gross energy,
+and the digestibility fraction must be greater than 0 and at most 1.
 
 ## cohort_level_data
 
 A `data.table` with one row per herd and demographic cohort, or per herd,
 non-demographic cohort and productive phase.
+
+Demographic simulation requires all six demographic cohorts. With a supplied
+structure, totals cover only the cohorts you include. Before reporting a
+whole-herd total, check that every intended cohort is present.
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -454,14 +463,15 @@ for the full list.
 
 ## feed_rations
 
-A `data.table` with one row per herd × cohort × feed component.
+A `data.table` with one row per herd, cohort, productive phase and feed component.
 
 | Column | Type | Description |
 |--------|------|-------------|
 | `herd_id` | Character | Unique herd identifier |
 | `cohort_short` | Character | Cohort code |
+| `nondemo_productive_phase_id` | Numeric | Required for FN and MN. Use `NA` for demographic cohorts or omit this column if all rations are demographic. |
 | `feed_id` | Character | Unique feed component identifier |
-| `feed_ration_fraction` | Numeric | Share of this feed in the total ration dry matter (fraction); must sum to 1 per herd × cohort |
+| `feed_ration_fraction` | Numeric | Share of this feed in total ration dry matter. Shares must sum to 1 per herd, cohort and phase. |
 
 ## feed_params
 

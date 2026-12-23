@@ -162,7 +162,10 @@ simulation step is skipped. If <code>FALSE</code>, herd structure is first
 generated from <code>cohort_level_data</code> and <code>herd_level_data</code> using
 <code><a href="run_all_herd_module.html">run_all_herd_module</a></code>, which can run the demographic herd
 module, the non-demographic herd module, or both depending on
-<code>run_demographic</code> and <code>run_nondemographic</code>.</p></dd>
+<code>run_demographic</code> and <code>run_nondemographic</code>.
+Demographic simulation requires all six demographic cohorts. With a
+supplied structure, totals cover only the rows you provide. Check that
+each herd includes every cohort you intend to count.</p></dd>
 
 
 <dt id="arg-run-demographic">run_demographic<a class="anchor" aria-label="anchor" href="#arg-run-demographic"></a></dt>
@@ -465,6 +468,11 @@ the production stage of the animals. Supported values include:</p><ul><li><p><co
 <li><p><code>MN</code>: non-demographic males</p></li>
 </ul></dd>
 
+<dt>nondemo_productive_phase_id</dt>
+<dd><p>Numeric. Required for <code>FN</code> and
+<code>MN</code> rations. Use <code>NA</code> for demographic cohorts or omit this
+column when all rations are demographic.</p></dd>
+
 <dt>feed_id</dt>
 <dd><p>Character. Unique identifier for the feed component, used
 to join feed ration data with feed parameter tables.</p></dd>
@@ -723,7 +731,11 @@ the <code>feed_emissions</code> table.</p></li>
 <dt id="arg-emission-factors-only">emission_factors_only<a class="anchor" aria-label="anchor" href="#arg-emission-factors-only"></a></dt>
 <dd><p>Logical. Set to <code>TRUE</code> to stop after
 calculating emission factors for the selected scope. The default
-(<code>FALSE</code>) also runs production, allocation and aggregation.</p></dd>
+(<code>FALSE</code>) also runs production, allocation and aggregation.
+When <code>TRUE</code>, you may omit inputs used only by those three modules,
+such as standard milk composition and carcass dressing fraction.
+Supply milk yield and composition where the energy and nitrogen
+calculations require them.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -1132,7 +1144,9 @@ productive phase. For <code>emissions_scope = "direct"</code>, you can instead
 supply six columns in <code>cohort_level_data</code> and omit both feed tables.
 These columns are <code>ration_gross_energy</code>, <code>ration_metabolizable_energy</code>,
 <code>ration_nitrogen</code>, <code>ration_digestibility_fraction</code>,
-<code>ration_urinary_energy_fraction</code> and <code>ration_ash</code>.</p>
+<code>ration_urinary_energy_fraction</code> and <code>ration_ash</code>.
+For each supplied ration, metabolizable energy must be at most gross
+energy, and the digestibility fraction must be greater than 0 and at most 1.</p>
 <div class="section">
 <h3 id="pipeline-sequence">Pipeline sequence<a class="anchor" aria-label="anchor" href="#pipeline-sequence"></a></h3>
 
@@ -1341,7 +1355,7 @@ preparing inputs for the selected species, cohorts, and herd workflow.</p>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="va">path_run_modules_examples</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata/run_modules_examples"</span>, package <span class="op">=</span> <span class="st">"gleam"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cohort_dt</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">fread</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">path_run_modules_examples</span>, <span class="st">"emissions_direct_input_chrt_structure_ration_quality_data.csv"</span></span></span>
+<span class="r-in"><span>  <span class="va">path_run_modules_examples</span>, <span class="st">"emissions_direct_input_chrt_structure_quality_data.csv"</span></span></span>
 <span class="r-in"><span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">herd_dt</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/fread.html" class="external-link">fread</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">path_run_modules_examples</span>, <span class="st">"emissions_direct_input_hrd_data.csv"</span></span></span>

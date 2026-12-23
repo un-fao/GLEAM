@@ -123,6 +123,11 @@ validate_run_gleam_inputs <- function(
   if (!use_primary_ration_quality) {
     check_required_columns(feed_rations, c(required_cohort_cols, "feed_id"), "feed_rations",
                            feed_rations$herd_id %||% cohort_level_data$herd_id)
+    phase_rows <- feed_rations$cohort_short %in% c("FN", "MN")
+    if (any(phase_rows)) {
+      check_required_columns(feed_rations, "nondemo_productive_phase_id", "feed_rations",
+                             feed_rations$herd_id[phase_rows])
+    }
   }
 
   if (direct_only) {

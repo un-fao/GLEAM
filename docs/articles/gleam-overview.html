@@ -738,7 +738,10 @@ commodity</td>
 <p>With <code>emissions_scope = "direct"</code>, GLEAM skips feed
 production emissions (step 8). You can also skip step 3 by <a href="#input-data">supplying ration quality in the cohort table</a>.</p>
 <p>For either scope, <code>emission_factors_only = TRUE</code> skips
-steps 9 to 11.</p>
+steps 9 to 11. You can omit inputs used only in those steps, such as
+standard milk composition and carcass dressing fraction. Milk yield may
+still be needed to calculate energy requirements and nitrogen
+retention.</p>
 <p>Each module validates its inputs before execution, checking for
 required columns, valid value ranges, and consistency across data
 tables. This ensures that errors are caught early and do not propagate
@@ -820,13 +823,19 @@ for each cohort and productive phase. These are
 <code>ration_gross_energy</code>,
 <code>ration_metabolizable_energy</code>, <code>ration_nitrogen</code>,
 <code>ration_digestibility_fraction</code>,
-<code>ration_urinary_energy_fraction</code> and
-<code>ration_ash</code>.</p>
+<code>ration_urinary_energy_fraction</code> and <code>ration_ash</code>.
+For each supplied ration, metabolizable energy must be at most gross
+energy, and the digestibility fraction must be greater than 0 and at
+most 1.</p>
 <div class="section level3">
 <h3 id="cohort_level_data">cohort_level_data<a class="anchor" aria-label="anchor" href="#cohort_level_data"></a>
 </h3>
 <p>A <code>data.table</code> with one row per herd and demographic
 cohort, or per herd, non-demographic cohort and productive phase.</p>
+<p>Demographic simulation requires all six demographic cohorts. With a
+supplied structure, totals cover only the cohorts you include. Before
+reporting a whole-herd total, check that every intended cohort is
+present.</p>
 <table class="table">
 <colgroup>
 <col width="29%">
@@ -922,8 +931,8 @@ list.</p>
 <div class="section level3">
 <h3 id="feed_rations">feed_rations<a class="anchor" aria-label="anchor" href="#feed_rations"></a>
 </h3>
-<p>A <code>data.table</code> with one row per herd × cohort × feed
-component.</p>
+<p>A <code>data.table</code> with one row per herd, cohort, productive
+phase and feed component.</p>
 <table class="table">
 <colgroup>
 <col width="29%">
@@ -947,15 +956,21 @@ component.</p>
 <td>Cohort code</td>
 </tr>
 <tr class="odd">
+<td><code>nondemo_productive_phase_id</code></td>
+<td>Numeric</td>
+<td>Required for FN and MN. Use <code>NA</code> for demographic cohorts
+or omit this column if all rations are demographic.</td>
+</tr>
+<tr class="even">
 <td><code>feed_id</code></td>
 <td>Character</td>
 <td>Unique feed component identifier</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>feed_ration_fraction</code></td>
 <td>Numeric</td>
-<td>Share of this feed in the total ration dry matter (fraction); must
-sum to 1 per herd × cohort</td>
+<td>Share of this feed in total ration dry matter. Shares must sum to 1
+per herd, cohort and phase.</td>
 </tr>
 </tbody>
 </table>

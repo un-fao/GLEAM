@@ -82,7 +82,10 @@ run_gleam(
   [`run_all_herd_module`](https://un-fao.github.io/GLEAM/reference/run_all_herd_module.md),
   which can run the demographic herd module, the non-demographic herd
   module, or both depending on `run_demographic` and
-  `run_nondemographic`.
+  `run_nondemographic`. Demographic simulation requires all six
+  demographic cohorts. With a supplied structure, totals cover only the
+  rows you provide. Check that each herd includes every cohort you
+  intend to count.
 
 - run_demographic:
 
@@ -464,6 +467,12 @@ run_gleam(
 
       - `MN`: non-demographic males
 
+  nondemo_productive_phase_id
+
+  :   Numeric. Required for `FN` and `MN` rations. Use `NA` for
+      demographic cohorts or omit this column when all rations are
+      demographic.
+
   feed_id
 
   :   Character. Unique identifier for the feed component, used to join
@@ -757,7 +766,10 @@ run_gleam(
 
   Logical. Set to `TRUE` to stop after calculating emission factors for
   the selected scope. The default (`FALSE`) also runs production,
-  allocation and aggregation.
+  allocation and aggregation. When `TRUE`, you may omit inputs used only
+  by those three modules, such as standard milk composition and carcass
+  dressing fraction. Supply milk yield and composition where the energy
+  and nitrogen calculations require them.
 
 ## Value
 
@@ -1373,7 +1385,9 @@ productive phase. For `emissions_scope = "direct"`, you can instead
 supply six columns in `cohort_level_data` and omit both feed tables.
 These columns are `ration_gross_energy`, `ration_metabolizable_energy`,
 `ration_nitrogen`, `ration_digestibility_fraction`,
-`ration_urinary_energy_fraction` and `ration_ash`.
+`ration_urinary_energy_fraction` and `ration_ash`. For each supplied
+ration, metabolizable energy must be at most gross energy, and the
+digestibility fraction must be greater than 0 and at most 1.
 
 ### Pipeline sequence
 
@@ -1595,7 +1609,7 @@ names(results)
 if (FALSE) { # \dontrun{
 path_run_modules_examples <- system.file("extdata/run_modules_examples", package = "gleam")
 cohort_dt <- data.table::fread(file.path(
-  path_run_modules_examples, "emissions_direct_input_chrt_structure_ration_quality_data.csv"
+  path_run_modules_examples, "emissions_direct_input_chrt_structure_quality_data.csv"
 ))
 herd_dt <- data.table::fread(file.path(
   path_run_modules_examples, "emissions_direct_input_hrd_data.csv"

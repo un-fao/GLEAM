@@ -44,6 +44,9 @@
 #'   \code{\link{run_all_herd_module}}, which can run the demographic herd
 #'   module, the non-demographic herd module, or both depending on
 #'   \code{run_demographic} and \code{run_nondemographic}.
+#'   Demographic simulation requires all six demographic cohorts. With a
+#'   supplied structure, totals cover only the rows you provide. Check that
+#'   each herd includes every cohort you intend to count.
 #'
 #' @param run_demographic Logical. If \code{TRUE} and
 #'   \code{has_herd_structure = FALSE}, include the demographic herd module in
@@ -233,6 +236,9 @@
 #'         \item \code{FN}: non-demographic females
 #'         \item \code{MN}: non-demographic males
 #'       }}
+#'     \item{nondemo_productive_phase_id}{Numeric. Required for \code{FN} and
+#'       \code{MN} rations. Use \code{NA} for demographic cohorts or omit this
+#'       column when all rations are demographic.}
 #'     \item{feed_id}{Character. Unique identifier for the feed component, used
 #'       to join feed ration data with feed parameter tables.}
 #'     \item{feed_name}{Character. Optional. Human-readable feed name; should
@@ -400,6 +406,10 @@
 #' @param emission_factors_only Logical. Set to \code{TRUE} to stop after
 #'   calculating emission factors for the selected scope. The default
 #'   (\code{FALSE}) also runs production, allocation and aggregation.
+#'   When \code{TRUE}, you may omit inputs used only by those three modules,
+#'   such as standard milk composition and carcass dressing fraction.
+#'   Supply milk yield and composition where the energy and nitrogen
+#'   calculations require them.
 #'
 #' @return A named list with four elements. When \code{emission_factors_only = TRUE},
 #'   read the factors from \code{cohort_level_results}. Both \code{allocation_long}
@@ -604,6 +614,8 @@
 #' These columns are \code{ration_gross_energy}, \code{ration_metabolizable_energy},
 #' \code{ration_nitrogen}, \code{ration_digestibility_fraction},
 #' \code{ration_urinary_energy_fraction} and \code{ration_ash}.
+#' For each supplied ration, metabolizable energy must be at most gross
+#' energy, and the digestibility fraction must be greater than 0 and at most 1.
 #'
 #' \subsection{Pipeline sequence}{
 #' \enumerate{
@@ -809,7 +821,7 @@
 #' \dontrun{
 #' path_run_modules_examples <- system.file("extdata/run_modules_examples", package = "gleam")
 #' cohort_dt <- data.table::fread(file.path(
-#'   path_run_modules_examples, "emissions_direct_input_chrt_structure_ration_quality_data.csv"
+#'   path_run_modules_examples, "emissions_direct_input_chrt_structure_quality_data.csv"
 #' ))
 #' herd_dt <- data.table::fread(file.path(
 #'   path_run_modules_examples, "emissions_direct_input_hrd_data.csv"
@@ -947,6 +959,11 @@ run_gleam <- function(
   # --- Step 4: Summarize feed rations or use the supplied ration quality -----
   ration_join_cols <- c("herd_id", "species_short", "cohort_short", "nondemo_productive_phase_id")
   if (!is.null(feed_rations)) {
+    # Use the same demographic join keys for ration quality and feed emissions.
+    if (!"nondemo_productive_phase_id" %in% names(feed_rations)) {
+      feed_rations <- data.table::copy(feed_rations)
+      feed_rations[, nondemo_productive_phase_id := NA_real_]
+    }
     feed_rations_summary <- run_ration_quality_module(
       rations_share = feed_rations,
       feed_params = feed_params,
@@ -954,9 +971,6 @@ run_gleam <- function(
       validate_inputs = validate_inputs
     )
 
-    if (!"nondemo_productive_phase_id" %in% names(feed_rations_summary)) {
-      feed_rations_summary[, nondemo_productive_phase_id := NA_real_]
-    }
     missing_rations <- gleam_chrt_data[
       !feed_rations_summary, on = ration_join_cols, ration_join_cols, with = FALSE
     ]

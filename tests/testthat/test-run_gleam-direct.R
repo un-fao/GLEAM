@@ -78,17 +78,36 @@ test_that("the direct scope skips feed emissions even when factors are supplied"
   expect_equal(do.call(run_gleam, args), expected)
 })
 
+test_that("demographic rations can omit the phase column in both emission scopes", {
+  for (scope in c("all", "direct")) {
+    args <- direct_inputs()
+    args$emissions_scope <- scope
+    if (scope == "all") args$feed_emissions <- d_direct$feed_emissions
+    args <- lapply(args, function(x) if ("herd_id" %in% names(x)) x[herd_id == 1L] else x)
+    args$feed_rations <- args$feed_rations[is.na(nondemo_productive_phase_id)]
+    expected <- do.call(run_gleam, args)
+    args$feed_rations[, nondemo_productive_phase_id := NULL]
+    expect_equal(do.call(run_gleam, args), expected)
+    expect_false("nondemo_productive_phase_id" %in% names(args$feed_rations))
+  }
+})
+
 test_that("the all scope can stop after calculating all emission factors", {
   args <- direct_inputs()
   args$feed_emissions <- d_direct$feed_emissions
   args$emissions_scope <- "all"
   args$emission_factors_only <- TRUE
+  args$herd_level_data[, c("milk_protein_fraction_standard", "milk_fat_fraction_standard",
+                           "milk_lactose_fraction_standard", "carcass_dressing_fraction",
+                           "bone_free_meat_fraction", "meat_protein_fraction") := NULL]
   result <- do.call(run_gleam, args)
   cols <- names(result$cohort_level_results)
   expect_true(all(c("ch4_enteric", "ch4_manure_other", "co2_ration_fertilizer") %in% cols))
   expect_false(any(grepl("_production_|_allocation_", cols)))
   expect_null(result$allocation_long)
   expect_null(result$aggregation_results)
+  args$herd_level_data[, milk_yield_day := NULL]
+  expect_error(do.call(run_gleam, args), "milk_yield_day")
 })
 
 test_that("run_gleam accepts both nutritional input modes for direct emissions", {
@@ -425,6 +444,10 @@ test_that("non-demographic phases produce the same direct emissions in both scop
     )
 
     if (workflow$suffix == "_nondemo") {
+      no_phase <- direct_args
+      no_phase$feed_rations <- args$feed_rations[, !"nondemo_productive_phase_id"]
+      expect_error(do.call(run_gleam, no_phase), "feed_rations.*nondemo_productive_phase_id.*herd=14")
+
       missing_rations <- direct_args
       missing_rations$feed_rations <- args$feed_rations[
         !(herd_id == 14L & cohort_short == "FN" & nondemo_productive_phase_id == 2L)
