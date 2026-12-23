@@ -254,8 +254,11 @@ validate_run_gleam_inputs <- function(
       )
     }
     for (col in ration_quality_cols) {
-      validate_param_range(cohort_level_data[[col]], arg_name = col,
-                           row_labels = parameter_row_labels(cohort_level_data))
+      validate_param_range(
+        cohort_level_data[[col]], arg_name = col,
+        input_layout_filter = if (col == "ration_digestibility_fraction") "supplied_ration_quality",
+        row_labels = parameter_row_labels(cohort_level_data)
+      )
     }
   }
 
@@ -363,6 +366,8 @@ validate_run_gleam_inputs <- function(
     dependencies <- parameter_rules[!used_by(skipped) | used_by(active)]
   }
   context <- get_parameter_context(cohort_level_data, herd_level_data)
+  comparison_tables <- "herd_level_data"
+  if (use_primary_ration_quality) comparison_tables <- c(comparison_tables, "cohort_level_data")
   for (table_name in names(inputs)) {
     # Feed context includes feed_id so requirements apply only to feeds used
     # by the requested species/cohorts.
@@ -375,7 +380,7 @@ validate_run_gleam_inputs <- function(
       herd_level_data = herd_level_data,
       has_herd_structure_filter = has_herd_structure,
       dependencies = dependencies,
-      function_filter = if (table_name == "herd_level_data") "run_gleam" else NULL
+      function_filter = if (table_name %in% comparison_tables) "run_gleam" else NULL
     )
   }
   if (!use_primary_ration_quality) {

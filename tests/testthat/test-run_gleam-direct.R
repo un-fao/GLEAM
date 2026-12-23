@@ -290,6 +290,39 @@ test_that("primary quality uses the model's numeric and range validation", {
   }
 })
 
+test_that("supplied metabolizable energy cannot exceed gross energy for the same cohort", {
+  for (has_structure in c(TRUE, FALSE)) {
+    args <- direct_inputs(has_structure, primary = TRUE)
+    args[c("show_indicator", "run_nondemographic")] <- NULL
+    args$cohort_level_data[herd_id == 9 & cohort_short == "FA",
+                           ration_metabolizable_energy := ration_gross_energy]
+    expect_invisible(do.call(validate_run_gleam_inputs, args))
+    args$cohort_level_data[herd_id == 9 & cohort_short == "FA", ration_metabolizable_energy := 30]
+    for (factors in c(FALSE, TRUE)) {
+      args$emission_factors_only <- factors
+      expect_error(
+        do.call(validate_run_gleam_inputs, args),
+        "(?s)ration_metabolizable_energy.*less than or equal to.*ration_gross_energy.*herd 9.*PGS/FA",
+        perl = TRUE
+      )
+    }
+  }
+})
+
+test_that("supplied ration quality errors identify the affected herd", {
+  args <- direct_inputs(primary = TRUE)
+  for (id in c(1L, 9L, 11L)) {
+    bad <- data.table::copy(args)
+    bad$cohort_level_data[herd_id == id & cohort_short == "FA", ration_digestibility_fraction := 0]
+    expect_error(
+      do.call(run_gleam, bad),
+      paste0("ration_digestibility_fraction.*herd=", id, ".*out of range")
+    )
+  }
+  args$cohort_level_data[herd_id == 9 & cohort_short == "FA", ration_nitrogen := -1]
+  expect_error(do.call(run_gleam, args), "ration_nitrogen.*herd=9.*out of range")
+})
+
 test_that("primary mode retains other pipeline input checks", {
   args <- direct_inputs(primary = TRUE)
   args$cohort_level_data[, daily_weight_gain := 0.5]
@@ -403,6 +436,10 @@ test_that("non-demographic phases produce the same direct emissions in both scop
       args$feed_rations <- args$feed_params <- NULL
       args$emissions_scope <- "direct"
       args$emission_factors_only <- TRUE
+      bad <- data.table::copy(args)
+      bad$cohort_level_data[herd_id == 14L & nondemo_productive_phase_id == 2L,
+                            ration_digestibility_fraction := 0]
+      expect_error(do.call(run_gleam, bad), "ration_digestibility_fraction.*herd=14.*out of range")
       factors <- do.call(run_gleam, args)
       expect_null(factors$aggregation_results)
       factor_cols <- c(keys, "ch4_enteric", "ch4_manure_other", "n2o_manure_other_total")
