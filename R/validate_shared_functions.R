@@ -354,8 +354,14 @@ validate_param_range <- function(
 
   # Check type, missing values, and infinities before comparing bounds.
   if (!is.numeric(x)) {
-    labels <- validation_suffix(row_labels)
-    cli::cli_abort("{.arg {arg_name}} must be numeric.{labels}")
+    labels <- row_labels
+    if (length(labels) && (is.character(x) || is.factor(x))) {
+      # One bad cell can turn a whole column into text on import. Parse only
+      # to locate those cells for the error, never to accept the column.
+      invalid <- !is.finite(suppressWarnings(as.numeric(as.character(x))))
+      if (any(invalid)) labels <- labels[invalid]
+    }
+    cli::cli_abort("{.arg {arg_name}} must be numeric.{validation_suffix(labels)}")
   }
   if (anyNA(x)) {
     labels <- validation_suffix(row_labels[is.na(x)])
@@ -853,6 +859,26 @@ check_herd_id_consistency <- function(
 
 # --- Matrix-based parameter requirements ------------------------------------
 
+# Report and validate the same inputs for the selected pipeline stages.
+get_pipeline_parameter_rules <- function(emission_factors_only) {
+  if (!is.logical(emission_factors_only) || length(emission_factors_only) != 1L ||
+      is.na(emission_factors_only)) {
+    cli::cli_abort(
+      "{.arg emission_factors_only} must be a single logical value (TRUE or FALSE)."
+    )
+  }
+
+  if (!emission_factors_only) return(parameter_rules)
+
+  # A production input can also be needed earlier, e.g. milk yield for energy.
+  skipped <- c("run_production", "run_allocation", "run_aggregation")
+  active <- setdiff(grep("^run_", names(parameter_rules), value = TRUE), c(skipped, "run_gleam"))
+  used_by <- function(modules) {
+    rowSums(parameter_rules[, modules, with = FALSE] == "X", na.rm = TRUE) > 0L
+  }
+  parameter_rules[!used_by(skipped) | used_by(active)]
+}
+
 #' Check required input parameters
 #'
 #' This function identifies the input tables and variables needed for your
@@ -884,6 +910,9 @@ check_herd_id_consistency <- function(
 #'   \code{manure_management_system_factors}. \code{NULL} includes all tables.
 #' @param run_demographic,run_nondemographic Logical switches for the simulated
 #'   herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.
+#' @param emission_factors_only Logical. Set to \code{TRUE} for a \code{run_gleam}
+#'   report that omits inputs used only for production, allocation and
+#'   aggregation. Individual module reports are unchanged.
 #'
 #' @return A \code{data.table} with one row per input table, column, species,
 #'   and cohort.
@@ -919,6 +948,13 @@ check_herd_id_consistency <- function(
 #' )
 #' required_inputs
 #'
+#' # List herd inputs for adult female cattle when calculating factors only.
+#' check_required_parameter(
+#'   cohort_short = "FA", species_short = "CTL",
+#'   input_table_filter = "herd_level_data", has_herd_structure_filter = TRUE,
+#'   emission_factors_only = TRUE
+#' )
+#'
 #' \donttest{
 #' # Create blank CSV templates to fill with your own inputs.
 #' # Replace tempdir() with your folder path, such as "my folder".
@@ -953,7 +989,8 @@ check_required_parameter <- function(
     species_short,
     input_table_filter = NULL,
     run_demographic = TRUE,
-    run_nondemographic = TRUE
+    run_nondemographic = TRUE,
+    emission_factors_only = FALSE
 ) {
   if (!is.character(cohort_short) || length(cohort_short) == 0L) {
     cli::cli_abort("{.arg cohort_short} must be a non-empty character vector of cohort codes.")
@@ -970,8 +1007,10 @@ check_required_parameter <- function(
   requested <- data.table::CJ(
     species_short = unique(species_short), cohort_short = unique(cohort_short)
   )
+  pipeline <- is.null(module_filter) || identical(module_filter, "run_gleam")
   rules <- get_required_parameter_rules(
     requested, module_filter, input_table_filter, has_herd_structure_filter,
+    dependencies = if (pipeline) get_pipeline_parameter_rules(emission_factors_only) else parameter_rules,
     include_conditional = TRUE
   )
   input_tables <- parameter_rules[
@@ -983,8 +1022,7 @@ check_required_parameter <- function(
     cli::cli_abort("Unknown input table filter: {.val {unknown_tables}}.")
   }
 
-  if ((is.null(module_filter) || module_filter == "run_gleam") &&
-      !isTRUE(has_herd_structure_filter)) {
+  if (pipeline && !isTRUE(has_herd_structure_filter)) {
     switches <- list(run_demographic = run_demographic, run_nondemographic = run_nondemographic)
     for (argument in names(switches)) {
       value <- switches[[argument]]

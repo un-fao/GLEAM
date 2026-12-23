@@ -64,7 +64,7 @@ Supported values include:
 \item{age_first_parturition}{Numeric. Age at first parturition for female breeding animals (days).}
 \item{lactating_females_fraction}{Numeric. Proportion of adult females that are lactating during the assessment period (fraction). Required only for species = CML, CTL, BFL, SHP, and GTS.}
 \item{milk_yield_day}{Numeric.  Average milk yield per milk-producing animal during the assessment duration (kg/head/day). This value is calculated as the total quantity of milk produced for human consumption by milk-producing animals during the assessment period, divided by the number of milk-producing animals, and the length of the assessment period (days). Required only for species = CML, CTL, BFL, SHP, and GTS.}
-\item{milk_fat_fraction}{Numeric. Milk fat fraction (kg fat / kg milk). Required only for species = CML, CTL, BFL, SHP, and GTS.}
+\item{milk_fat_fraction}{Numeric. Milk fat fraction (kg fat / kg milk). Required for adult female cattle and buffalo (CTL and BFL, FA).}
 \item{non_productive_duration}{Numeric. Period during which the animal is not performing any productive physiological function such as pregnancy or lactation (days). Required only for \code{PGS} \code{FA}.}
 \item{pregnancy_duration}{Numeric. Duration of pregnancy period (days).}
 \item{offspring_per_reproductive_event}{Numeric. Average number of offspring born

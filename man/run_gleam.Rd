@@ -122,14 +122,16 @@ BFL, CML, SHP, GTS.}
 \item{milk_yield_day}{Numeric. Average daily milk yield per
 milk-producing animal (kg/head/day), calculated as total milk produced
 for human consumption divided by the number of milk-producing animals
-and the assessment period length. Required for CTL, BFL, CML, SHP,
-GTS.}
+and the assessment period length. Required for adult females
+(FA) of CTL, BFL, CML, SHP and GTS.}
 \item{milk_fat_fraction}{Numeric. Milk fat content (kg fat/kg milk).
-Required for CTL, BFL, CML, SHP, GTS.}
+Required for FA of CTL and BFL for lactation energy, and also for
+FA of CML, SHP and GTS when calculating production.}
 \item{milk_protein_fraction}{Numeric. Milk protein content (kg protein/kg
-milk). Required for CTL, BFL, CML, SHP, GTS.}
+milk). Required for FA of CTL, BFL, CML, SHP and GTS for nitrogen retention.}
 \item{milk_lactose_fraction}{Numeric. Milk lactose content (kg
-lactose/kg milk). Required for CTL, BFL, CML, SHP, GTS.}
+lactose/kg milk). Required for FA of CTL, BFL, CML, SHP and GTS
+when calculating production.}
 \item{milk_protein_fraction_standard}{Numeric. Standard milk protein
 content for FPCM calculation (kg protein/kg milk). Suggested: 0.033.}
 \item{milk_fat_fraction_standard}{Numeric. Standard milk fat content for
@@ -394,10 +396,13 @@ the \code{feed_emissions} table.
 \item{emission_factors_only}{Logical. Set to \code{TRUE} to stop after
 calculating emission factors for the selected scope. The default
 (\code{FALSE}) also runs production, allocation and aggregation.
-When \code{TRUE}, you may omit inputs used only by those three modules,
-such as standard milk composition and carcass dressing fraction.
-Supply milk yield and composition where the energy and nitrogen
-calculations require them.}
+With either emissions scope, setting this to \code{TRUE} lets you omit
+\code{milk_fat_fraction_standard}, \code{milk_protein_fraction_standard},
+\code{milk_lactose_fraction_standard}, \code{carcass_dressing_fraction},
+\code{bone_free_meat_fraction} and \code{meat_protein_fraction}.
+Energy and nitrogen calculations still require actual milk yield and
+protein for adult females of milk-producing species, and actual milk
+fat for adult female cattle and buffalo.}
 }
 \value{
 A named list with four elements. When \code{emission_factors_only = TRUE},

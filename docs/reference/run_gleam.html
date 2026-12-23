@@ -298,20 +298,22 @@ BFL, CML, SHP, GTS.</p></dd>
 <dd><p>Numeric. Average daily milk yield per
 milk-producing animal (kg/head/day), calculated as total milk produced
 for human consumption divided by the number of milk-producing animals
-and the assessment period length. Required for CTL, BFL, CML, SHP,
-GTS.</p></dd>
+and the assessment period length. Required for adult females
+(FA) of CTL, BFL, CML, SHP and GTS.</p></dd>
 
 <dt>milk_fat_fraction</dt>
 <dd><p>Numeric. Milk fat content (kg fat/kg milk).
-Required for CTL, BFL, CML, SHP, GTS.</p></dd>
+Required for FA of CTL and BFL for lactation energy, and also for
+FA of CML, SHP and GTS when calculating production.</p></dd>
 
 <dt>milk_protein_fraction</dt>
 <dd><p>Numeric. Milk protein content (kg protein/kg
-milk). Required for CTL, BFL, CML, SHP, GTS.</p></dd>
+milk). Required for FA of CTL, BFL, CML, SHP and GTS for nitrogen retention.</p></dd>
 
 <dt>milk_lactose_fraction</dt>
 <dd><p>Numeric. Milk lactose content (kg
-lactose/kg milk). Required for CTL, BFL, CML, SHP, GTS.</p></dd>
+lactose/kg milk). Required for FA of CTL, BFL, CML, SHP and GTS
+when calculating production.</p></dd>
 
 <dt>milk_protein_fraction_standard</dt>
 <dd><p>Numeric. Standard milk protein
@@ -732,10 +734,13 @@ the <code>feed_emissions</code> table.</p></li>
 <dd><p>Logical. Set to <code>TRUE</code> to stop after
 calculating emission factors for the selected scope. The default
 (<code>FALSE</code>) also runs production, allocation and aggregation.
-When <code>TRUE</code>, you may omit inputs used only by those three modules,
-such as standard milk composition and carcass dressing fraction.
-Supply milk yield and composition where the energy and nitrogen
-calculations require them.</p></dd>
+With either emissions scope, setting this to <code>TRUE</code> lets you omit
+<code>milk_fat_fraction_standard</code>, <code>milk_protein_fraction_standard</code>,
+<code>milk_lactose_fraction_standard</code>, <code>carcass_dressing_fraction</code>,
+<code>bone_free_meat_fraction</code> and <code>meat_protein_fraction</code>.
+Energy and nitrogen calculations still require actual milk yield and
+protein for adult females of milk-producing species, and actual milk
+fat for adult female cattle and buffalo.</p></dd>
 
 </dl></div>
     <div class="section level2">

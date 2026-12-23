@@ -250,11 +250,15 @@ validate_lactation_inputs <- function(
     milk_yield_day = milk_yield_day, milk_fat_fraction = milk_fat_fraction
   ), "calc_metabolic_energy_req_lactation", species_short, cohort_short)
 
-  # --- Cattle, buffalo, camels: milk yield, fat, parturition, birth/weaning weights ---
+  # Only cattle and buffalo use measured milk fat in the lactation equation.
+  if (species_short %in% c("CTL", "BFL")) {
+    validate_param_range(milk_fat_fraction, species_filter = species_short, cohort_filter = cohort_short)
+  }
+
+  # --- Cattle, buffalo, camels: milk yield, parturition, birth/weaning weights ---
   if (species_short %in% c("CTL", "BFL", "CML")) {
     validate_param_range(lactating_females_fraction, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(milk_yield_day, species_filter = species_short, cohort_filter = cohort_short)
-    validate_param_range(milk_fat_fraction, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(live_weight_at_birth, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(live_weight_at_weaning, species_filter = species_short, cohort_filter = cohort_short)
@@ -265,7 +269,6 @@ validate_lactation_inputs <- function(
   if (species_short %in% c("SHP", "GTS")) {
     validate_param_range(lactating_females_fraction, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(milk_yield_day, species_filter = species_short, cohort_filter = cohort_short)
-    validate_param_range(milk_fat_fraction, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(reproductive_rate, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(offspring_per_reproductive_event, species_filter = species_short, cohort_filter = cohort_short)
     validate_param_range(live_weight_at_birth, species_filter = species_short, cohort_filter = cohort_short)

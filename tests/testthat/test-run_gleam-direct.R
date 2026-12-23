@@ -27,6 +27,12 @@ direct_quality_cols <- setdiff(
   names(direct_quality), c("herd_id", "species_short", "cohort_short")
 )
 
+production_only_cols <- c(
+  "milk_protein_fraction_standard", "milk_fat_fraction_standard",
+  "milk_lactose_fraction_standard", "carcass_dressing_fraction",
+  "bone_free_meat_fraction", "meat_protein_fraction"
+)
+
 direct_inputs <- function(has_herd_structure = TRUE, primary = FALSE) {
   cohort <- if (has_herd_structure) {
     d_direct$cohort_structure
@@ -97,17 +103,40 @@ test_that("the all scope can stop after calculating all emission factors", {
   args$feed_emissions <- d_direct$feed_emissions
   args$emissions_scope <- "all"
   args$emission_factors_only <- TRUE
-  args$herd_level_data[, c("milk_protein_fraction_standard", "milk_fat_fraction_standard",
-                           "milk_lactose_fraction_standard", "carcass_dressing_fraction",
-                           "bone_free_meat_fraction", "meat_protein_fraction") := NULL]
+  args$herd_level_data[, (production_only_cols) := NULL]
   result <- do.call(run_gleam, args)
   cols <- names(result$cohort_level_results)
   expect_true(all(c("ch4_enteric", "ch4_manure_other", "co2_ration_fertilizer") %in% cols))
   expect_false(any(grepl("_production_|_allocation_", cols)))
   expect_null(result$allocation_long)
   expect_null(result$aggregation_results)
-  args$herd_level_data[, milk_yield_day := NULL]
-  expect_error(do.call(run_gleam, args), "milk_yield_day")
+})
+
+test_that("factors require the milk inputs used for energy and nitrogen in both scopes", {
+  for (scope in c("all", "direct")) {
+    args <- direct_inputs(primary = scope == "direct")
+    args$emissions_scope <- scope
+    if (scope == "all") args$feed_emissions <- d_direct$feed_emissions
+    args$emission_factors_only <- TRUE
+    args$herd_level_data[, (production_only_cols) := NULL]
+    for (field in c("milk_yield_day", "milk_fat_fraction", "milk_protein_fraction")) {
+      missing <- data.table::copy(args)
+      missing$herd_level_data[, (field) := NULL]
+      expect_error(do.call(run_gleam, missing), paste0("(?s)", field, ".*herd=1"), perl = TRUE)
+    }
+
+    # Sheep, goats and camels use fixed lactation energy coefficients.
+    subset_args <- lapply(args, function(x) {
+      if ("herd_id" %in% names(x)) x[herd_id %in% c(3L, 5L, 11L)] else x
+    })
+    expected <- do.call(run_gleam, subset_args)
+    subset_args$herd_level_data[, milk_fat_fraction := NULL]
+    actual <- do.call(run_gleam, subset_args)
+    expect_equal(actual$cohort_level_results, expected$cohort_level_results)
+    subset_args$emission_factors_only <- FALSE
+    subset_args$herd_level_data <- d_direct$herd[herd_id %in% c(3L, 5L, 11L), !"milk_fat_fraction"]
+    expect_error(do.call(run_gleam, subset_args), "milk_fat_fraction")
+  }
 })
 
 test_that("run_gleam accepts both nutritional input modes for direct emissions", {
@@ -195,11 +224,6 @@ test_that("primary nutrition matches feed-derived results with either herd path"
         )
         args <- direct_inputs(has_structure, primary = primary)
         args$emission_factors_only <- TRUE
-        production_only_cols <- c(
-          "milk_protein_fraction_standard", "milk_fat_fraction_standard",
-          "milk_lactose_fraction_standard", "carcass_dressing_fraction",
-          "bone_free_meat_fraction", "meat_protein_fraction"
-        )
         args$herd_level_data[, (production_only_cols) := NULL]
         run_example(args)
       })
@@ -303,10 +327,17 @@ test_that("primary quality uses the model's numeric and range validation", {
   for (col in direct_quality_cols) {
     for (bad_value in list(NA_real_, "unknown", -1, Inf)) {
       args <- direct_inputs(primary = TRUE)
-      args$cohort_level_data[[col]] <- rep(bad_value, nrow(args$cohort_level_data))
-      expect_error(do.call(run_gleam, args), col)
+      row <- with(args$cohort_level_data, herd_id == 9 & cohort_short == "FA")
+      args$cohort_level_data[[col]][row] <- bad_value
+      expect_error(do.call(run_gleam, args), paste0("(?s)", col, ".*\\[herd=9\\]"), perl = TRUE)
     }
   }
+})
+
+test_that("a text ration column still fails when every value looks numeric", {
+  args <- direct_inputs(primary = TRUE)
+  args$cohort_level_data[, ration_nitrogen := as.character(ration_nitrogen)]
+  expect_error(do.call(run_gleam, args), "ration_nitrogen.*must be numeric")
 })
 
 test_that("supplied metabolizable energy cannot exceed gross energy for the same cohort", {
@@ -446,7 +477,11 @@ test_that("non-demographic phases produce the same direct emissions in both scop
     if (workflow$suffix == "_nondemo") {
       no_phase <- direct_args
       no_phase$feed_rations <- args$feed_rations[, !"nondemo_productive_phase_id"]
-      expect_error(do.call(run_gleam, no_phase), "feed_rations.*nondemo_productive_phase_id.*herd=14")
+      for (scope in c("direct", "all")) {
+        no_phase$emissions_scope <- scope
+        if (scope == "all") no_phase$feed_emissions <- d_direct$feed_emissions
+        expect_error(do.call(run_gleam, no_phase), "feed_rations.*nondemo_productive_phase_id.*herd=14")
+      }
 
       missing_rations <- direct_args
       missing_rations$feed_rations <- args$feed_rations[

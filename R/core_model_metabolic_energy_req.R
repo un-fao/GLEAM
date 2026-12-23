@@ -742,7 +742,7 @@ calc_metabolic_energy_req_growth <- function(
 #' This value is calculated as the total quantity of milk produced for human consumption by milk-producing animals during the assessment period, 
 #' divided by the number of milk-producing animals, and the length of the assessment period (days).
 #' Required only for species = CML, CTL, BFL, SHP, and GTS.
-#' @param milk_fat_fraction Numeric. Milk fat fraction (kg fat/kg milk). Required only for species = CML, CTL, BFL, SHP, and GTS.
+#' @param milk_fat_fraction Numeric. Milk fat fraction (kg fat/kg milk). Required for adult female cattle and buffalo (CTL and BFL, FA).
 #' @param non_productive_duration Numeric. Period during which the animal is not performing 
 #' any productive physiological function such as pregnancy or lactation (days). Required only for PGS.
 #' @param pregnancy_duration Numeric. Duration of pregnancy period (days).

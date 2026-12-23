@@ -14,6 +14,34 @@ test_that("the public helper accepts cohort lists without input data", {
   expect_false("ch4_mitigation_factor" %in% rules$variable)
 })
 
+test_that("the factors-only report follows the milk and meat rules for each cohort", {
+  for (supplied in c(TRUE, FALSE)) {
+    report <- function(factors) check_required_parameter(
+      "ALL", species_short = gleam_species, has_herd_structure_filter = supplied,
+      input_table_filter = "herd_level_data", emission_factors_only = factors
+    )
+    factors <- report(TRUE)
+    full <- report(FALSE)
+    production <- c(
+      "milk_protein_fraction_standard", "milk_fat_fraction_standard",
+      "milk_lactose_fraction_standard", "carcass_dressing_fraction",
+      "bone_free_meat_fraction", "meat_protein_fraction"
+    )
+    expect_true(all(production %in% full$variable))
+    expect_false(any(production %in% factors$variable))
+    for (field in c("milk_yield_day", "milk_protein_fraction", "milk_fat_fraction")) {
+      milk <- factors[variable == field]
+      expected <- if (field == "milk_fat_fraction") c("CTL", "BFL") else gleam_species_milk_producers
+      expect_setequal(milk$species_short, expected)
+      expect_setequal(milk$cohort_short, "FA")
+      expect_setequal(full[variable == field, species_short], gleam_species_milk_producers)
+    }
+  }
+  expect_error(check_required_parameter(
+    "FA", species_short = "CTL", emission_factors_only = NA
+  ), "emission_factors_only")
+})
+
 test_that("weight requirements are specific to the selected cohorts", {
   female <- check_required_parameter(
     "FA", module_filter = "run_weights", species_short = "CTL",

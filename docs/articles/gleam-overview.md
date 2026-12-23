@@ -324,9 +324,15 @@ With `emissions_scope = "direct"`, GLEAM skips feed production emissions
 cohort table](#input-data).
 
 For either scope, `emission_factors_only = TRUE` skips steps 9 to 11.
-You can omit inputs used only in those steps, such as standard milk
-composition and carcass dressing fraction. Milk yield may still be
-needed to calculate energy requirements and nitrogen retention.
+You can omit the three standard milk composition fractions, carcass
+dressing fraction, bone-free meat fraction and meat protein fraction.
+
+For adult female cattle, buffalo, sheep, goats and camels, supply actual
+`milk_yield_day` and `milk_protein_fraction` for energy and nitrogen
+calculations. Cattle and buffalo also need `milk_fat_fraction` for
+lactation energy. Use
+`check_required_parameter(..., emission_factors_only = TRUE)` to list
+inputs for the selected species and cohorts.
 
 Each module validates its inputs before execution, checking for required
 columns, valid value ranges, and consistency across data tables. This

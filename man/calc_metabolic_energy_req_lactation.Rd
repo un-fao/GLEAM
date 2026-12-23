@@ -54,7 +54,7 @@ This value is calculated as the total quantity of milk produced for human consum
 divided by the number of milk-producing animals, and the length of the assessment period (days).
 Required only for species = CML, CTL, BFL, SHP, and GTS.}
 
-\item{milk_fat_fraction}{Numeric. Milk fat fraction (kg fat/kg milk). Required only for species = CML, CTL, BFL, SHP, and GTS.}
+\item{milk_fat_fraction}{Numeric. Milk fat fraction (kg fat/kg milk). Required for adult female cattle and buffalo (CTL and BFL, FA).}
 
 \item{non_productive_duration}{Numeric. Period during which the animal is not performing
 any productive physiological function such as pregnancy or lactation (days). Required only for PGS.}

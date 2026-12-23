@@ -38,12 +38,7 @@ validate_run_gleam_inputs <- function(
 ) {
   if (!validation_enabled()) return(invisible(NULL))
 
-  if (!is.logical(emission_factors_only) || length(emission_factors_only) != 1L ||
-      is.na(emission_factors_only)) {
-    cli::cli_abort(
-      "{.arg emission_factors_only} must be a single logical value (TRUE or FALSE)."
-    )
-  }
+  dependencies <- get_pipeline_parameter_rules(emission_factors_only)
 
   # --- simulation_duration: must be a single positive numeric ------------------
   if (
@@ -360,16 +355,6 @@ validate_run_gleam_inputs <- function(
   if (!use_primary_ration_quality) inputs$feed_params <- feed_params
   if (!direct_only) inputs$feed_emissions <- feed_emissions
 
-  # Keep shared inputs, dropping only rules exclusive to the skipped modules.
-  dependencies <- parameter_rules
-  if (emission_factors_only) {
-    skipped <- c("run_production", "run_allocation", "run_aggregation")
-    active <- setdiff(grep("^run_", names(parameter_rules), value = TRUE), c(skipped, "run_gleam"))
-    used_by <- function(modules) {
-      rowSums(parameter_rules[, modules, with = FALSE] == "X", na.rm = TRUE) > 0L
-    }
-    dependencies <- parameter_rules[!used_by(skipped) | used_by(active)]
-  }
   context <- get_parameter_context(cohort_level_data, herd_level_data)
   comparison_tables <- "herd_level_data"
   if (use_primary_ration_quality) comparison_tables <- c(comparison_tables, "cohort_level_data")

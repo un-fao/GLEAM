@@ -254,23 +254,24 @@ run_gleam(
   :   Numeric. Average daily milk yield per milk-producing animal
       (kg/head/day), calculated as total milk produced for human
       consumption divided by the number of milk-producing animals and
-      the assessment period length. Required for CTL, BFL, CML, SHP,
-      GTS.
+      the assessment period length. Required for adult females (FA) of
+      CTL, BFL, CML, SHP and GTS.
 
   milk_fat_fraction
 
-  :   Numeric. Milk fat content (kg fat/kg milk). Required for CTL, BFL,
-      CML, SHP, GTS.
+  :   Numeric. Milk fat content (kg fat/kg milk). Required for FA of CTL
+      and BFL for lactation energy, and also for FA of CML, SHP and GTS
+      when calculating production.
 
   milk_protein_fraction
 
   :   Numeric. Milk protein content (kg protein/kg milk). Required for
-      CTL, BFL, CML, SHP, GTS.
+      FA of CTL, BFL, CML, SHP and GTS for nitrogen retention.
 
   milk_lactose_fraction
 
   :   Numeric. Milk lactose content (kg lactose/kg milk). Required for
-      CTL, BFL, CML, SHP, GTS.
+      FA of CTL, BFL, CML, SHP and GTS when calculating production.
 
   milk_protein_fraction_standard
 
@@ -766,10 +767,14 @@ run_gleam(
 
   Logical. Set to `TRUE` to stop after calculating emission factors for
   the selected scope. The default (`FALSE`) also runs production,
-  allocation and aggregation. When `TRUE`, you may omit inputs used only
-  by those three modules, such as standard milk composition and carcass
-  dressing fraction. Supply milk yield and composition where the energy
-  and nitrogen calculations require them.
+  allocation and aggregation. With either emissions scope, setting this
+  to `TRUE` lets you omit `milk_fat_fraction_standard`,
+  `milk_protein_fraction_standard`, `milk_lactose_fraction_standard`,
+  `carcass_dressing_fraction`, `bone_free_meat_fraction` and
+  `meat_protein_fraction`. Energy and nitrogen calculations still
+  require actual milk yield and protein for adult females of
+  milk-producing species, and actual milk fat for adult female cattle
+  and buffalo.
 
 ## Value
 

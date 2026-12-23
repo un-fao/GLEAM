@@ -11,7 +11,8 @@ check_required_parameter(
   species_short,
   input_table_filter = NULL,
   run_demographic = TRUE,
-  run_nondemographic = TRUE
+  run_nondemographic = TRUE,
+  emission_factors_only = FALSE
 )
 }
 \arguments{
@@ -45,6 +46,10 @@ or \code{CHK}.}
 
 \item{run_demographic, run_nondemographic}{Logical switches for the simulated
 herd in a \code{run_gleam} report. Defaults match \code{run_gleam()}.}
+
+\item{emission_factors_only}{Logical. Set to \code{TRUE} for a \code{run_gleam}
+report that omits inputs used only for production, allocation and
+aggregation. Individual module reports are unchanged.}
 }
 \value{
 A \code{data.table} with one row per input table, column, species,
@@ -86,6 +91,13 @@ required_inputs <- gleam::check_required_parameter(
   has_herd_structure_filter = TRUE
 )
 required_inputs
+
+# List herd inputs for adult female cattle when calculating factors only.
+check_required_parameter(
+  cohort_short = "FA", species_short = "CTL",
+  input_table_filter = "herd_level_data", has_herd_structure_filter = TRUE,
+  emission_factors_only = TRUE
+)
 
 \donttest{
 # Create blank CSV templates to fill with your own inputs.

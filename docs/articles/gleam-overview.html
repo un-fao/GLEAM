@@ -738,10 +738,16 @@ commodity</td>
 <p>With <code>emissions_scope = "direct"</code>, GLEAM skips feed
 production emissions (step 8). You can also skip step 3 by <a href="#input-data">supplying ration quality in the cohort table</a>.</p>
 <p>For either scope, <code>emission_factors_only = TRUE</code> skips
-steps 9 to 11. You can omit inputs used only in those steps, such as
-standard milk composition and carcass dressing fraction. Milk yield may
-still be needed to calculate energy requirements and nitrogen
-retention.</p>
+steps 9 to 11. You can omit the three standard milk composition
+fractions, carcass dressing fraction, bone-free meat fraction and meat
+protein fraction.</p>
+<p>For adult female cattle, buffalo, sheep, goats and camels, supply
+actual <code>milk_yield_day</code> and
+<code>milk_protein_fraction</code> for energy and nitrogen calculations.
+Cattle and buffalo also need <code>milk_fat_fraction</code> for
+lactation energy. Use
+<code>check_required_parameter(..., emission_factors_only = TRUE)</code>
+to list inputs for the selected species and cohorts.</p>
 <p>Each module validates its inputs before execution, checking for
 required columns, valid value ranges, and consistency across data
 tables. This ensures that errors are caught early and do not propagate
