@@ -84,8 +84,8 @@ calc_metabolic_energy_req_lactation(
 
 - milk_fat_fraction:
 
-  Numeric. Milk fat fraction (kg fat/kg milk). Required only for species
-  = CML, CTL, BFL, SHP, and GTS.
+  Numeric. Milk fat fraction (kg fat/kg milk). Required for adult female
+  cattle and buffalo (CTL and BFL, FA).
 
 - non_productive_duration:
 

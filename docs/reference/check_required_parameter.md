@@ -14,7 +14,8 @@ check_required_parameter(
   species_short,
   input_table_filter = NULL,
   run_demographic = TRUE,
-  run_nondemographic = TRUE
+  run_nondemographic = TRUE,
+  emission_factors_only = FALSE
 )
 ```
 
@@ -60,6 +61,12 @@ check_required_parameter(
   Logical switches for the simulated herd in a `run_gleam` report.
   Defaults match
   [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md).
+
+- emission_factors_only:
+
+  Logical. Set to `TRUE` for a `run_gleam` report that omits inputs used
+  only for production, allocation and aggregation. Individual module
+  reports are unchanged.
 
 ## Value
 
@@ -180,6 +187,30 @@ required_inputs
 #>   cohort_short
 #>   manure_management_system
 #>   manure_management_system_fraction
+
+# List herd inputs for adult female cattle when calculating factors only.
+check_required_parameter(
+  cohort_short = "FA", species_short = "CTL",
+  input_table_filter = "herd_level_data", has_herd_structure_filter = TRUE,
+  emission_factors_only = TRUE
+)
+#> Required cohorts: FA
+#> Input tables: herd_level_data
+#>
+#> herd_level_data
+#>   herd_id
+#>   species_short
+#>   draught_fraction_female
+#>   draught_work_hours_female
+#>   lactating_females_fraction
+#>   live_weight_at_birth
+#>   live_weight_at_weaning
+#>   live_weight_female_adult
+#>   milk_fat_fraction
+#>   milk_protein_fraction
+#>   milk_yield_day
+#>   pregnancy_duration
+#>   reproductive_rate
 
 # \donttest{
 # Create blank CSV templates to fill with your own inputs.

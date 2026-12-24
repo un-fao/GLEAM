@@ -53,7 +53,8 @@ Select the species, cohorts, and module or full pipeline you want to run.</p>
 <span>  <span class="va">species_short</span>,</span>
 <span>  input_table_filter <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  run_demographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  run_nondemographic <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  emission_factors_only <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -102,6 +103,12 @@ or <code>CHK</code>.</p></dd>
 <dt id="arg-run-demographic-run-nondemographic">run_demographic, run_nondemographic<a class="anchor" aria-label="anchor" href="#arg-run-demographic-run-nondemographic"></a></dt>
 <dd><p>Logical switches for the simulated
 herd in a <code>run_gleam</code> report. Defaults match <code><a href="run_gleam.html">run_gleam()</a></code>.</p></dd>
+
+
+<dt id="arg-emission-factors-only">emission_factors_only<a class="anchor" aria-label="anchor" href="#arg-emission-factors-only"></a></dt>
+<dd><p>Logical. Set to <code>TRUE</code> for a <code>run_gleam</code>
+report that omits inputs used only for production, allocation and
+aggregation. Individual module reports are unchanged.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -218,6 +225,30 @@ supports a single-cohort run, request the inputs for that cohort alone.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   cohort_short</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   manure_management_system</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   manure_management_system_fraction</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># List herd inputs for adult female cattle when calculating factors only.</span></span></span>
+<span class="r-in"><span><span class="fu">check_required_parameter</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  cohort_short <span class="op">=</span> <span class="st">"FA"</span>, species_short <span class="op">=</span> <span class="st">"CTL"</span>,</span></span>
+<span class="r-in"><span>  input_table_filter <span class="op">=</span> <span class="st">"herd_level_data"</span>, has_herd_structure_filter <span class="op">=</span> <span class="cn">TRUE</span>,</span></span>
+<span class="r-in"><span>  emission_factors_only <span class="op">=</span> <span class="cn">TRUE</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Required cohorts: FA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Input tables: herd_level_data</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> herd_level_data</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   herd_id</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   species_short</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   draught_fraction_female</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   draught_work_hours_female</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   lactating_females_fraction</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   live_weight_at_birth</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   live_weight_at_weaning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   live_weight_female_adult</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   milk_fat_fraction</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   milk_protein_fraction</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   milk_yield_day</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   pregnancy_duration</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reproductive_rate</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span><span class="co"># Create blank CSV templates to fill with your own inputs.</span></span></span>

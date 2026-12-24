@@ -138,22 +138,27 @@ to represent different seasons with distinct variations in input data
 
 ## Quick Start
 
-Use [`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md) to see which input tables and columns are required for your run.
+Use
+[`check_required_parameter()`](https://un-fao.github.io/GLEAM/reference/check_required_parameter.md)
+to see which input tables and columns are required for your run.
 
 ### Run the full pipeline
 
-The following example runs the full pipeline using the shipped
-**mixed-herd** inputs. Both herd modules are enabled: the demographic
-module simulates the breeding population and calculates juvenile
-diversion into the FN/MN production phases. The non-demographic module
-then simulates those phases. The combined average stock and offtake are
-rescaled to the supplied `herd_size_total`.
+This example runs the full GLEAM pipeline for all 15 herds in the
+**mixed-herd** dataset. By default,
+[`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
+includes emissions from enteric fermentation, manure management and feed
+production (`emissions_scope = "all"`).
 
-This example includes all 15 herds. Herd 14 has FN laying hens alongside
-a demographic component; herd 15 has FN/MN meat chickens alongside a
-demographic component. The non-demographic-only example below represents
-these same herd IDs as separate production operations without a breeding
-population.
+The demographic module simulates the breeding population and calculates
+how many juveniles enter the FN and MN cohorts. The non-demographic
+module then simulates their production phases. GLEAM rescales the
+combined average stock and offtake to the supplied `herd_size_total`.
+
+Herd 14 includes FN laying hens and herd 15 includes FN and MN meat
+chickens. Both herds also have a breeding population. The
+non-demographic-only example below uses the same herd IDs for production
+operations without a breeding population.
 
 ``` r
 library(gleam)
@@ -264,13 +269,41 @@ both herd simulations and starts with weights. The `run_demographic` and
 [`?run_gleam`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
 for the complete call.
 
+#### Direct emissions only
+
+Set `emissions_scope = "direct"` to exclude feed production emissions.
+GLEAM still calculates CH₄ from enteric fermentation and manure
+management, as well as direct and indirect N₂O from manure management.
+
+Reuse the Quick Start inputs and omit `feed_emissions`. Keep
+`feed_rations` and `feed_params` so GLEAM can calculate ration quality.
+
+``` r
+direct <- run_gleam(
+  cohort_level_data = cohort_dt,
+  herd_level_data = herd_dt,
+  feed_rations = rations_dt,
+  feed_params = feed_params_dt,
+  manure_management_system_fraction = mms_frac_dt,
+  manure_management_system_factors = mms_fact_dt,
+  emissions_scope = "direct"
+)
+head(direct$aggregation_results$results_emissions)
+```
+
+If you only need daily emission factors per animal, add
+`emission_factors_only = TRUE` and read `direct$cohort_level_results`.
+See [the run_gleam()
+examples](https://un-fao.github.io/GLEAM/reference/run_gleam.html#ref-examples)
+for a chicken simulation and a case with ration quality supplied in the
+cohort table.
+
 ## Pipeline Overview
 
-The
+Starting from the master herd and cohort tables,
 [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
-function orchestrates the full modelling pipeline by calling individual
-modules in sequence. Each module can also be run independently for
-custom workflows. The pipeline consists of the following steps:
+runs the modules below in sequence. You can also run each module
+independently.
 
 | \# | Module | Function | Key outputs |
 |----|----|----|----|
@@ -286,6 +319,21 @@ custom workflows. The pipeline consists of the following steps:
 | 10 | Emission allocation | [`run_allocation_module()`](https://un-fao.github.io/GLEAM/reference/run_allocation_module.md) | Biophysical allocation shares and allocated emissions per commodity |
 | 11 | Aggregation and reporting | [`run_aggregation_module()`](https://un-fao.github.io/GLEAM/reference/run_aggregation_module.md) | Herd-level aggregation of emissions and conversion to CO₂eq |
 
+With `emissions_scope = "direct"`, GLEAM skips feed production emissions
+(step 8). You can also skip step 3 by [supplying ration quality in the
+cohort table](#input-data).
+
+For either scope, `emission_factors_only = TRUE` skips steps 9 to 11.
+You can omit the three standard milk composition fractions, carcass
+dressing fraction, bone-free meat fraction and meat protein fraction.
+
+For adult female cattle, buffalo, sheep, goats and camels, supply actual
+`milk_yield_day` and `milk_protein_fraction` for energy and nitrogen
+calculations. Cattle and buffalo also need `milk_fat_fraction` for
+lactation energy. Use
+`check_required_parameter(..., emission_factors_only = TRUE)` to list
+inputs for the selected species and cohorts.
+
 Each module validates its inputs before execution, checking for required
 columns, valid value ranges, and consistency across data tables. This
 ensures that errors are caught early and do not propagate silently
@@ -297,10 +345,17 @@ computation. Constants are centralized in `gleam_constants.R`.
         └─ core_model_*.R     # scientific functions: one exported function per quantity
              └─ validate_*.R  # input guards: called first in every function
 
-**Overview of the GLEAM pipeline wih the different modules:**
+**Default GLEAM pipeline with all emission sources**
 
-![Overview of the GLEAM pipeline with the different
-modules](images/gleamx_package_module_pipeline.png)
+The diagram shows `emissions_scope = "all"` and
+`emission_factors_only = FALSE`. In
+[`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md),
+use `feed_rations` for the table labelled `rations_share` and
+`manure_management_system_fraction` for the manure system fractions.
+
+![Default GLEAM workflow from herd and cohort inputs to production,
+allocation and herd-level
+results](images/gleamx_package_module_pipeline.png)
 
 ### Running individual modules
 
@@ -359,10 +414,25 @@ with
 [`data.table::fread()`](https://rdrr.io/pkg/data.table/man/fread.html)
 as shown in the [Quick Start example](#quick-start).
 
+With `emissions_scope = "direct"`, you can omit `feed_emissions`. You
+can also omit both `feed_rations` and `feed_params` if
+`cohort_level_data` contains all six ration quality columns for each
+cohort and productive phase. These are `ration_gross_energy`,
+`ration_metabolizable_energy`, `ration_nitrogen`,
+`ration_digestibility_fraction`, `ration_urinary_energy_fraction` and
+`ration_ash`. For each supplied ration, metabolizable energy must be at
+most gross energy, and the digestibility fraction must be greater than 0
+and at most 1.
+
 ### cohort_level_data
 
 A `data.table` with one row per herd and demographic cohort, or per
 herd, non-demographic cohort and productive phase.
+
+Demographic simulation requires all six demographic cohorts. With a
+supplied structure, totals cover only the cohorts you include. Before
+reporting a whole-herd total, check that every intended cohort is
+present.
 
 | Column | Type | Description |
 |----|----|----|
@@ -396,14 +466,16 @@ for the full list.
 
 ### feed_rations
 
-A `data.table` with one row per herd × cohort × feed component.
+A `data.table` with one row per herd, cohort, productive phase and feed
+component.
 
 | Column | Type | Description |
 |----|----|----|
 | `herd_id` | Character | Unique herd identifier |
 | `cohort_short` | Character | Cohort code |
+| `nondemo_productive_phase_id` | Numeric | Required for FN and MN. Use `NA` for demographic cohorts or omit this column if all rations are demographic. |
 | `feed_id` | Character | Unique feed component identifier |
-| `feed_ration_fraction` | Numeric | Share of this feed in the total ration dry matter (fraction); must sum to 1 per herd × cohort |
+| `feed_ration_fraction` | Numeric | Share of this feed in total ration dry matter. Shares must sum to 1 per herd, cohort and phase. |
 
 ### feed_params
 
@@ -439,7 +511,10 @@ and nitrogen volatilisation and leaching fractions.
 ## Output Structure
 
 [`run_gleam()`](https://un-fao.github.io/GLEAM/reference/run_gleam.md)
-returns a named list with four elements:
+returns a named list with four elements. With
+`emission_factors_only = TRUE`, the emission factors are in
+`cohort_level_results`, and both `allocation_long` and
+`aggregation_results` are `NULL`.
 
 - **`cohort_level_results`**: A cohort-level `data.table` containing all
   original input columns plus every variable computed across the
