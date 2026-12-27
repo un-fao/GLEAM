@@ -70,8 +70,8 @@ validate_allocation_milk_inputs <- function(
 #'   Required for non-PGS species; may be \code{NA} for pigs.
 #' @param live_weight_at_birth Numeric scalar. Birthweight (kg).
 #'   Required for non-PGS species; may be \code{NA} for pigs.
-#' @param ratio_me_to_ne Numeric scalar. Ratio of metabolizable energy to net energy
-#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric scalar. Fraction of metabolizable energy converted to
+#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
 #'
 #' @noRd
 validate_allocation_meat_inputs <- function(
@@ -106,8 +106,8 @@ validate_allocation_meat_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }
@@ -143,8 +143,8 @@ validate_allocation_meat_inputs <- function(
 #'   \code{NA} for others.
 #' @param metabolic_energy_req_fibre_production Numeric. Fibre energy demand
 #'   (MJ per head per day). Required for fibre species; may be \code{NA} for others.
-#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy to net energy
-#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to
+#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
 #' @param simulation_duration Numeric. Length of the assessment period (days).
 #'   Required for fibre species; may be \code{NA} for others.
 #'
@@ -169,8 +169,8 @@ validate_allocation_fibre_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }
@@ -204,8 +204,8 @@ validate_allocation_fibre_inputs <- function(
 #' @param metabolic_energy_req_work Numeric. Energy required for work/draught power
 #'   (MJ per head per day).
 #' @param simulation_duration Numeric. Length of the assessment period (days).
-#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy to net energy
-#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to
+#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
 #'
 #' @noRd
 validate_allocation_work_inputs <- function(
@@ -225,8 +225,8 @@ validate_allocation_work_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }

@@ -48,7 +48,7 @@ cohort (kg/cohort/assessment period).}
 
 \item{live_weight_at_birth}{Numeric. Live weight of the animal at birth (kg).}
 
-\item{ratio_me_to_ne}{Numeric. Ratio of metabolizable energy converted to net energy (fraction). Used for
+\item{ratio_me_to_ne}{Numeric. Fraction of metabolizable energy converted to net energy (NE/ME). Used for
 species_short = CML.}
 
 \item{nondemo_productive_phase_id}{Numeric. Optional productive phase identifier for

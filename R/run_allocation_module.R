@@ -77,7 +77,7 @@
 #'     (FPCM), (kg fat/kg milk). Suggested value = 0.04.}
 #'     \item{milk_lactose_fraction_standard}{ Numeric. Standard lactose content of milk, used to calculate
 #'     Fat-protein-corrected milk (FPCM) , (kg lactose/kg milk). Suggested value = 0.048.}
-#'     \item{ratio_me_to_ne}{Numeric. Ratio of metabolizable energy converted to net energy (fraction). Used for
+#'     \item{ratio_me_to_ne}{Numeric. Fraction of metabolizable energy converted to net energy (NE/ME). Used for
 #'     species_short = CML.}
 #'   }
 #'

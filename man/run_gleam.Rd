@@ -174,8 +174,8 @@ carcass weight to its live weight (fraction).}
 ratio (fraction).}
 \item{meat_protein_fraction}{Numeric. Protein content of bone-free meat
 (kg protein/kg bone-free meat).}
-\item{ratio_me_to_ne}{Numeric. Metabolizable-to-net energy ratio
-(fraction). Used for CML. Suggested: 0.43.}
+\item{ratio_me_to_ne}{Numeric. Fraction of metabolizable
+energy converted to net energy (NE/ME). Used for CML. Suggested: 0.43.}
 }
 Additional columns when \code{has_herd_structure = FALSE}:
 \describe{

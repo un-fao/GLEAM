@@ -31,7 +31,7 @@ Supported values include:
 Assumed to be 0 for other species. (MJ/head/day). Expressed as net energy for SHP and GTS and as metabolizable energy
 for CML.}
 
-\item{ratio_me_to_ne}{Numeric. Ratio of metabolizable energy converted to net energy (fraction). Used for
+\item{ratio_me_to_ne}{Numeric. Fraction of metabolizable energy converted to net energy (NE/ME). Used for
 species_short = CML.}
 
 \item{simulation_duration}{Numeric. Length of the assessment period (days).}
@@ -70,7 +70,7 @@ fibre-producing species (\code{CML}, \code{SHP},
 The \code{fibre_allocation_energy} is calculated as follows:
 
 \eqn{energy\_allocation\_fibre =
-\frac{energy\_requirement\_fibre\_production}{ratio\_me\_to\_ne}
+energy\_requirement\_fibre\_production \times ratio\_me\_to\_ne
 \times simulation\_duration \times cohort\_stock\_size}
 
 for camels (\code{CML}), and:
