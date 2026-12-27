@@ -120,7 +120,7 @@ validate_allocation_meat_inputs <- function(
 #' * \code{species_short} must be one of the supported species codes for allocation.
 #' * \code{metabolic_energy_req_fibre_production} must be non-negative
 #'   (MJ per head per day).
-#' * \code{ratio_me_to_ne} must be positive (used for camelid conversion).
+#' * \code{ratio_me_to_ne} must be greater than 0 and at most 1 (used for camelid conversion).
 #' * \code{simulation_duration} must be between 0 and 3650 days.
 #'
 #' Valid species for allocation: \code{CTL}, \code{BFL}, \code{CML}, \code{SHP},
@@ -182,7 +182,7 @@ validate_allocation_fibre_inputs <- function(
 #' * \code{species_short} must be a scalar character.
 #' * \code{species_short} must be one of the supported species codes for allocation.
 #' * \code{metabolic_energy_req_work} must be non-negative (MJ per head per day).
-#' * \code{ratio_me_to_ne} must be positive (used for camelid conversion).
+#' * \code{ratio_me_to_ne} must be greater than 0 and at most 1 (used for camelid conversion).
 #' * \code{simulation_duration} must be between 0 and 3650 days.
 #'
 #' Valid species for allocation: \code{CTL}, \code{BFL}, \code{CML}, \code{SHP},
