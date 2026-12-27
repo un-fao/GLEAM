@@ -67,10 +67,12 @@ test_that("the shared rules also apply to standalone lactation and nitrogen calc
   invalid$milk_fat_fraction <- 0
   expect_error(do.call(calc_metabolic_energy_req_lactation, invalid), "milk_fat_fraction.*greater than 0")
   expect_error(calc_nitrogen_retention(
-    "CTL", "FA", milk_yield_day = 10, milk_protein_fraction = 0, daily_weight_gain = 0
+    "CTL", "FA", milk_yield_day = 10, milk_protein_fraction = 0, daily_weight_gain = 0,
+    lactating_females_fraction = 0.5
   ), "milk_protein_fraction.*greater than 0")
   expect_equal(calc_nitrogen_retention(
-    "CTL", "FA", milk_yield_day = 0, milk_protein_fraction = 0, daily_weight_gain = 0
+    "CTL", "FA", milk_yield_day = 0, milk_protein_fraction = 0, daily_weight_gain = 0,
+    lactating_females_fraction = 0
   ), 0)
 })
 

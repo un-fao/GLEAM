@@ -151,7 +151,7 @@ test_that("standalone calculations accept omitted inputs only on unused branches
   expect_equal(calc_milk_allocation_energy(0), 0)
   expect_equal(calc_ration_metabolizable_energy("PGS", 0.5, feed_metabolizable_energy_pigs = 12), 6)
   expect_error(calc_metabolic_energy_req_maintenance("SHP", "MS", 50, offtake_rate = 0.1), "age_first_parturition")
-  expect_error(calc_nitrogen_retention("CTL", "FA", daily_weight_gain = 0), "milk_protein_fraction|milk_yield_day")
+  expect_error(calc_nitrogen_retention("CTL", "FA", daily_weight_gain = 0), "milk_protein_fraction|milk_yield_day|lactating_females_fraction")
   expect_error(calc_milk_allocation_energy(10), "milk_protein_fraction_standard")
 
   # These branches formerly required reproductive inputs used only by FA.

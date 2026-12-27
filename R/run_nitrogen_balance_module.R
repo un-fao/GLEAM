@@ -53,6 +53,8 @@
 #'     of milk produced for human consumption by milk-producing animals during the assessment period,
 #'     divided by the number of milk-producing animals, and the length of the assessment period (days).
 #'     Required only for species = CML, CTL, BFL, SHP, and GTS.}
+#'     \item{lactating_females_fraction}{Numeric. Proportion of adult females that are lactating during the assessment period (fraction).
+#'     Required only for species = CML, CTL, BFL, SHP, and GTS.}
 #'     \item{fibre_yield_year}{Numeric. Annual production yield of fibre, such as
 #'     wool, cashmere, mohair (kg/head/year).
 #'     Required only for species = CML, SHP, and GTS.}
@@ -160,7 +162,7 @@ run_nitrogen_balance_module <- function(
   herd_parameters <- get_optional_parameters(
     herd_level_data, c(
       "species_short", "milk_protein_fraction",
-      "milk_yield_day", "fibre_yield_year",
+      "milk_yield_day", "lactating_females_fraction", "fibre_yield_year",
       "offspring_per_reproductive_event", "reproductive_rate",
       "live_weight_at_weaning", "live_weight_at_birth",
       "pregnancy_duration", "egg_human_consumption_yield", "egg_average_weight"
@@ -191,6 +193,7 @@ run_nitrogen_balance_module <- function(
       nondemo_productive_phase_id = cohort_parameters$nondemo_productive_phase_id[.I],
       milk_protein_fraction = herd_parameters$milk_protein_fraction[.I],
       milk_yield_day = herd_parameters$milk_yield_day[.I],
+      lactating_females_fraction = herd_parameters$lactating_females_fraction[.I],
       daily_weight_gain = daily_weight_gain,
       fibre_yield_year = herd_parameters$fibre_yield_year[.I],
       offspring_per_reproductive_event = herd_parameters$offspring_per_reproductive_event[.I],

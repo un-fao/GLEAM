@@ -62,6 +62,8 @@ the assessment duration (kg/head/day). This value is calculated as the total qua
 of milk produced for human consumption by milk-producing animals during the assessment period,
 divided by the number of milk-producing animals, and the length of the assessment period (days).
 Required only for species = CML, CTL, BFL, SHP, and GTS.}
+\item{lactating_females_fraction}{Numeric. Proportion of adult females that are lactating during the assessment period (fraction).
+Required only for species = CML, CTL, BFL, SHP, and GTS.}
 \item{fibre_yield_year}{Numeric. Annual production yield of fibre, such as
 wool, cashmere, mohair (kg/head/year).
 Required only for species = CML, SHP, and GTS.}

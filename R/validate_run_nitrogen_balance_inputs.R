@@ -31,7 +31,7 @@ validate_run_nitrogen_balance_module_inputs <- function(cohort_level_data, herd_
   if (any(cohort_codes_present %in% gleam_cohorts_demographic)) {
     required_herd_cols <- c(
       required_herd_cols,
-      "milk_protein_fraction", "milk_yield_day", "fibre_yield_year",
+      "milk_protein_fraction", "milk_yield_day", "lactating_females_fraction", "fibre_yield_year",
       "offspring_per_reproductive_event", "reproductive_rate",
       "live_weight_at_birth", "pregnancy_duration"
     )

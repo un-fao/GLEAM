@@ -26,7 +26,8 @@ validate_nitrogen_retention_inputs <- function(
     egg_human_consumption_yield = NA_real_,
     egg_average_weight = NA_real_,
     nondemo_productive_phase_id = NA_real_,
-    is_egg_producing = FALSE
+    is_egg_producing = FALSE,
+    lactating_females_fraction = NA_real_
 ) {
   if (!validation_enabled()) return(invisible(NULL))
   validate_animal_species(species_short)
@@ -58,6 +59,7 @@ validate_nitrogen_retention_inputs <- function(
     if (cohort_short == "FA") {
       if (!is.na(milk_protein_fraction)) validate_param_range(milk_protein_fraction, species_filter = species_short, cohort_filter = cohort_short)
       if (!is.na(milk_yield_day)) validate_param_range(milk_yield_day, species_filter = species_short, cohort_filter = cohort_short)
+      if (!is.na(lactating_females_fraction)) validate_param_range(lactating_females_fraction, species_filter = species_short, cohort_filter = cohort_short)
     }
     if (!is.na(daily_weight_gain)) validate_param_range(daily_weight_gain, species_filter = species_short, cohort_filter = cohort_short)
     if (species_short %in% c("SHP", "GTS", "CML") &&

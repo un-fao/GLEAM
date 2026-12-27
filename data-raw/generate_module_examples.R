@@ -164,7 +164,8 @@ local({
     "cohort_duration_days", "is_egg_producing"
   ))
   add_input("nitrogen_balance_input_hrd_data", herd, c(
-    herd_keys, "milk_protein_fraction", "milk_yield_day", "fibre_yield_year",
+    herd_keys, "milk_protein_fraction", "milk_yield_day",
+    "lactating_females_fraction", "fibre_yield_year",
     "offspring_per_reproductive_event", "reproductive_rate", "live_weight_at_weaning",
     "live_weight_at_birth", "pregnancy_duration", egg_cols
   ))

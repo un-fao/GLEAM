@@ -337,7 +337,8 @@ You can omit the three standard milk composition fractions, carcass dressing
 fraction, bone-free meat fraction and meat protein fraction.
 
 For adult female cattle, buffalo, sheep, goats and camels, supply actual
-`milk_yield_day` and `milk_protein_fraction` for energy and nitrogen calculations.
+`milk_yield_day`, `lactating_females_fraction` and `milk_protein_fraction` for
+energy and nitrogen calculations.
 Cattle and buffalo also need `milk_fat_fraction` for lactation energy.
 Use `check_required_parameter(..., emission_factors_only = TRUE)` to list
 inputs for the selected species and cohorts.

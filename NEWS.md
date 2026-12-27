@@ -36,6 +36,13 @@
   cattle pregnancy duration must be at least 260 days and juvenile diversion
   must be below 100%.
   A positive lactating fraction requires a positive milk yield.
+- `calc_nitrogen_retention()` now multiplies milk yield by
+  `lactating_females_fraction`, as lactation energy and milk production already
+  do. Milk nitrogen was previously counted as if every adult female were
+  lactating, which overstated nitrogen retention and understated nitrogen
+  excretion and manure N2O. `calc_nitrogen_retention()` and
+  `run_nitrogen_balance_module()` now require `lactating_females_fraction` for
+  adult females of milk-producing species. Inputs to `run_gleam()` are unchanged.
 - Demographic cohorts must last 2 to 8,000 days, inclusive. Each active
   non-demographic phase must last more than one day and has no upper limit.
 

@@ -19,13 +19,15 @@ test_that("retention for cattle: milk + growth add up correctly", {
     "CTL", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 20,
     daily_weight_gain = 0, fibre_yield_year = 0,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   with_growth <- calc_nitrogen_retention(
     "CTL", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 20,
     daily_weight_gain = 0.5, fibre_yield_year = 0,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   expect_equal(with_growth - base, 0.5 * 0.0326, tolerance = 1e-12)
 
@@ -33,10 +35,53 @@ test_that("retention for cattle: milk + growth add up correctly", {
     "CTL", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = 0, fibre_yield_year = 0,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   expect_equal(base - none, 20 * (0.032 / 6.25), tolerance = 1e-12)
   expect_gt(base, 0)
+})
+
+test_that("nitrogen retained in milk matches the milk produced by the cohort", {
+  for (species in gleam_species_milk_producers) {
+    for (lactating in c(0, 0.4, 1)) {
+      milk_yield <- if (lactating > 0) 10 else 0
+      retention <- calc_nitrogen_retention(
+        species, "FA",
+        milk_protein_fraction = 0.032, milk_yield_day = milk_yield,
+        daily_weight_gain = 0, fibre_yield_year = 0,
+        lactating_females_fraction = lactating
+      )
+      milk_protein <- calc_milk_production(
+        species, "FA",
+        milk_yield_day = milk_yield, simulation_duration = 365, cohort_stock_size = 50,
+        lactating_females_fraction = lactating, milk_protein_fraction = 0.032,
+        milk_fat_fraction = 0.04, milk_lactose_fraction = 0.048,
+        milk_protein_fraction_standard = 0.033, milk_fat_fraction_standard = 0.04,
+        milk_lactose_fraction_standard = 0.048
+      )$milk_production_protein_cohort
+      expect_equal(retention * 365 * 50, milk_protein / 6.25)
+    }
+  }
+  expect_error(calc_nitrogen_retention(
+    "CTL", "FA", milk_protein_fraction = 0.032, milk_yield_day = 20, daily_weight_gain = 0
+  ), "lactating_females_fraction")
+})
+
+test_that("the module scales milk nitrogen by the lactating fraction", {
+  path <- system.file("extdata/run_modules_examples", package = "gleam")
+  cohorts <- data.table::fread(file.path(path, "nitrogen_balance_input_chrt_data.csv"))
+  herds <- data.table::fread(file.path(path, "nitrogen_balance_input_hrd_data.csv"))
+  herds <- herds[herd_id == 1]
+  herds[, lactating_females_fraction := 0.4]
+  result <- run_nitrogen_balance_module(
+    cohorts[herd_id == 1 & cohort_short == "FA"], herds, show_indicator = FALSE
+  )
+  # Adult cattle do not grow, so milk is the only nitrogen retained.
+  expect_equal(
+    result$nitrogen_retention,
+    herds$milk_yield_day * 0.4 * herds$milk_protein_fraction / 6.25
+  )
 })
 
 # ---- test calc_nitrogen_retention (goats) ----
@@ -45,13 +90,15 @@ test_that("retention for goats includes fibre component", {
     "GTS", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = 0, fibre_yield_year = 0,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   with_fibre <- calc_nitrogen_retention(
     "GTS", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = 0, fibre_yield_year = 10,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   expect_equal(with_fibre - base, (10 / 365) * 0.134, tolerance = 1e-12)
 })
@@ -62,7 +109,8 @@ test_that("retention for sheep with only fibre is positive", {
     "SHP", "FA",
     milk_protein_fraction = 0.032, milk_yield_day = 0,
     daily_weight_gain = NA_real_, fibre_yield_year = 20,
-    offspring_per_reproductive_event = 1, reproductive_rate = 1
+    offspring_per_reproductive_event = 1, reproductive_rate = 1,
+    lactating_females_fraction = 1
   )
   expect_gt(val, 0)
 })
