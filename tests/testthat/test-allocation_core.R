@@ -91,8 +91,9 @@ test_that("calc_meat_allocation_energy returns correct value for camelids", {
 
   expect_type(result, "double")
   expect_true(!is.na(result))
-  # For CML: specific_energy = (41.8 * (slaughter - birth) / slaughter) * ratio_me_to_ne
-  expected_specific <- (41.8 * (450 - 35) / 450) * 0.43
+  me_per_kg_gain <- calc_metabolic_energy_req_growth("CML", "FS", daily_weight_gain = 1)
+  expect_equal(me_per_kg_gain, 41.2)
+  expected_specific <- (me_per_kg_gain * (450 - 35) / 450) * 0.43
   expect_equal(result, expected_specific * 80)
 })
 
