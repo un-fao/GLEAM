@@ -76,12 +76,21 @@ test_that("the shared rules also apply to standalone lactation and nitrogen calc
   ), 0)
 })
 
+test_that("nitrogen retention requires positive milk yield when adult females lactate", {
+  for (species in gleam_species_milk_producers) {
+    expect_error(calc_nitrogen_retention(
+      species, "FA", milk_yield_day = 0, lactating_females_fraction = 0.4,
+      milk_protein_fraction = 0.032, daily_weight_gain = 0, fibre_yield_year = 0
+    ), "(?s)milk_yield_day.*greater than 0.*lactating_females_fraction", perl = TRUE)
+  }
+})
+
 test_that("module input checks report the herd with inconsistent milk inputs", {
   path <- system.file("extdata/run_modules_examples", package = "gleam")
   cases <- list(
     production = c("milk_yield_day", "milk_fat_fraction", "milk_protein_fraction"),
     metabolic_energy_req = c("milk_yield_day", "milk_fat_fraction"),
-    nitrogen_balance = "milk_protein_fraction"
+    nitrogen_balance = c("milk_yield_day", "milk_protein_fraction")
   )
   for (module in names(cases)) {
     cohorts <- data.table::fread(file.path(path, paste0(module, "_input_chrt_data.csv")))[herd_id == 1]
