@@ -26,11 +26,6 @@
   and positive metabolizable energy for pigs, camels, and chickens. If a
   required value is zero, the error identifies the herd, cohort, and phase
   when applicable.
-- Camel meat, fibre and work allocation energies are now converted from
-  metabolizable to net energy by multiplying by `ratio_me_to_ne` (NE/ME,
-  suggested 0.43). They were previously divided by it, which gave net energy
-  above metabolizable energy and allocated too little of the emissions to milk.
-  Values above 1, such as an ME/NE ratio of 2.33, are now rejected for camels.
 - Validation errors in `run_gleam()` and individual modules now identify the
   affected herd by `herd_id` whenever the input can be linked to a herd.
   Messages include the cohort, phase, or feed where relevant. Feed table

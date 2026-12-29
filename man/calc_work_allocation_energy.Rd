@@ -32,7 +32,7 @@ SHP, GTS and as metabolizable energy for CML and PGS.}
 
 \item{simulation_duration}{Numeric. Length of the assessment period (days).}
 
-\item{ratio_me_to_ne}{Numeric. Fraction of metabolizable energy converted to net energy (NE/ME).}
+\item{ratio_me_to_ne}{Numeric. Ratio of metabolizable energy converted to net energy (fraction).}
 }
 \value{
 Numeric. Energy required to provide all draught power (traction/work) by cohort (MJ/cohort/assessment
@@ -71,8 +71,8 @@ energy\_requirement\_work \times simulation\_duration \times cohort\_stock\_size
 for cattle (\code{CTL}) and buffalo (\code{BFL}), and:
 
 \eqn{energy\_allocation\_work =
-energy\_requirement\_work \times simulation\_duration \times cohort\_stock\_size
-\times ratio\_me\_to\_ne}
+\frac{energy\_requirement\_work \times simulation\_duration \times cohort\_stock\_size}
+{ratio\_me\_to\_ne}}
 
 for camels (\code{CML}).
 

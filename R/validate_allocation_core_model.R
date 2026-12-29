@@ -70,8 +70,8 @@ validate_allocation_milk_inputs <- function(
 #'   Required for non-PGS species; may be \code{NA} for pigs.
 #' @param live_weight_at_birth Numeric scalar. Birthweight (kg).
 #'   Required for non-PGS species; may be \code{NA} for pigs.
-#' @param ratio_me_to_ne Numeric scalar. Fraction of metabolizable energy converted to
-#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric scalar. Ratio of metabolizable energy to net energy
+#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
 #'
 #' @noRd
 validate_allocation_meat_inputs <- function(
@@ -120,7 +120,7 @@ validate_allocation_meat_inputs <- function(
 #' * \code{species_short} must be one of the supported species codes for allocation.
 #' * \code{metabolic_energy_req_fibre_production} must be non-negative
 #'   (MJ per head per day).
-#' * \code{ratio_me_to_ne} must be greater than 0 and at most 1 (used for camelid conversion).
+#' * \code{ratio_me_to_ne} must be positive (used for camelid conversion).
 #' * \code{simulation_duration} must be between 0 and 3650 days.
 #'
 #' Valid species for allocation: \code{CTL}, \code{BFL}, \code{CML}, \code{SHP},
@@ -143,8 +143,8 @@ validate_allocation_meat_inputs <- function(
 #'   \code{NA} for others.
 #' @param metabolic_energy_req_fibre_production Numeric. Fibre energy demand
 #'   (MJ per head per day). Required for fibre species; may be \code{NA} for others.
-#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to
-#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy to net energy
+#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
 #' @param simulation_duration Numeric. Length of the assessment period (days).
 #'   Required for fibre species; may be \code{NA} for others.
 #'
@@ -182,7 +182,7 @@ validate_allocation_fibre_inputs <- function(
 #' * \code{species_short} must be a scalar character.
 #' * \code{species_short} must be one of the supported species codes for allocation.
 #' * \code{metabolic_energy_req_work} must be non-negative (MJ per head per day).
-#' * \code{ratio_me_to_ne} must be greater than 0 and at most 1 (used for camelid conversion).
+#' * \code{ratio_me_to_ne} must be positive (used for camelid conversion).
 #' * \code{simulation_duration} must be between 0 and 3650 days.
 #'
 #' Valid species for allocation: \code{CTL}, \code{BFL}, \code{CML}, \code{SHP},
@@ -204,8 +204,8 @@ validate_allocation_fibre_inputs <- function(
 #' @param metabolic_energy_req_work Numeric. Energy required for work/draught power
 #'   (MJ per head per day).
 #' @param simulation_duration Numeric. Length of the assessment period (days).
-#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to
-#'   net energy (NE/ME). Required only for CML; may be \code{NA} for other species.
+#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy to net energy
+#'   (ME/NE). Required only for CML; may be \code{NA} for other species.
 #'
 #' @noRd
 validate_allocation_work_inputs <- function(

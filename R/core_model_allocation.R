@@ -156,7 +156,7 @@ calc_milk_allocation_energy <- function(
 #' @param live_weight_at_birth Numeric. Live weight of the animal at birth (kg).
 #' @param meat_production_live_weight_cohort Numeric. Total meat produced as live weight over the assessment period by
 #' cohort (kg/cohort/assessment period).
-#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to net energy (NE/ME). Used for
+#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy converted to net energy (fraction). Used for
 #' species_short = CML.
 #' @param nondemo_productive_phase_id Numeric. Optional productive phase identifier for
 #'   non-demographic cohorts (\code{FN}, \code{MN}). Takes value \code{1} for phase 1
@@ -364,7 +364,7 @@ calc_meat_allocation_energy <- function(
 #' @param metabolic_energy_req_fibre_production Numeric. Energy required for the synthesis of fibre for SHP, GTS and CML.
 #' Assumed to be 0 for other species. (MJ/head/day). Expressed as net energy for SHP and GTS and as metabolizable energy
 #' for CML.
-#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to net energy (NE/ME). Used for
+#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy converted to net energy (fraction). Used for
 #' species_short = CML.
 #' @param simulation_duration Numeric. Length of the assessment period (days).
 #'
@@ -396,7 +396,7 @@ calc_meat_allocation_energy <- function(
 #' The \code{fibre_allocation_energy} is calculated as follows:
 #'
 #' \eqn{energy\_allocation\_fibre =
-#' energy\_requirement\_fibre\_production \times ratio\_me\_to\_ne
+#' \frac{energy\_requirement\_fibre\_production}{ratio\_me\_to\_ne}
 #' \times simulation\_duration \times cohort\_stock\_size}
 #'
 #' for camels (\code{CML}), and:
@@ -493,7 +493,7 @@ calc_fibre_allocation_energy <- function(
 #' @param metabolic_energy_req_work Numeric. Energy required for work, used to estimate the energy required for draught
 #' power for CTL, BFL and CML. (MJ/head/day) Assumed to be 0 for other species. Expressed as net energy for CTL, BFL,
 #' SHP, GTS and as metabolizable energy for CML and PGS.
-#' @param ratio_me_to_ne Numeric. Fraction of metabolizable energy converted to net energy (NE/ME).
+#' @param ratio_me_to_ne Numeric. Ratio of metabolizable energy converted to net energy (fraction).
 #' @param simulation_duration Numeric. Length of the assessment period (days).
 #'
 #' @return Numeric. Energy required to provide all draught power (traction/work) by cohort (MJ/cohort/assessment
@@ -527,8 +527,8 @@ calc_fibre_allocation_energy <- function(
 #' for cattle (\code{CTL}) and buffalo (\code{BFL}), and:
 #'
 #' \eqn{energy\_allocation\_work =
-#' energy\_requirement\_work \times simulation\_duration \times cohort\_stock\_size
-#' \times ratio\_me\_to\_ne}
+#' \frac{energy\_requirement\_work \times simulation\_duration \times cohort\_stock\_size}
+#' {ratio\_me\_to\_ne}}
 #'
 #' for camels (\code{CML}).
 #'
