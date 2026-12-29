@@ -86,13 +86,14 @@ test_that("calc_meat_allocation_energy returns correct value for camelids", {
     meat_production_live_weight_cohort = 80,
     live_weight_cohort_at_slaughter = 450,
     live_weight_at_birth = 35,
-    ratio_me_to_ne = 2.33
+    ratio_me_to_ne = 0.43
   )
 
   expect_type(result, "double")
   expect_true(!is.na(result))
-  # For CML: specific_energy = (41.8 * (slaughter - birth) / slaughter) / ratio_me_to_ne
-  expected_specific <- (41.8 * (450 - 35) / 450) / 2.33
+  me_per_kg_gain <- calc_metabolic_energy_req_growth("CML", "FS", daily_weight_gain = 1)
+  expect_equal(me_per_kg_gain, 41.2)
+  expected_specific <- (me_per_kg_gain * (450 - 35) / 450) * 0.43
   expect_equal(result, expected_specific * 80)
 })
 
@@ -275,13 +276,37 @@ test_that("calc_fibre_allocation_energy returns correct value for camelids", {
     species_short = "CML",
     cohort_stock_size = 100,
     metabolic_energy_req_fibre_production = 6,
-    ratio_me_to_ne = 2.33,
+    ratio_me_to_ne = 0.43,
     simulation_duration = 365
   )
 
   expect_type(result, "double")
-  # For camelids: (metabolic_energy_req / ratio_me_to_ne) * simulation_duration * cohort_stock_size
-  expect_equal(result, (6 / 2.33) * 365 * 100)
+  # For camelids: (metabolic_energy_req * ratio_me_to_ne) * simulation_duration * cohort_stock_size
+  expect_equal(result, (6 * 0.43) * 365 * 100)
+})
+
+test_that("camel fibre allocation energy recovers the net energy of the fibre", {
+  # 24 MJ of net energy per kg of fibre, the same as for sheep and goats
+  for (species in c("CML", "SHP", "GTS")) {
+    result <- calc_fibre_allocation_energy(
+      species_short = species,
+      cohort_stock_size = 1,
+      metabolic_energy_req_fibre_production = calc_metabolic_energy_req_fibre(
+        species, "FA", fibre_yield_year = 2
+      ),
+      ratio_me_to_ne = 0.43,
+      simulation_duration = 365
+    )
+    expect_equal(result, 2 * 24)
+  }
+  expect_error(
+    calc_fibre_allocation_energy(
+      species_short = "CML", cohort_stock_size = 1,
+      metabolic_energy_req_fibre_production = 1,
+      ratio_me_to_ne = 2.33, simulation_duration = 365
+    ),
+    "no greater than 1"
+  )
 })
 
 test_that("calc_fibre_allocation_energy returns zero for non-fibre species (no extra args needed)", {
@@ -334,13 +359,13 @@ test_that("calc_work_allocation_energy returns correct value for camelids", {
     cohort_stock_size = 100,
     metabolic_energy_req_work = 10,
     simulation_duration = 365,
-    ratio_me_to_ne = 2.33
+    ratio_me_to_ne = 0.43
   )
 
   expect_type(result, "double")
   expect_length(result, 1)
-  # For camelids: (work_energy * simulation_duration * cohort_stock_size) / ratio_me_to_ne
-  expect_equal(result, (10 * 365 * 100) / 2.33)
+  # For camelids: (work_energy * simulation_duration * cohort_stock_size) * ratio_me_to_ne
+  expect_equal(result, (10 * 365 * 100) * 0.43)
 })
 
 test_that("calc_work_allocation_energy returns correct value for non-camelids (ratio_me_to_ne not needed)", {

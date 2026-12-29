@@ -106,8 +106,8 @@ validate_allocation_meat_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }
@@ -169,8 +169,8 @@ validate_allocation_fibre_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }
@@ -225,8 +225,8 @@ validate_allocation_work_inputs <- function(
   # ratio_me_to_ne only needed for CML
   if (species_short == "CML") {
     if (!is.numeric(ratio_me_to_ne) || length(ratio_me_to_ne) != 1 ||
-        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0) {
-      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value (ME/NE).")
+        is.na(ratio_me_to_ne) || ratio_me_to_ne <= 0 || ratio_me_to_ne > 1) {
+      cli::cli_abort("{.arg ratio_me_to_ne} must be a positive numeric value no greater than 1 (NE/ME).")
     }
   }
 }

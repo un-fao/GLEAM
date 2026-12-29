@@ -304,10 +304,10 @@ calc_meat_allocation_energy <- function(
     ) / live_weight_cohort_at_slaughter
 
   } else if (species_short == "CML") {
-    # Camelids: convert ME to NE using ratio_me_to_ne (ME/NE)
+    # Camelids: convert ME to NE using ratio_me_to_ne (NE/ME)
     specific_energy_meat <- (
-      41.8 * (live_weight_cohort_at_slaughter - live_weight_at_birth) / live_weight_cohort_at_slaughter
-    ) / ratio_me_to_ne
+      41.2 * (live_weight_cohort_at_slaughter - live_weight_at_birth) / live_weight_cohort_at_slaughter
+    ) * ratio_me_to_ne
 
   } else if (species_short == "SHP") {
     # Sheep: coefficients vary by cohort (female vs male)
@@ -462,8 +462,8 @@ calc_fibre_allocation_energy <- function(
     fibre_allocation_energy <- metabolic_energy_req_fibre_production *
       simulation_duration * cohort_stock_size
   } else if (species_short == "CML") {
-    # Camelids: convert ME to NE using ratio_me_to_ne (ME/NE)
-    fibre_allocation_energy <- (metabolic_energy_req_fibre_production / ratio_me_to_ne) *
+    # Camelids: convert ME to NE using ratio_me_to_ne (NE/ME)
+    fibre_allocation_energy <- (metabolic_energy_req_fibre_production * ratio_me_to_ne) *
       simulation_duration * cohort_stock_size
   } else {
     # Other species: no fibre production
@@ -587,10 +587,10 @@ calc_work_allocation_energy <- function(
   validate_function_required_parameters("calc_work_allocation_energy", environment(), species_filter = species_short)
 
   if (species_short == "CML") {
-    # Camelids: convert ME to NE using ratio_me_to_ne (ME/NE)
+    # Camelids: convert ME to NE using ratio_me_to_ne (NE/ME)
     work_allocation_energy <- (
       metabolic_energy_req_work * simulation_duration * cohort_stock_size
-    ) / ratio_me_to_ne
+    ) * ratio_me_to_ne
   } else {
     # Other species: direct calculation
     work_allocation_energy <- metabolic_energy_req_work * simulation_duration * cohort_stock_size
