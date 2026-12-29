@@ -730,14 +730,6 @@ results <- run_gleam(
 )
 names(results)
 
-# In herd 1, adult cows have no weight gain, so all retained nitrogen
-# comes from milk. Both values are in kg N per adult cow per day.
-cows <- subset(results$cohort_level_results, herd_id == 1 & cohort_short == "FA")
-with(cows, c(
-  milk_n = milk_production_protein_cohort / 6.25 / cohort_stock_size / 365,
-  retained_n = nitrogen_retention
-))
-
 # Example 1b. Simulate mixed herds and calculate direct emissions only.
 # Keep the feed rations and nutritional parameters. Omit feed_emissions.
 direct <- run_gleam(
