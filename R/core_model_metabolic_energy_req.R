@@ -642,7 +642,7 @@ calc_metabolic_energy_req_growth <- function(
     }
   } else if (species_short %in% c("CML")) {
     if (cohort_short %in% c("FS", "FJ", "MS", "MJ", "FN", "MN")) {
-      metabolic_energy_req_growth <- gleam_cml_growth_me_mj_per_kg * daily_weight_gain
+      metabolic_energy_req_growth <- 41.2 * daily_weight_gain
     } else {
       metabolic_energy_req_growth <- 0
     }

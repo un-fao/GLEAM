@@ -124,8 +124,6 @@ gleam_species_non_poultry <- setdiff(gleam_species, gleam_species_poultry)
 #' @keywords internal
 gleam_chk_lower_critical_temperature <- 18.89
 
-gleam_cml_growth_me_mj_per_kg <- 41.2
-
 # --- Cohort sub-groups -------------------------------------------------------
 # Derived from gleam_cohorts via setdiff (F* = female, M* = male)
 

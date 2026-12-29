@@ -306,8 +306,7 @@ calc_meat_allocation_energy <- function(
   } else if (species_short == "CML") {
     # Camelids: convert ME to NE using ratio_me_to_ne (NE/ME)
     specific_energy_meat <- (
-      gleam_cml_growth_me_mj_per_kg * (live_weight_cohort_at_slaughter - live_weight_at_birth) /
-        live_weight_cohort_at_slaughter
+      41.2 * (live_weight_cohort_at_slaughter - live_weight_at_birth) / live_weight_cohort_at_slaughter
     ) * ratio_me_to_ne
 
   } else if (species_short == "SHP") {
