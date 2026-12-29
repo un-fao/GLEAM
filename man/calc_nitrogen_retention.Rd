@@ -206,17 +206,6 @@ intensive layers are modeled outside the demographic structure.
 
 This function is part of the \code{\link[=run_nitrogen_balance_module]{run_nitrogen_balance_module()}}.
 }
-\examples{
-# Herd 1 in the mixed example. Four in ten adult cows are lactating.
-# Each lactating cow produces 27.9 kg of milk per day.
-calc_nitrogen_retention(
-  species_short = "CTL", cohort_short = "FA",
-  milk_yield_day = 27.9, lactating_females_fraction = 0.4,
-  milk_protein_fraction = 0.031, daily_weight_gain = 0
-)
-# 27.9 * 0.4 * 0.031 / 6.25 = 0.0553536 kg N per adult cow per day
-
-}
 \references{
 Ministry for Primary Industries (MPI). (2025).
 \emph{Detailed methodologies for agricultural greenhouse gas emission calculation:

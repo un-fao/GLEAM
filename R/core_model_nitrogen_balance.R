@@ -231,16 +231,6 @@ calc_nitrogen_intake <- function(ration_intake, ration_nitrogen) {
 #' composition and nutritional value of feed materials} (pp. 37-42). Wageningen
 #' Academic.
 #'
-#' @examples
-#' # Herd 1 in the mixed example. Four in ten adult cows are lactating.
-#' # Each lactating cow produces 27.9 kg of milk per day.
-#' calc_nitrogen_retention(
-#'   species_short = "CTL", cohort_short = "FA",
-#'   milk_yield_day = 27.9, lactating_females_fraction = 0.4,
-#'   milk_protein_fraction = 0.031, daily_weight_gain = 0
-#' )
-#' # 27.9 * 0.4 * 0.031 / 6.25 = 0.0553536 kg N per adult cow per day
-#'
 #' @export
 calc_nitrogen_retention <- function(
     species_short,
