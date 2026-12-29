@@ -123,6 +123,12 @@ for a 365-day assessment. In the weights herd file, non-demographic starting
 weights reflect the weaning-weight assignment used by `run_gleam()` for diverted
 animals. Feed and manure inputs are subsets of the shared full-pipeline tables.
 
+In `nitrogen_balance_input_hrd_data.csv`, herd 1 has a `milk_yield_day` of
+27.9 kg per lactating cow and a `lactating_females_fraction` of 0.4. Enter
+these separately. The module averages milk yield across all adult cows
+(27.9 × 0.4 = 11.16 kg per day) when calculating milk nitrogen. Herd 2 has
+no lactating cows, so both inputs are zero.
+
 Regenerate the module files from the project root with:
 
 ```sh

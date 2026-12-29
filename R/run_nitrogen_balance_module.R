@@ -132,6 +132,15 @@
 #'   cohort_level_data = nitrogen_balance_chrt_dt,
 #'   herd_level_data = nitrogen_balance_hrd_dt
 #' )
+#'
+#' # Compare daily nitrogen retention and excretion per adult female
+#' # across the five milk-producing species.
+#' balance <- merge(results, nitrogen_balance_hrd_dt, by = "herd_id")
+#' subset(
+#'   balance, cohort_short == "FA" & lactating_females_fraction > 0,
+#'   select = c(herd_id, species_short, lactating_females_fraction,
+#'              nitrogen_retention, nitrogen_excretion)
+#' )
 #' }
 #'
 #' @export
