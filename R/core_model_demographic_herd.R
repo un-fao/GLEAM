@@ -23,7 +23,11 @@
 #' [run_demographic_herd_module()] 
 #' 
 #' @examples
-#' calc_fecundity_rates(reproductive_rate = 0.8, offspring_per_reproductive_event = 2, birth_fraction_female = 0.5)
+#' calc_fecundity_rates(
+#'   reproductive_rate = 0.8,
+#'   offspring_per_reproductive_event = 2,
+#'   birth_fraction_female = 0.5
+#' )
 #'
 #' @export
 calc_fecundity_rates <- function(

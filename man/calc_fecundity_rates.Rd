@@ -35,7 +35,11 @@ This function is part of the \code{\link[=run_demographic_herd_module]{run_demog
 Calculates the daily number of male and female offspring produced per adult female.
 }
 \examples{
-calc_fecundity_rates(reproductive_rate = 0.8, offspring_per_reproductive_event = 2, birth_fraction_female = 0.5)
+calc_fecundity_rates(
+  reproductive_rate = 0.8,
+  offspring_per_reproductive_event = 2,
+  birth_fraction_female = 0.5
+)
 
 }
 \seealso{

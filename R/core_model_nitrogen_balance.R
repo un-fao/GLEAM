@@ -100,6 +100,8 @@ calc_nitrogen_intake <- function(ration_intake, ration_nitrogen) {
 #' @param is_egg_producing Logical. Cohort-level flag identifying egg-producing
 #'   \code{CHK} cohorts. This can be \code{TRUE} only for \code{FA} and for \code{FN}
 #'   with \code{nondemo_productive_phase_id = 2}.
+#' @param lactating_females_fraction Numeric. Proportion of adult females that are lactating during the assessment period (fraction).
+#' Required only for species = CML, CTL, BFL, SHP, and GTS.
 #'
 #' @return Numeric. Daily nitrogen retention in animal body tissues and products
 #' (e.g., growth, pregnancy, milk...) (kg N/head/day)
@@ -138,7 +140,8 @@ calc_nitrogen_intake <- function(ration_intake, ration_nitrogen) {
 #'     \itemize{
 #'       \item \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS} and \code{CML}:
 #'     derived from \code{milk_protein_fraction} using a protein-to-nitrogen conversion factor
-#'     of \strong{6.25 kg protein/kg nitrogen}
+#'     of \strong{6.25 kg protein/kg nitrogen}. Milk yield is multiplied by
+#'     \code{lactating_females_fraction} to express milk nitrogen per adult female.
 #'     }
 #'     }
 #' 
@@ -245,8 +248,8 @@ calc_nitrogen_retention <- function(
     egg_human_consumption_yield = NA_real_,
     egg_average_weight = NA_real_,
     nondemo_productive_phase_id = NA_real_,
-    is_egg_producing = FALSE
-    
+    is_egg_producing = FALSE,
+    lactating_females_fraction = NA_real_
 ) {
   # Validate inputs
   validate_nitrogen_retention_inputs(
@@ -254,7 +257,7 @@ calc_nitrogen_retention <- function(
     daily_weight_gain, fibre_yield_year, offspring_per_reproductive_event, reproductive_rate,
     live_weight_at_weaning, live_weight_at_birth, pregnancy_duration, cohort_duration_days,
     egg_human_consumption_yield, egg_average_weight,
-    nondemo_productive_phase_id, is_egg_producing
+    nondemo_productive_phase_id, is_egg_producing, lactating_females_fraction
   )
   validate_function_required_parameters("calc_nitrogen_retention", environment(), species_filter = species_short, cohort_filter = cohort_short)
 
@@ -265,7 +268,7 @@ calc_nitrogen_retention <- function(
 
     milk_comp <- if (!is.na(milk_yield_day) &&
       cohort_short == "FA" && milk_yield_day > 0) {
-      milk_yield_day * milk_n
+      milk_yield_day * lactating_females_fraction * milk_n
     } else {
       0
     }

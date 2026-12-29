@@ -20,7 +20,8 @@ calc_nitrogen_retention(
   egg_human_consumption_yield = NA_real_,
   egg_average_weight = NA_real_,
   nondemo_productive_phase_id = NA_real_,
-  is_egg_producing = FALSE
+  is_egg_producing = FALSE,
+  lactating_females_fraction = NA_real_
 )
 }
 \arguments{
@@ -92,6 +93,9 @@ and optionally \code{2} for phase 2.}
 \item{is_egg_producing}{Logical. Cohort-level flag identifying egg-producing
 \code{CHK} cohorts. This can be \code{TRUE} only for \code{FA} and for \code{FN}
 with \code{nondemo_productive_phase_id = 2}.}
+
+\item{lactating_females_fraction}{Numeric. Proportion of adult females that are lactating during the assessment period (fraction).
+Required only for species = CML, CTL, BFL, SHP, and GTS.}
 }
 \value{
 Numeric. Daily nitrogen retention in animal body tissues and products
@@ -136,7 +140,8 @@ The following constants are used:
 \itemize{
 \item \code{CTL}, \code{BFL}, \code{SHP}, \code{GTS} and \code{CML}:
 derived from \code{milk_protein_fraction} using a protein-to-nitrogen conversion factor
-of \strong{6.25 kg protein/kg nitrogen}
+of \strong{6.25 kg protein/kg nitrogen}. Milk yield is multiplied by
+\code{lactating_females_fraction} to express milk nitrogen per adult female.
 }
 }
 

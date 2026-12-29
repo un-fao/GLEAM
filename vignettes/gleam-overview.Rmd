@@ -337,7 +337,8 @@ You can omit the three standard milk composition fractions, carcass dressing
 fraction, bone-free meat fraction and meat protein fraction.
 
 For adult female cattle, buffalo, sheep, goats and camels, supply actual
-`milk_yield_day` and `milk_protein_fraction` for energy and nitrogen calculations.
+`milk_yield_day`, `lactating_females_fraction` and `milk_protein_fraction` for
+energy and nitrogen calculations.
 Cattle and buffalo also need `milk_fat_fraction` for lactation energy.
 Use `check_required_parameter(..., emission_factors_only = TRUE)` to list
 inputs for the selected species and cohorts.
@@ -412,6 +413,20 @@ e_maint <- calc_metabolic_energy_req_maintenance(
   lactating_females_fraction = 0.7,
   offtake_rate               = 0.15,
   age_first_parturition      = 1095
+)
+```
+
+In herd 3 of the mixed example, 30% of adult ewes are lactating. Each
+lactating ewe produces 0.212 kg of milk per day. The function applies the
+lactating fraction to milk only. Wool contributes to nitrogen retention
+for every adult ewe.
+
+```{r nitrogen-retention}
+calc_nitrogen_retention(
+  species_short = "SHP", cohort_short = "FA",
+  milk_yield_day = 0.212, lactating_females_fraction = 0.3,
+  milk_protein_fraction = 0.058, fibre_yield_year = 1.5,
+  daily_weight_gain = 0
 )
 ```
 
