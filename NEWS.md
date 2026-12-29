@@ -26,6 +26,11 @@
   and positive metabolizable energy for pigs, camels, and chickens. If a
   required value is zero, the error identifies the herd, cohort, and phase
   when applicable.
+- For camel meat, fibre and work, GLEAM now multiplies metabolizable energy
+  by `ratio_me_to_ne` (suggested value 0.43) to obtain net energy.
+  Meat allocation now uses 41.2 MJ of metabolizable energy per kg of live
+  weight gain, matching the growth module. These changes redistribute
+  emissions among products without changing total herd emissions.
 - Validation errors in `run_gleam()` and individual modules now identify the
   affected herd by `herd_id` whenever the input can be linked to a herd.
   Messages include the cohort, phase, or feed where relevant. Feed table
